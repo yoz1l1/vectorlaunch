@@ -239,7 +239,7 @@
                             <TextBlock Text="ECTOR" FontSize="17" FontWeight="SemiBold" Foreground="White"
                                        VerticalAlignment="Center" Margin="3,3,0,0" />
                         </StackPanel>
-                        <TextBlock Text="VERSION 0.8.3  ·  SINGLE EXE" FontSize="8"
+                        <TextBlock Text="VERSION 0.8.5  ·  SINGLE EXE" FontSize="8"
                                    FontWeight="SemiBold" Foreground="#A88BFF"
                                    Margin="1,-1,0,0" />
                     </StackPanel>
