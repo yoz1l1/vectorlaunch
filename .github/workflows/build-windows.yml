@@ -1,0 +1,42 @@
+name: Build Vector Launcher
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build (Windows x64)
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install .NET 10 SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Restore
+        run: dotnet restore src/Vector.Launcher/Vector.Launcher.csproj
+
+      - name: Build
+        run: dotnet build src/Vector.Launcher/Vector.Launcher.csproj --configuration Release --no-restore
+
+      - name: Publish
+        run: dotnet publish src/Vector.Launcher/Vector.Launcher.csproj --configuration Release --runtime win-x64 --self-contained false --output artifacts/VectorLauncher-win-x64
+
+      - name: Upload Windows build
+        uses: actions/upload-artifact@v4
+        with:
+          name: VectorLauncher-win-x64
+          path: artifacts/VectorLauncher-win-x64/
+          if-no-files-found: error
+          retention-days: 14
