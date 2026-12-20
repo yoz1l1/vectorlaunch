@@ -141,9 +141,9 @@ public partial class MainWindow : Window
 
             GameVersionCombo.SelectedItem = selected ?? _releaseVersions.FirstOrDefault();
 
-            if (GameVersionCombo.SelectedItem is MinecraftVersion version)
+            if (GameVersionCombo.SelectedItem is MinecraftVersion selectedVersion)
             {
-                _settings.SelectedVersionId = version.Id;
+                _settings.SelectedVersionId = selectedVersion.Id;
                 VersionDescriptionText.Text = $"{_releaseVersions.Count:N0} стабильных релизов в каталоге.";
                 UpdateMainSummary();
             }
