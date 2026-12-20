@@ -304,7 +304,7 @@
                     IsHitTestVisible="False"
                     MouseLeftButtonDown="DrawerBackdrop_MouseLeftButtonDown" />
             <Canvas x:Name="DrawerCanvas" ClipToBounds="True">
-                <Grid x:Name="DrawerMotionHost" Width="590" Height="690">
+                <Grid x:Name="DrawerMotionHost" Width="590" Height="690" Opacity="0">
                     <Grid.RenderTransform>
                         <TranslateTransform x:Name="DrawerTravel" X="0" Y="0" />
                     </Grid.RenderTransform>

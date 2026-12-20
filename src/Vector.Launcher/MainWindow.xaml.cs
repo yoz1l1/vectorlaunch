@@ -363,6 +363,7 @@ public partial class MainWindow : Window
         var panelHeight = Math.Min(690, Math.Max(1, DrawerOverlay.ActualHeight - 48));
         DrawerMotionHost.Width = panelWidth;
         DrawerMotionHost.Height = panelHeight;
+        DrawerMotionHost.Opacity = 1;
         Canvas.SetLeft(DrawerMotionHost, (DrawerOverlay.ActualWidth - panelWidth) / 2d);
         Canvas.SetTop(DrawerMotionHost, (DrawerOverlay.ActualHeight - panelHeight) / 2d);
         DrawerMotionHost.UpdateLayout();
@@ -750,6 +751,7 @@ public partial class MainWindow : Window
             DrawerWobbleTranslate.Y = 0;
             DrawerMotionHost.Width = 590;
             DrawerMotionHost.Height = 690;
+            DrawerMotionHost.Opacity = 0;
             Canvas.SetLeft(DrawerMotionHost, 0);
             Canvas.SetTop(DrawerMotionHost, 0);
             RestoreDrawerSourceButton();
