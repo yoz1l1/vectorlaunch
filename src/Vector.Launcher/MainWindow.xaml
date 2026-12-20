@@ -193,7 +193,7 @@
         <!-- Default atmospheric background. Users may replace it in Personalization. -->
         <Image x:Name="WallpaperImage" Stretch="UniformToFill" Opacity="0" />
         <Grid IsHitTestVisible="False">
-            <Rectangle Fill="#08090E" />
+            <Rectangle Fill="#6008090E" />
             <Ellipse Width="920" Height="720" HorizontalAlignment="Right" VerticalAlignment="Top"
                      Margin="0,-340,-160,0" Fill="#3B58367E">
                 <Ellipse.Effect><BlurEffect Radius="115" /></Ellipse.Effect>
@@ -232,9 +232,14 @@
                     </StackPanel>
                 </Border>
                 <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
-                    <Button x:Name="MenuButton" Style="{StaticResource MagneticIconButtonStyle}"
-                            Content="⚙" Click="ToggleDrawer_Click" ToolTip="Настройки, оформление, сборки и Vector AI"
-                            Margin="0,0,10,0" />
+                    <Button x:Name="TopAiButton" Content="✧  AI" Tag="AI"
+                            Style="{StaticResource MagneticTabButtonStyle}" Click="TopNavigation_Click" Margin="0,0,6,0" />
+                    <Button x:Name="TopPacksButton" Content="▦  Сборки" Tag="Packs"
+                            Style="{StaticResource MagneticTabButtonStyle}" Click="TopNavigation_Click" Margin="0,0,6,0" />
+                    <Button x:Name="TopLookButton" Content="◐  Вид" Tag="Look"
+                            Style="{StaticResource MagneticTabButtonStyle}" Click="TopNavigation_Click" Margin="0,0,6,0" />
+                    <Button x:Name="TopProfileButton" Content="♙  Профиль" Tag="Profile"
+                            Style="{StaticResource MagneticTabButtonStyle}" Click="TopNavigation_Click" Margin="0,0,16,0" />
                     <Button Style="{StaticResource MagneticIconButtonStyle}" Content="—"
                             FontSize="14" Width="30" Height="30" Margin="0,0,6,0"
                             Click="MinimizeWindow_Click" ToolTip="Свернуть" />
@@ -270,9 +275,9 @@
         <Grid x:Name="DrawerOverlay" Visibility="Collapsed" Panel.ZIndex="20">
             <Border x:Name="DrawerBackdrop" Background="#B8000000" Opacity="0"
                     MouseLeftButtonDown="DrawerBackdrop_MouseLeftButtonDown" />
-            <Border x:Name="DrawerPanel" Width="474" Margin="0,12,12,12"
+            <Border x:Name="DrawerPanel" Width="510" Margin="0,12,12,12"
                     HorizontalAlignment="Right" VerticalAlignment="Stretch"
-                    Background="#F0141722" BorderBrush="#3AFFFFFF" BorderThickness="1"
+                    Background="#F0161824" BorderBrush="#3AFFFFFF" BorderThickness="1"
                     CornerRadius="22" Opacity="0">
                 <Border.Effect>
                     <DropShadowEffect Color="#000000" BlurRadius="35" ShadowDepth="4" Opacity="0.55" />
@@ -282,102 +287,106 @@
                 </Border.RenderTransform>
                 <Grid Margin="20">
                     <Grid.RowDefinitions>
-                        <RowDefinition Height="58" />
-                        <RowDefinition Height="56" />
+                        <RowDefinition Height="76" />
                         <RowDefinition Height="*" />
                     </Grid.RowDefinitions>
 
                     <Grid Grid.Row="0">
                         <StackPanel VerticalAlignment="Center">
-                            <TextBlock Text="VECTOR CONTROL" FontSize="9" FontWeight="Bold"
+                            <TextBlock Text="VECTOR STUDIO" FontSize="9" FontWeight="Bold"
                                        Foreground="#A88BFF" />
-                            <TextBlock Text="Центр управления" FontSize="19" FontWeight="SemiBold"
-                                       Margin="0,3,0,0" />
+                            <TextBlock x:Name="DrawerTitleText" Text="Профиль игрока"
+                                       FontSize="20" FontWeight="SemiBold" Margin="0,3,0,0" />
                         </StackPanel>
                         <Button Grid.Column="1" HorizontalAlignment="Right" VerticalAlignment="Center"
                                 Style="{StaticResource MagneticIconButtonStyle}" Width="34" Height="34"
                                 Content="×" FontSize="16" Click="CloseDrawer_Click" />
                     </Grid>
 
-                    <UniformGrid x:Name="DrawerTabsPanel" Grid.Row="1" Columns="4" Margin="0,8,0,10">
-                        <Button x:Name="GameTabButton" Content="Игра" Tag="Game"
-                                Style="{StaticResource MagneticTabButtonStyle}" Click="DrawerTab_Click" Margin="0,0,5,0" />
-                        <Button x:Name="LookTabButton" Content="Вид" Tag="Look"
-                                Style="{StaticResource MagneticTabButtonStyle}" Click="DrawerTab_Click" Margin="2,0,3,0" />
-                        <Button x:Name="PacksTabButton" Content="Сборки" Tag="Packs"
-                                Style="{StaticResource MagneticTabButtonStyle}" Click="DrawerTab_Click" Margin="3,0,2,0" />
-                        <Button x:Name="AiTabButton" Content="Vector AI" Tag="AI"
-                                Style="{StaticResource MagneticTabButtonStyle}" Click="DrawerTab_Click" Margin="5,0,0,0" />
-                    </UniformGrid>
-
-                    <Grid x:Name="DrawerContentHost" Grid.Row="2" ClipToBounds="True">
-                        <!-- GAME SETTINGS -->
-                        <ScrollViewer x:Name="GameSettingsPanel" VerticalScrollBarVisibility="Auto"
+                    <Grid x:Name="DrawerContentHost" Grid.Row="1" ClipToBounds="True">
+                        <!-- PLAYER PROFILE -->
+                        <ScrollViewer x:Name="ProfilePanel" VerticalScrollBarVisibility="Auto"
                                       HorizontalScrollBarVisibility="Disabled">
-                            <StackPanel Margin="1,8,5,10">
-                                <TextBlock Text="ИГРОВОЙ ПРОФИЛЬ" FontSize="9" FontWeight="Bold"
-                                           Foreground="#A88BFF" />
-                                <TextBlock Text="Твои настройки" FontSize="22" FontWeight="SemiBold" Margin="0,5,0,4" />
-                                <TextBlock Text="Выбери версию, ник и параметры будущего запуска."
-                                           Foreground="#9FA4B3" FontSize="10" Margin="0,0,0,20" TextWrapping="Wrap" />
-
-                                <TextBlock Text="ВЕРСИЯ MINECRAFT" FontSize="9" FontWeight="Bold"
-                                           Foreground="#A5A2B0" />
-                                <ComboBox x:Name="GameVersionCombo" Style="{StaticResource DrawerComboBoxStyle}"
-                                          ItemContainerStyle="{StaticResource DrawerComboBoxItemStyle}"
-                                          DisplayMemberPath="Id" Margin="0,7,0,15"
-                                          ToolTip="Версии загружаются из официального манифеста Minecraft" />
-
-                                <TextBlock Text="НИКНЕЙМ" FontSize="9" FontWeight="Bold" Foreground="#A5A2B0" />
-                                <TextBox x:Name="PlayerNicknameBox" Style="{StaticResource DrawerTextBoxStyle}"
-                                         Margin="0,7,0,15" MaxLength="16" />
-
-                                <Grid Margin="0,0,0,4">
-                                    <TextBlock Text="ОПЕРАТИВНАЯ ПАМЯТЬ" FontSize="9" FontWeight="Bold"
-                                               Foreground="#A5A2B0" />
-                                    <TextBlock x:Name="RamValueText" Text="4 ГБ" FontSize="11"
-                                               FontWeight="SemiBold" Foreground="#D9CFFF"
-                                               HorizontalAlignment="Right" />
-                                </Grid>
-                                <Slider x:Name="RamSlider" Style="{StaticResource AccentSliderStyle}"
-                                        Minimum="1024" Maximum="16384" Value="4096"
-                                        TickFrequency="512" IsSnapToTickEnabled="True"
-                                        ValueChanged="RamSlider_ValueChanged" />
-                                <Grid Margin="0,0,0,17">
-                                    <TextBlock Text="1 ГБ" FontSize="9" Foreground="#777D8D" />
-                                    <TextBlock Text="16 ГБ" FontSize="9" Foreground="#777D8D"
-                                               HorizontalAlignment="Right" />
-                                </Grid>
-
-                                <TextBlock Text="РАЗРЕШЕНИЕ ИГРЫ" FontSize="9" FontWeight="Bold"
-                                           Foreground="#A5A2B0" />
-                                <ComboBox x:Name="ScreenResolutionCombo" Style="{StaticResource DrawerComboBoxStyle}"
-                                          ItemContainerStyle="{StaticResource DrawerComboBoxItemStyle}"
-                                          Margin="0,7,0,8">
-                                    <ComboBoxItem Content="854 × 480" Tag="854x480" />
-                                    <ComboBoxItem Content="1280 × 720" Tag="1280x720" />
-                                    <ComboBoxItem Content="1366 × 768" Tag="1366x768" />
-                                    <ComboBoxItem Content="1600 × 900" Tag="1600x900" />
-                                    <ComboBoxItem Content="1920 × 1080" Tag="1920x1080" />
-                                    <ComboBoxItem Content="2560 × 1440" Tag="2560x1440" />
-                                </ComboBox>
-                                <CheckBox x:Name="FullscreenCheckBox" Content="Полноэкранный режим"
-                                          Style="{StaticResource DrawerCheckBoxStyle}" Margin="0,5,0,16" />
-
-                                <Border Background="#1B1A28" BorderBrush="#44365D" BorderThickness="1"
-                                        CornerRadius="12" Padding="12" Margin="0,0,0,15">
-                                    <TextBlock Text="Настройки сохраняются на этом компьютере. Никнейм Vector не является авторизацией Minecraft."
-                                               FontSize="10" Foreground="#C0B8D2" TextWrapping="Wrap" />
+                            <StackPanel Margin="1,8,7,12">
+                                <TextBlock Text="PLAYER PROFILE" FontSize="9" FontWeight="Bold" Foreground="#A88BFF" />
+                                <TextBlock Text="Твой игровой профиль" FontSize="23" FontWeight="SemiBold" Margin="0,5,0,4" />
+                                <TextBlock Text="Версия, загрузчик и производительность — отдельно от остальных настроек."
+                                           Foreground="#9FA4B3" FontSize="10" Margin="0,0,0,19" TextWrapping="Wrap" />
+                                <Border Background="#171923" BorderBrush="#393747" BorderThickness="1" CornerRadius="14" Padding="14" Margin="0,0,0,14">
+                                    <StackPanel>
+                                        <TextBlock Text="ВЕРСИЯ MINECRAFT" FontSize="9" FontWeight="Bold" Foreground="#AAA4B8" />
+                                        <ComboBox x:Name="GameVersionCombo" Style="{StaticResource DrawerComboBoxStyle}"
+                                                  ItemContainerStyle="{StaticResource DrawerComboBoxItemStyle}"
+                                                  DisplayMemberPath="Id" Margin="0,8,0,7"
+                                                  SelectionChanged="GameVersion_SelectionChanged" />
+                                        <TextBlock x:Name="VersionDescriptionText" Text="Выбери стабильный релиз Minecraft."
+                                                   FontSize="9" Foreground="#858B9B" TextWrapping="Wrap" />
+                                    </StackPanel>
                                 </Border>
-
-                                <Button Content="Сохранить настройки" Style="{StaticResource MagneticPrimaryButtonStyle}"
-                                        Click="SaveGameSettings_Click" Height="42" />
-                                <Button Content="Создать профиль выбранной версии"
+                                <Border Background="#171923" BorderBrush="#393747" BorderThickness="1" CornerRadius="14" Padding="14" Margin="0,0,0,14">
+                                    <StackPanel>
+                                        <TextBlock Text="ТИП ИГРОВОГО ЯДРА" FontSize="9" FontWeight="Bold" Foreground="#AAA4B8" />
+                                        <ComboBox x:Name="LoaderComboBox" Style="{StaticResource DrawerComboBoxStyle}"
+                                                  ItemContainerStyle="{StaticResource DrawerComboBoxItemStyle}"
+                                                  Margin="0,8,0,7" SelectedIndex="0"
+                                                  SelectionChanged="Loader_SelectionChanged">
+                                            <ComboBoxItem Content="Vanilla — оригинальная игра" Tag="Vanilla" />
+                                            <ComboBoxItem Content="Fabric — лёгкий и быстрый" Tag="Fabric" />
+                                            <ComboBoxItem Content="Forge — большая экосистема модов" Tag="Forge" />
+                                            <ComboBoxItem Content="NeoForge — современная ветка" Tag="NeoForge" />
+                                            <ComboBoxItem Content="Quilt — гибкая мод-платформа" Tag="Quilt" />
+                                        </ComboBox>
+                                        <TextBlock x:Name="LoaderDescriptionText" Text="Чистая версия Minecraft без модового загрузчика."
+                                                   FontSize="9" Foreground="#858B9B" TextWrapping="Wrap" />
+                                    </StackPanel>
+                                </Border>
+                                <TextBlock Text="НИКНЕЙМ" FontSize="9" FontWeight="Bold" Foreground="#AAA4B8" />
+                                <TextBox x:Name="PlayerNicknameBox" Style="{StaticResource DrawerTextBoxStyle}"
+                                         Margin="0,8,0,16" MaxLength="16" />
+                                <Border Background="#171923" BorderBrush="#393747" BorderThickness="1" CornerRadius="14" Padding="14" Margin="0,0,0,14">
+                                    <StackPanel>
+                                        <Grid Margin="0,0,0,4">
+                                            <TextBlock Text="ОПЕРАТИВНАЯ ПАМЯТЬ" FontSize="9" FontWeight="Bold" Foreground="#AAA4B8" />
+                                            <TextBlock x:Name="RamValueText" Text="4 ГБ" FontSize="12" FontWeight="SemiBold"
+                                                       Foreground="#D9CFFF" HorizontalAlignment="Right" />
+                                        </Grid>
+                                        <Slider x:Name="RamSlider" Style="{StaticResource AccentSliderStyle}"
+                                                Minimum="1024" Maximum="16384" Value="4096" TickFrequency="512"
+                                                IsSnapToTickEnabled="True" ValueChanged="RamSlider_ValueChanged" />
+                                        <Grid Margin="0,0,0,16">
+                                            <TextBlock Text="1 ГБ" FontSize="9" Foreground="#777D8D" />
+                                            <TextBlock Text="16 ГБ" FontSize="9" Foreground="#777D8D" HorizontalAlignment="Right" />
+                                        </Grid>
+                                        <Grid Margin="0,0,0,3">
+                                            <TextBlock Text="РАЗРЕШЕНИЕ ОКНА" FontSize="9" FontWeight="Bold" Foreground="#AAA4B8" />
+                                            <TextBlock x:Name="ResolutionValueText" Text="1280 × 720" FontSize="11"
+                                                       Foreground="#D9CFFF" HorizontalAlignment="Right" />
+                                        </Grid>
+                                        <Slider x:Name="ResolutionSlider" Style="{StaticResource AccentSliderStyle}"
+                                                Minimum="0" Maximum="5" Value="1" TickFrequency="1"
+                                                IsSnapToTickEnabled="True" ValueChanged="ResolutionSlider_ValueChanged" />
+                                        <Grid Margin="0,0,0,8">
+                                            <TextBlock Text="854 × 480" FontSize="8" Foreground="#777D8D" />
+                                            <TextBlock Text="2560 × 1440" FontSize="8" Foreground="#777D8D" HorizontalAlignment="Right" />
+                                        </Grid>
+                                        <CheckBox x:Name="FullscreenCheckBox" Content="Полноэкранный режим"
+                                                  Style="{StaticResource DrawerCheckBoxStyle}" Margin="0,3,0,0" />
+                                    </StackPanel>
+                                </Border>
+                                <Border Background="#211B2C" BorderBrush="#4B3A66" BorderThickness="1"
+                                        CornerRadius="12" Padding="12" Margin="0,0,0,14">
+                                    <TextBlock Text="Vector сохраняет эти параметры локально. Никнейм — подпись профиля, а не авторизация Minecraft."
+                                               FontSize="9" Foreground="#C0B8D2" TextWrapping="Wrap" />
+                                </Border>
+                                <Button Content="СОХРАНИТЬ ПРОФИЛЬ" Style="{StaticResource MagneticPrimaryButtonStyle}"
+                                        Click="SaveGameSettings_Click" Height="43" />
+                                <Button Content="Создать и установить профиль"
                                         Style="{StaticResource MagneticSecondaryButtonStyle}"
-                                        Click="CreateProfile_Click" Height="40" Margin="0,8,0,0" />
-                                <TextBlock x:Name="GameSettingsStatusText" Text=""
-                                           FontSize="10" Foreground="#74D7B0" Margin="2,10,0,0"
-                                           TextWrapping="Wrap" />
+                                        Click="CreateProfile_Click" Height="41" Margin="0,8,0,0" />
+                                <ProgressBar x:Name="ProfileInstallProgressBar" Height="5" Minimum="0" Maximum="100"
+                                             Value="0" Background="#292735" Foreground="#986DF3" Margin="0,14,0,0" />
+                                <TextBlock x:Name="GameSettingsStatusText" Text="" FontSize="9"
+                                           Foreground="#74D7B0" Margin="2,8,0,0" TextWrapping="Wrap" />
                             </StackPanel>
                         </ScrollViewer>
 
@@ -415,6 +424,30 @@
                                         ValueChanged="BackgroundDimSlider_ValueChanged" />
                                 <TextBlock Text="Чем выше значение, тем темнее фон и контрастнее элементы интерфейса."
                                            FontSize="10" Foreground="#82889A" TextWrapping="Wrap" Margin="0,3,0,0" />
+                                <Border Background="#171923" BorderBrush="#393747" BorderThickness="1" CornerRadius="13"
+                                        Padding="13" Margin="0,20,0,0">
+                                    <StackPanel>
+                                        <Grid>
+                                            <StackPanel>
+                                                <TextBlock Text="ФОНОВАЯ МУЗЫКА" FontSize="9" FontWeight="Bold" Foreground="#A88BFF" />
+                                                <TextBlock Text="Спокойный оригинальный ambient без слов." FontSize="10"
+                                                           Foreground="#9FA4B3" Margin="0,5,0,0" />
+                                            </StackPanel>
+                                            <CheckBox x:Name="AmbientMusicCheckBox" IsChecked="True"
+                                                      Style="{StaticResource DrawerCheckBoxStyle}"
+                                                      VerticalAlignment="Center" HorizontalAlignment="Right"
+                                                      Checked="AmbientMusic_Changed" Unchecked="AmbientMusic_Changed" />
+                                        </Grid>
+                                        <Grid Margin="0,18,0,4">
+                                            <TextBlock Text="ГРОМКОСТЬ" FontSize="9" FontWeight="Bold" Foreground="#A5A2B0" />
+                                            <TextBlock x:Name="MusicVolumeText" Text="12%" FontSize="10"
+                                                       Foreground="#D9CFFF" HorizontalAlignment="Right" />
+                                        </Grid>
+                                        <Slider x:Name="MusicVolumeSlider" Style="{StaticResource AccentSliderStyle}"
+                                                Minimum="0" Maximum="30" Value="12" TickFrequency="1"
+                                                ValueChanged="MusicVolumeSlider_ValueChanged" />
+                                    </StackPanel>
+                                </Border>
 
                                 <Border Background="#171923" BorderBrush="#303141" BorderThickness="1"
                                         CornerRadius="13" Padding="13" Margin="0,22,0,0">
@@ -484,44 +517,64 @@
                             </StackPanel>
                         </ScrollViewer>
 
-                        <!-- AI ASSISTANT -->
+                        <!-- QWEN AI ASSISTANT -->
                         <ScrollViewer x:Name="AiPanel" Visibility="Collapsed"
                                       VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-                            <StackPanel Margin="1,8,5,10">
-                                <TextBlock Text="VECTOR AI" FontSize="9" FontWeight="Bold" Foreground="#A88BFF" />
-                                <TextBlock Text="Всегда на связи" FontSize="22" FontWeight="SemiBold" Margin="0,5,0,4" />
-                                <TextBlock Text="Помощник по Vector и локальная диагностика Minecraft."
-                                           Foreground="#9FA4B3" FontSize="10" Margin="0,0,0,15" TextWrapping="Wrap" />
-                                <Border Background="#171923" BorderBrush="#343441" BorderThickness="1"
-                                        CornerRadius="13" Padding="13">
+                            <StackPanel Margin="1,8,7,12">
+                                <TextBlock Text="VECTOR AI / LOCAL AGENT" FontSize="9" FontWeight="Bold" Foreground="#A88BFF" />
+                                <TextBlock Text="Qwen — твой помощник" FontSize="23" FontWeight="SemiBold" Margin="0,5,0,4" />
+                                <TextBlock Text="Локальная модель запускается только по твоему запросу и выгружается из памяти после ответа."
+                                           Foreground="#9FA4B3" FontSize="10" Margin="0,0,0,17" TextWrapping="Wrap" />
+                                <Border Background="#171923" BorderBrush="#393747" BorderThickness="1" CornerRadius="14"
+                                        Padding="13" Margin="0,0,0,12">
                                     <StackPanel>
-                                        <TextBlock Text="ЗАДАЙ ВОПРОС" FontSize="9" FontWeight="Bold"
-                                                   Foreground="#A5A2B0" />
-                                        <TextBox x:Name="AiQuestionBox" Style="{StaticResource DrawerTextBoxStyle}"
-                                                 Margin="0,8,0,10" ToolTip="Например: как изменить память?" />
-                                        <Button Content="Спросить Vector" Style="{StaticResource MagneticPrimaryButtonStyle}"
-                                                Height="40" Click="AskAssistant_Click" />
+                                        <Grid>
+                                            <StackPanel>
+                                                <TextBlock Text="QWEN 3.5 · 2B" FontSize="11" FontWeight="Bold" Foreground="#F1ECFF" />
+                                                <TextBlock Text="Локальная модель · без облачных запросов" FontSize="9"
+                                                           Foreground="#8F95A5" Margin="0,4,0,0" />
+                                            </StackPanel>
+                                            <Ellipse x:Name="AiStatusIndicator" Width="8" Height="8" Fill="#777D8D"
+                                                     HorizontalAlignment="Right" VerticalAlignment="Center" />
+                                        </Grid>
+                                        <TextBlock x:Name="AiStatusText" Text="Нужно установить Ollama и модель Qwen 3.5 2B."
+                                                   FontSize="9" Foreground="#A5A2B0" TextWrapping="Wrap" Margin="0,10,0,0" />
+                                        <StackPanel Orientation="Horizontal" Margin="0,12,0,0">
+                                            <Button Content="Скачать модель Qwen" Style="{StaticResource MagneticSecondaryButtonStyle}"
+                                                    Click="InstallQwen_Click" Margin="0,0,8,0" />
+                                            <Button Content="Ollama" Style="{StaticResource MagneticSecondaryButtonStyle}"
+                                                    Click="OpenOllamaDownload_Click" />
+                                        </StackPanel>
                                     </StackPanel>
                                 </Border>
-                                <Border Background="#12131D" BorderBrush="#393346" BorderThickness="1"
-                                        CornerRadius="13" Padding="13" Margin="0,12,0,0">
+                                <TextBlock Text="СООБЩЕНИЕ" FontSize="9" FontWeight="Bold" Foreground="#AAA4B8" />
+                                <TextBox x:Name="AiQuestionBox" Style="{StaticResource DrawerTextBoxStyle}"
+                                         Height="78" AcceptsReturn="True" TextWrapping="Wrap"
+                                         VerticalScrollBarVisibility="Auto" Margin="0,8,0,9"
+                                         ToolTip="Напиши вопрос о Vector или Minecraft..." />
+                                <Button x:Name="AskAssistantButton" Content="Отправить Qwen"
+                                        Style="{StaticResource MagneticPrimaryButtonStyle}"
+                                        Height="42" Click="AskAssistant_Click" />
+                                <Border Background="#171923" BorderBrush="#393747" BorderThickness="1" CornerRadius="13"
+                                        Padding="13" Margin="0,14,0,0">
                                     <StackPanel>
-                                        <TextBlock Text="ДИАГНОСТИКА" FontSize="9" FontWeight="Bold"
-                                                   Foreground="#A88BFF" />
-                                        <TextBlock Text="Выбери latest.log или crash-report. Файл будет проверен локально."
-                                                   FontSize="10" Foreground="#9FA4B3" TextWrapping="Wrap" Margin="0,6,0,11" />
-                                        <Button Content="Выбрать лог и проверить" Style="{StaticResource MagneticSecondaryButtonStyle}"
-                                                Height="40" Click="AnalyzeLog_Click" />
+                                        <Grid>
+                                            <TextBlock Text="ОТВЕТ АССИСТЕНТА" FontSize="9" FontWeight="Bold" Foreground="#A88BFF" />
+                                            <TextBlock x:Name="AiWorkingText" Text="" FontSize="9" Foreground="#A88BFF"
+                                                       HorizontalAlignment="Right" />
+                                        </Grid>
+                                        <TextBox x:Name="AiResultText" IsReadOnly="True" TextWrapping="Wrap"
+                                                 AcceptsReturn="True" MinHeight="130" MaxHeight="270"
+                                                 VerticalScrollBarVisibility="Auto" Background="#10121B"
+                                                 Foreground="#D8D4E1" BorderThickness="0" Padding="0" FontSize="10"
+                                                 Text="Привет. Напиши вопрос — Qwen будет работать только во время ответа." />
                                     </StackPanel>
                                 </Border>
-                                <Border Background="#10121B" BorderBrush="#343441" BorderThickness="1"
-                                        CornerRadius="12" Padding="13" Margin="0,12,0,0">
-                                    <TextBlock x:Name="AiResultText"
-                                               Text="Привет. Я помогу с настройками Vector и попробую найти распространённую причину сбоя по журналу."
-                                               FontSize="10" Foreground="#D0CDDA" TextWrapping="Wrap" />
+                                <Border Background="#211B2C" BorderBrush="#4B3A66" BorderThickness="1" CornerRadius="12"
+                                        Padding="12" Margin="0,12,0,0">
+                                    <TextBlock Text="Модель занимает около 3 ГБ. Пока ты ничего не спрашиваешь, Vector не отправляет запросы и не держит модель в оперативной памяти."
+                                               FontSize="9" Foreground="#C0B8D2" TextWrapping="Wrap" />
                                 </Border>
-                                <TextBlock Text="Локальный помощник не отправляет журналы на сервер. Полноценная внешняя ИИ-модель пока не подключена."
-                                           FontSize="9" Foreground="#777E8E" TextWrapping="Wrap" Margin="2,12,0,0" />
                             </StackPanel>
                         </ScrollViewer>
                     </Grid>
