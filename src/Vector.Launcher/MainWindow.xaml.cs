@@ -59,6 +59,16 @@ public partial class MainWindow : Window
     {
         InitializeComponent();
 
+        try
+        {
+            // Preload click audio even when background music is disabled.
+            _audioService = new AmbientAudioService();
+        }
+        catch (Exception ex)
+        {
+            StartupLog.Write("Не удалось подготовить звук нажатий.", ex);
+        }
+
         GameVersionCombo.ItemsSource = _releaseVersions;
         ModpacksItems.ItemsSource = _localModpacks;
 
@@ -829,7 +839,7 @@ public partial class MainWindow : Window
 
     private void WallpaperEffect_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
     {
-        if (_isApplyingSettings || WallpaperDepthValueText is null)
+        if (!IsLoaded || _isApplyingSettings || WallpaperSaturationValueText is null)
             return;
 
         UpdateWallpaperEffectLabels();
