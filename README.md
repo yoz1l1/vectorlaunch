@@ -1,57 +1,55 @@
 # Vector Launcher
 
-**Vector** — нативный лаунчер Minecraft для Windows с собственной библиотекой сборок и встроенным помощником Vector AI.
+**Vector** — самостоятельный Minecraft Java Edition launcher для Windows.
 
-> Проект находится в активной разработке. Текущая версия умеет загружать официальный каталог версий Minecraft и создавать отдельные локальные профили. Загрузка игровых файлов и запуск игры — следующие этапы.
+Проект написан на C# / WPF (.NET 10). Игровые загрузки и запуск выполняются через CmlLib.Core; Microsoft-вход — через CmlLib.Core.Auth.Microsoft.
 
-## Технологии
+> Проект находится в активной разработке. Текущая версия содержит каталог версий, независимые Vanilla-профили, установку файлов Minecraft и подготовку запуска через официальный Microsoft-вход. Forge/Fabric/NeoForge, библиотека модпаков и Vector AI находятся в следующих этапах.
 
-- C# / .NET 10 LTS
-- WPF — нативный интерфейс Windows
-- GitHub Actions — автоматическая автономная сборка Windows x64
+## Что уже реализовано
 
-## Уже работает
+- Тёмный интерфейс с навигацией.
+- Каталог официальных версий Minecraft: Release, Snapshot, Old Beta и Old Alpha.
+- Поиск по идентификатору версии.
+- Создание независимых Vanilla-профилей в `%AppData%\VectorLauncher\instances`.
+- Сохранение и повторная загрузка профилей.
+- Установка и проверка игровых файлов через CmlLib.Core.
+- Подготовка игрового процесса Minecraft.
+- Вход в Microsoft и сохранение сессии на компьютере пользователя.
+- Установка Java Runtime средствами игрового ядра на поддерживаемых Windows-системах.
+- Настройка максимального объёма RAM.
+- Автоматическая self-contained сборка Windows x64 через GitHub Actions.
 
-- Тёмная оболочка и навигация.
-- Получение официального version manifest Minecraft.
-- Фильтры Release, Snapshot, Old Beta и Old Alpha.
-- Поиск версий по ID.
-- Создание отдельного Vanilla-профиля в `%AppData%\VectorLauncher\instances`.
-- Автоматическая self-contained публикация через GitHub Actions.
+Для запуска официальной Minecraft Java Edition требуется Microsoft-аккаунт с доступом к Minecraft Java Edition. Vector не обходит проверку владения игрой.
 
-## В планах
+## Как скачать сборку
 
-- Установка и запуск разных версий Minecraft Java Edition.
-- Forge, Fabric и NeoForge.
-- Отдельные профили и модпаки.
-- Автоматический подбор Java.
-- Vector AI для анализа логов и crash-report.
+1. Открой вкладку **Actions** репозитория.
+2. Выбери последний успешный workflow **Build Vector Launcher**.
+3. Внизу страницы скачай артефакт `VectorLauncher-win-x64`.
+4. Распакуй ZIP и запусти `Vector.Launcher.exe`.
 
-Для запуска официальной Minecraft Java Edition будет использоваться предусмотренная Microsoft авторизация. Vector не будет обходить проверку владения игрой.
+Пользователю не нужно отдельно устанавливать .NET Runtime или SDK: публикация self-contained.
 
 ## Разработка
 
-Для локальной сборки требуется Windows и .NET 10 SDK:
+Требования для локальной сборки:
+- Windows 10/11 x64.
+- .NET 10 SDK.
 
 ```powershell
 dotnet restore .\src\Vector.Launcher\Vector.Launcher.csproj
 dotnet run --project .\src\Vector.Launcher\Vector.Launcher.csproj
 ```
 
-Локальная IDE не обязательна: GitHub Actions собирает проект на Windows runner и публикует self-contained артефакт.
+Локальная IDE не обязательна. GitHub Actions собирает проект на Windows runner.
 
-## Структура
+## Сторонние библиотеки
 
-```text
-.
-├── .github/workflows/       # CI и сборка Windows
-├── docs/                    # Архитектура и дорожная карта
-└── src/Vector.Launcher/
-    ├── Models/
-    ├── Services/
-    ├── App.xaml
-    └── MainWindow.xaml
-```
+- [CmlLib.Core](https://github.com/CmlLib/CmlLib.Core) — MIT License.
+- [CmlLib.Core.Auth.Microsoft](https://github.com/CmlLib/CmlLib.Core.Auth.Microsoft) — MIT License.
+
+См. [архитектуру](docs/ARCHITECTURE.md) и [дорожную карту](docs/ROADMAP.md).
 
 ## Важное замечание
 

@@ -9,6 +9,14 @@
     <RootNamespace>Vector.Launcher</RootNamespace>
     <AssemblyName>Vector.Launcher</AssemblyName>
     <ApplicationManifest>app.manifest</ApplicationManifest>
+    <Version>0.3.0</Version>
+    <Authors>Vector Project</Authors>
+    <Description>Vector Launcher — a Minecraft Java Edition launcher for Windows.</Description>
   </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="CmlLib.Core" Version="4.1.0" />
+    <PackageReference Include="CmlLib.Core.Auth.Microsoft" Version="3.5.2" />
+  </ItemGroup>
 
 </Project>
