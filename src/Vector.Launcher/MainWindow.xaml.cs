@@ -385,11 +385,21 @@ public partial class MainWindow : Window
 
         try
         {
-            var profile = await _profileService.CreateVanillaProfileAsync(
-                version, _settings.MaximumRamMb);
+            _settings.MaximumRamMb = Math.Clamp((int)Math.Round(RamSlider.Value / 512d) * 512, 1024, 16384);
             _settings.SelectedVersionId = version.Id;
+            _settings.IsFullscreen = FullscreenCheckBox.IsChecked == true;
+
+            if (ScreenResolutionCombo.SelectedItem is ComboBoxItem resolution &&
+                TryParseResolution(resolution.Tag?.ToString(), out var width, out var height))
+            {
+                _settings.GameWidth = width;
+                _settings.GameHeight = height;
+            }
+
             await _settingsService.SaveAsync(_settings);
-            GameSettingsStatusText.Text = $"Создан профиль «{profile.Name}». Игровые файлы можно установить отдельно.";
+            var profile = await _profileService.CreateVanillaProfileAsync(version, _settings.MaximumRamMb);
+            GameSettingsStatusText.Text = $"Создан профиль «{profile.Name}». Настройки версии, памяти и разрешения сохранены.";
+            UpdateMainSummary();
             SetStatus($"Создан профиль Minecraft {version.Id}.");
         }
         catch (Exception ex)
