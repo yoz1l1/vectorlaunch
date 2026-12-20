@@ -45,7 +45,8 @@
                                 BorderThickness="{TemplateBinding BorderThickness}"
                                 CornerRadius="12"
                                 Padding="{TemplateBinding Padding}">
-                            <ContentPresenter HorizontalAlignment="Center"
+                            <ContentPresenter x:Name="ButtonContentPresenter"
+                                              HorizontalAlignment="Center"
                                               VerticalAlignment="Center"
                                               RecognizesAccessKey="True">
                                 <ContentPresenter.Resources>
@@ -300,397 +301,309 @@
         <!-- DRAWER OVERLAY -->
         <Grid x:Name="DrawerOverlay" Visibility="Collapsed" Panel.ZIndex="20">
             <Border x:Name="DrawerBackdrop" Background="#B8000000" Opacity="0"
+                    IsHitTestVisible="False"
                     MouseLeftButtonDown="DrawerBackdrop_MouseLeftButtonDown" />
-            <Border x:Name="DrawerPanel" Width="590" MaxHeight="690" Margin="34,24" CacheMode="BitmapCache"
-                    HorizontalAlignment="Center" VerticalAlignment="Stretch"
-                    Background="#F0161824" BorderBrush="#42FFFFFF" BorderThickness="1"
-                    CornerRadius="26" Opacity="0" RenderTransformOrigin="0.5,0.5">
-                <Border.Effect>
-                    <DropShadowEffect Color="#000000" BlurRadius="20" ShadowDepth="3" Opacity="0.38" />
-                </Border.Effect>
-                <Border.RenderTransform>
-                    <TransformGroup>
-                        <ScaleTransform x:Name="DrawerScale" ScaleX="1" ScaleY="1" />
-                        <RotateTransform x:Name="DrawerWobbleRotate" Angle="0" />
-                        <TranslateTransform x:Name="DrawerWobbleTranslate" X="0" Y="0" />
-                        <TranslateTransform x:Name="DrawerTranslate" X="0" Y="0" />
-                    </TransformGroup>
-                </Border.RenderTransform>
-                <Grid ClipToBounds="True">
-                    <Image x:Name="DrawerMorphImage" Stretch="Fill" Opacity="0"
-                           IsHitTestVisible="False" />
-                    <Grid x:Name="DrawerPanelContent" Margin="20" Opacity="0">
-                    <Grid.RowDefinitions>
-                        <RowDefinition Height="76" />
-                        <RowDefinition Height="*" />
-                    </Grid.RowDefinitions>
+            <Canvas x:Name="DrawerCanvas" ClipToBounds="True">
+                <Grid x:Name="DrawerMotionHost" Width="590" Height="690">
+                    <Grid.RenderTransform>
+                        <TranslateTransform x:Name="DrawerTravel" X="0" Y="0" />
+                    </Grid.RenderTransform>
+                    <Border x:Name="DrawerPanel"
+                            Background="#F0161824" BorderBrush="#42FFFFFF" BorderThickness="1"
+                            CornerRadius="26" RenderTransformOrigin="0.5,0.5">
+                        <Border.Effect>
+                            <DropShadowEffect Color="#000000" BlurRadius="20" ShadowDepth="3" Opacity="0.38" />
+                        </Border.Effect>
+                        <Border.RenderTransform>
+                            <TransformGroup>
+                                <ScaleTransform x:Name="DrawerScale" ScaleX="1" ScaleY="1" />
+                                <RotateTransform x:Name="DrawerWobbleRotate" Angle="0" />
+                                <TranslateTransform x:Name="DrawerWobbleTranslate" X="0" Y="0" />
+                            </TransformGroup>
+                        </Border.RenderTransform>
+                        <Grid ClipToBounds="True">
+                            <Image x:Name="DrawerMorphImage" Stretch="Fill" Opacity="0"
+                                   IsHitTestVisible="False" />
+                            <Grid x:Name="DrawerPanelContent" Margin="20" Opacity="0">
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="76" />
+                                    <RowDefinition Height="*" />
+                                </Grid.RowDefinitions>
 
-                    <Grid Grid.Row="0">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="Auto" />
-                        </Grid.ColumnDefinitions>
-                        <StackPanel Grid.Column="0" VerticalAlignment="Center" Margin="0,0,12,0">
-                            <TextBlock Text="VECTOR STUDIO" FontSize="9" FontWeight="Bold"
-                                       Foreground="#A88BFF" />
-                            <TextBlock x:Name="DrawerTitleText" Text="Профиль игрока"
-                                       FontSize="20" FontWeight="SemiBold" Margin="0,3,0,0" />
-                        </StackPanel>
-                        <Button Grid.Column="1" HorizontalAlignment="Right" VerticalAlignment="Center"
-                                Style="{StaticResource MagneticIconButtonStyle}" Width="34" Height="34"
-                                Content="×" FontSize="16" Click="CloseDrawer_Click" />
-                    </Grid>
-
-                    <Grid x:Name="DrawerContentHost" Grid.Row="1" ClipToBounds="True">
-                        <!-- PLAYER PROFILE -->
-                        <ScrollViewer x:Name="ProfilePanel" Visibility="Collapsed"
-                                      VerticalScrollBarVisibility="Auto"
-                                      HorizontalScrollBarVisibility="Disabled"
-                                      CanContentScroll="True" PanningMode="VerticalOnly">
-                            <StackPanel Margin="1,8,7,12">
-                                <TextBlock Text="PLAYER PROFILE" FontSize="9" FontWeight="Bold" Foreground="#A88BFF" />
-                                <TextBlock Text="Твой игровой профиль" FontSize="23" FontWeight="SemiBold" Margin="0,5,0,4" />
-                                <TextBlock Text="Версия, загрузчик и производительность — отдельно от остальных настроек."
-                                           Foreground="#9FA4B3" FontSize="10" Margin="0,0,0,19" TextWrapping="Wrap" />
-                                <Border Background="#171923" BorderBrush="#393747" BorderThickness="1" CornerRadius="14" Padding="14" Margin="0,0,0,14">
-                                    <StackPanel>
-                                        <TextBlock Text="ВЕРСИЯ MINECRAFT" FontSize="9" FontWeight="Bold" Foreground="#AAA4B8" />
-                                        <ComboBox x:Name="GameVersionCombo" Style="{StaticResource DrawerComboBoxStyle}"
-                                                  ItemContainerStyle="{StaticResource DrawerComboBoxItemStyle}"
-                                                  DisplayMemberPath="Id" Margin="0,8,0,7"
-                                                  SelectionChanged="GameVersion_SelectionChanged" />
-                                        <TextBlock x:Name="VersionDescriptionText" Text="Выбери стабильный релиз Minecraft."
-                                                   FontSize="9" Foreground="#858B9B" TextWrapping="Wrap" />
-                                    </StackPanel>
-                                </Border>
-                                <Border Background="#171923" BorderBrush="#393747" BorderThickness="1" CornerRadius="14" Padding="14" Margin="0,0,0,14">
-                                    <StackPanel>
-                                        <TextBlock Text="ТИП ИГРОВОГО ЯДРА" FontSize="9" FontWeight="Bold" Foreground="#AAA4B8" />
-                                        <ComboBox x:Name="LoaderComboBox" Style="{StaticResource DrawerComboBoxStyle}"
-                                                  ItemContainerStyle="{StaticResource DrawerComboBoxItemStyle}"
-                                                  Margin="0,8,0,7" SelectedIndex="0"
-                                                  SelectionChanged="Loader_SelectionChanged">
-                                            <ComboBoxItem Content="Vanilla — оригинальная игра" Tag="Vanilla" />
-                                            <ComboBoxItem Content="Fabric — лёгкий и быстрый" Tag="Fabric" />
-                                            <ComboBoxItem Content="Forge — большая экосистема модов" Tag="Forge" />
-                                            <ComboBoxItem Content="NeoForge — современная ветка" Tag="NeoForge" />
-                                            <ComboBoxItem Content="Quilt — гибкая мод-платформа" Tag="Quilt" />
-                                        </ComboBox>
-                                        <TextBlock x:Name="LoaderDescriptionText" Text="Чистая версия Minecraft без модового загрузчика."
-                                                   FontSize="9" Foreground="#858B9B" TextWrapping="Wrap" />
-                                    </StackPanel>
-                                </Border>
-                                <TextBlock Text="НИКНЕЙМ" FontSize="9" FontWeight="Bold" Foreground="#AAA4B8" />
-                                <TextBox x:Name="PlayerNicknameBox" Style="{StaticResource DrawerTextBoxStyle}"
-                                         Margin="0,8,0,16" MaxLength="16" />
-                                <Border Background="#171923" BorderBrush="#393747" BorderThickness="1" CornerRadius="14" Padding="14" Margin="0,0,0,14">
-                                    <StackPanel>
-                                        <Grid Margin="0,0,0,4">
-                                            <TextBlock Text="ОПЕРАТИВНАЯ ПАМЯТЬ" FontSize="9" FontWeight="Bold" Foreground="#AAA4B8" />
-                                            <TextBlock x:Name="RamValueText" Text="4 ГБ" FontSize="12" FontWeight="SemiBold"
-                                                       Foreground="#D9CFFF" HorizontalAlignment="Right" />
-                                        </Grid>
-                                        <Slider x:Name="RamSlider" Style="{StaticResource AccentSliderStyle}"
-                                                Minimum="1024" Maximum="16384" Value="4096" TickFrequency="512"
-                                                IsSnapToTickEnabled="False" ValueChanged="RamSlider_ValueChanged" />
-                                        <Grid Margin="0,0,0,16">
-                                            <TextBlock Text="1 ГБ" FontSize="9" Foreground="#777D8D" />
-                                            <TextBlock Text="16 ГБ" FontSize="9" Foreground="#777D8D" HorizontalAlignment="Right" />
-                                        </Grid>
-                                        <Grid Margin="0,0,0,3">
-                                            <TextBlock Text="РАЗРЕШЕНИЕ ОКНА" FontSize="9" FontWeight="Bold" Foreground="#AAA4B8" />
-                                            <TextBlock x:Name="ResolutionValueText" Text="1280 × 720" FontSize="11"
-                                                       Foreground="#D9CFFF" HorizontalAlignment="Right" />
-                                        </Grid>
-                                        <Slider x:Name="ResolutionSlider" Style="{StaticResource AccentSliderStyle}"
-                                                Minimum="0" Maximum="5" Value="1" TickFrequency="1"
-                                                IsSnapToTickEnabled="False" ValueChanged="ResolutionSlider_ValueChanged" />
-                                        <Grid Margin="0,0,0,8">
-                                            <TextBlock Text="854 × 480" FontSize="8" Foreground="#777D8D" />
-                                            <TextBlock Text="2560 × 1440" FontSize="8" Foreground="#777D8D" HorizontalAlignment="Right" />
-                                        </Grid>
-                                        <CheckBox x:Name="FullscreenCheckBox" Content="Полноэкранный режим"
-                                                  Style="{StaticResource DrawerCheckBoxStyle}" Margin="0,3,0,0" />
-                                    </StackPanel>
-                                </Border>
-                                <Border Background="#211B2C" BorderBrush="#4B3A66" BorderThickness="1"
-                                        CornerRadius="12" Padding="12" Margin="0,0,0,14">
-                                    <TextBlock Text="Vector сохраняет эти параметры локально. Никнейм — подпись профиля, а не авторизация Minecraft."
-                                               FontSize="9" Foreground="#C0B8D2" TextWrapping="Wrap" />
-                                </Border>
-                                <Button Content="СОХРАНИТЬ ПРОФИЛЬ" Style="{StaticResource MagneticPrimaryButtonStyle}"
-                                        Click="SaveGameSettings_Click" Height="43" />
-                                <Button Content="Создать и установить профиль"
-                                        Style="{StaticResource MagneticSecondaryButtonStyle}"
-                                        Click="CreateProfile_Click" Height="41" Margin="0,8,0,0" />
-                                <ProgressBar x:Name="ProfileInstallProgressBar" Height="5" Minimum="0" Maximum="100"
-                                             Value="0" Background="#292735" Foreground="#986DF3" Margin="0,14,0,0" />
-                                <TextBlock x:Name="GameSettingsStatusText" Text="" FontSize="9"
-                                           Foreground="#74D7B0" Margin="2,8,0,0" TextWrapping="Wrap" />
-                            </StackPanel>
-                        </ScrollViewer>
-
-                        <!-- PERSONALIZATION -->
-                        <ScrollViewer x:Name="LookSettingsPanel" Visibility="Collapsed"
-                                      VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" CanContentScroll="True" PanningMode="VerticalOnly">
-                            <StackPanel Margin="1,8,5,10">
-                                <TextBlock Text="ПЕРСОНАЛИЗАЦИЯ" FontSize="9" FontWeight="Bold"
-                                           Foreground="#A88BFF" />
-                                <TextBlock Text="Твоя атмосфера" FontSize="22" FontWeight="SemiBold" Margin="0,5,0,4" />
-                                <TextBlock Text="Сделай главный экран таким, каким хочешь его видеть."
-                                           Foreground="#9FA4B3" FontSize="10" Margin="0,0,0,20" TextWrapping="Wrap" />
-
-                                <TextBlock Text="ФОН ЛАУНЧЕРА" FontSize="9" FontWeight="Bold" Foreground="#A5A2B0" />
-                                <Border Background="#10121B" BorderBrush="#373747" BorderThickness="1"
-                                        CornerRadius="10" Padding="11" Margin="0,7,0,10">
-                                    <TextBlock x:Name="WallpaperPathText" Text="Стандартный фон Vector"
-                                               FontSize="10" Foreground="#D4D0DF" TextTrimming="CharacterEllipsis" />
-                                </Border>
-                                <Grid>
+                                <Grid Grid.Row="0">
                                     <Grid.ColumnDefinitions>
                                         <ColumnDefinition Width="*" />
                                         <ColumnDefinition Width="Auto" />
                                     </Grid.ColumnDefinitions>
-                                    <Button Content="Выбрать изображение" Style="{StaticResource MagneticSecondaryButtonStyle}"
-                                            Click="BrowseWallpaper_Click" Margin="0,0,8,0" Height="42" />
-                                    <Button Grid.Column="1" Content="Сбросить" Style="{StaticResource MagneticSecondaryButtonStyle}"
-                                            Click="ResetWallpaper_Click" Height="42" MinWidth="94" />
-                                </Grid>
-
-                                <Grid Margin="0,18,0,5">
-                                    <TextBlock Text="ЗАТЕМНЕНИЕ ФОНА" FontSize="9" FontWeight="Bold"
-                                               Foreground="#A5A2B0" />
-                                    <TextBlock x:Name="DimValueText" Text="42%" FontSize="11"
-                                               Foreground="#D9CFFF" HorizontalAlignment="Right" />
-                                </Grid>
-                                <Slider x:Name="BackgroundDimSlider" Style="{StaticResource AccentSliderStyle}"
-                                        Minimum="10" Maximum="90" Value="42" TickFrequency="1"
-                                        ValueChanged="BackgroundDimSlider_ValueChanged" />
-                                <TextBlock Text="Сделай изображение темнее или светлее, не меняя оригинальный файл."
-                                           FontSize="10" Foreground="#82889A" TextWrapping="Wrap" Margin="0,3,0,0" />
-
-                                <Border Background="#171923" BorderBrush="#393747" BorderThickness="1"
-                                        CornerRadius="13" Padding="13" Margin="0,14,0,0">
-                                    <StackPanel>
-                                        <TextBlock Text="НАСТРОЙКА ИЗОБРАЖЕНИЯ" FontSize="9" FontWeight="Bold"
-                                                   Foreground="#A88BFF" Margin="0,0,0,10" />
-
-                                        <Grid Margin="0,0,0,2">
-                                            <TextBlock Text="ГЛУБИНА СВЕТА" FontSize="9" FontWeight="Bold" Foreground="#A5A2B0" />
-                                            <TextBlock x:Name="WallpaperDepthValueText" Text="24%" FontSize="10"
-                                                       Foreground="#D9CFFF" HorizontalAlignment="Right" />
-                                        </Grid>
-                                        <Slider x:Name="WallpaperDepthSlider" Style="{StaticResource AccentSliderStyle}"
-                                                Minimum="0" Maximum="100" Value="24"
-                                                ValueChanged="WallpaperEffect_ValueChanged" PreviewMouseLeftButtonDown="WallpaperSlider_DragStarted" PreviewMouseLeftButtonUp="WallpaperSlider_DragCompleted" KeyUp="WallpaperSlider_DragCompleted" />
-
-                                        <Grid Margin="0,9,0,2">
-                                            <TextBlock Text="МИКРОКОНТРАСТ" FontSize="9" FontWeight="Bold" Foreground="#A5A2B0" />
-                                            <TextBlock x:Name="WallpaperClarityValueText" Text="28%" FontSize="10"
-                                                       Foreground="#D9CFFF" HorizontalAlignment="Right" />
-                                        </Grid>
-                                        <Slider x:Name="WallpaperClaritySlider" Style="{StaticResource AccentSliderStyle}"
-                                                Minimum="0" Maximum="100" Value="28"
-                                                ValueChanged="WallpaperEffect_ValueChanged" PreviewMouseLeftButtonDown="WallpaperSlider_DragStarted" PreviewMouseLeftButtonUp="WallpaperSlider_DragCompleted" KeyUp="WallpaperSlider_DragCompleted" />
-
-                                        <Grid Margin="0,9,0,2">
-                                            <TextBlock Text="КОНТРАСТ" FontSize="9" FontWeight="Bold" Foreground="#A5A2B0" />
-                                            <TextBlock x:Name="WallpaperContrastValueText" Text="100%" FontSize="10"
-                                                       Foreground="#D9CFFF" HorizontalAlignment="Right" />
-                                        </Grid>
-                                        <Slider x:Name="WallpaperContrastSlider" Style="{StaticResource AccentSliderStyle}"
-                                                Minimum="50" Maximum="160" Value="100"
-                                                ValueChanged="WallpaperEffect_ValueChanged" PreviewMouseLeftButtonDown="WallpaperSlider_DragStarted" PreviewMouseLeftButtonUp="WallpaperSlider_DragCompleted" KeyUp="WallpaperSlider_DragCompleted" />
-
-                                        <Grid Margin="0,9,0,2">
-                                            <TextBlock Text="ТЕПЛОТА / ХОЛОД" FontSize="9" FontWeight="Bold" Foreground="#A5A2B0" />
-                                            <TextBlock x:Name="WallpaperWarmthValueText" Text="0" FontSize="10"
-                                                       Foreground="#D9CFFF" HorizontalAlignment="Right" />
-                                        </Grid>
-                                        <Slider x:Name="WallpaperWarmthSlider" Style="{StaticResource AccentSliderStyle}"
-                                                Minimum="-50" Maximum="50" Value="0"
-                                                ValueChanged="WallpaperEffect_ValueChanged" PreviewMouseLeftButtonDown="WallpaperSlider_DragStarted" PreviewMouseLeftButtonUp="WallpaperSlider_DragCompleted" KeyUp="WallpaperSlider_DragCompleted" />
-
-                                        <Grid Margin="0,9,0,2">
-                                            <TextBlock Text="ВИНЬЕТКА" FontSize="9" FontWeight="Bold" Foreground="#A5A2B0" />
-                                            <TextBlock x:Name="WallpaperVignetteValueText" Text="30%" FontSize="10"
-                                                       Foreground="#D9CFFF" HorizontalAlignment="Right" />
-                                        </Grid>
-                                        <Slider x:Name="WallpaperVignetteSlider" Style="{StaticResource AccentSliderStyle}"
-                                                Minimum="0" Maximum="100" Value="30"
-                                                ValueChanged="WallpaperEffect_ValueChanged" PreviewMouseLeftButtonDown="WallpaperSlider_DragStarted" PreviewMouseLeftButtonUp="WallpaperSlider_DragCompleted" KeyUp="WallpaperSlider_DragCompleted" />
-
-                                        <Grid Margin="0,9,0,2">
-                                            <TextBlock Text="НАСЫЩЕННОСТЬ" FontSize="9" FontWeight="Bold" Foreground="#A5A2B0" />
-                                            <TextBlock x:Name="WallpaperSaturationValueText" Text="100%" FontSize="10"
-                                                       Foreground="#D9CFFF" HorizontalAlignment="Right" />
-                                        </Grid>
-                                        <Slider x:Name="WallpaperSaturationSlider" Style="{StaticResource AccentSliderStyle}"
-                                                Minimum="0" Maximum="160" Value="100"
-                                                ValueChanged="WallpaperEffect_ValueChanged" PreviewMouseLeftButtonDown="WallpaperSlider_DragStarted" PreviewMouseLeftButtonUp="WallpaperSlider_DragCompleted" KeyUp="WallpaperSlider_DragCompleted" />
-
-                                        <Button Content="Сбросить эффекты" Style="{StaticResource MagneticSecondaryButtonStyle}"
-                                                HorizontalAlignment="Stretch" Margin="0,12,0,0" Height="40"
-                                                Click="ResetWallpaperEffects_Click" />
-                                    </StackPanel>
-                                </Border>
-                                <Border Background="#171923" BorderBrush="#393747" BorderThickness="1" CornerRadius="13"
-                                        Padding="13" Margin="0,20,0,0">
-                                    <StackPanel>
-                                        <Grid>
-                                            <StackPanel>
-                                                <TextBlock Text="ФОНОВАЯ МУЗЫКА" FontSize="9" FontWeight="Bold" Foreground="#A88BFF" />
-                                                <TextBlock Text="Спокойный оригинальный ambient без слов." FontSize="10"
-                                                           Foreground="#9FA4B3" Margin="0,5,0,0" />
-                                            </StackPanel>
-                                            <CheckBox x:Name="AmbientMusicCheckBox" IsChecked="True"
-                                                      Style="{StaticResource DrawerCheckBoxStyle}"
-                                                      VerticalAlignment="Center" HorizontalAlignment="Right"
-                                                      Checked="AmbientMusic_Changed" Unchecked="AmbientMusic_Changed" />
-                                        </Grid>
-                                        <Grid Margin="0,18,0,4">
-                                            <TextBlock Text="ГРОМКОСТЬ" FontSize="9" FontWeight="Bold" Foreground="#A5A2B0" />
-                                            <TextBlock x:Name="MusicVolumeText" Text="12%" FontSize="10"
-                                                       Foreground="#D9CFFF" HorizontalAlignment="Right" />
-                                        </Grid>
-                                        <Slider x:Name="MusicVolumeSlider" Style="{StaticResource AccentSliderStyle}"
-                                                Minimum="0" Maximum="30" Value="12" TickFrequency="1"
-                                                ValueChanged="MusicVolumeSlider_ValueChanged" />
-                                    </StackPanel>
-                                </Border>
-
-                                <Border Background="#171923" BorderBrush="#303141" BorderThickness="1"
-                                        CornerRadius="13" Padding="13" Margin="0,22,0,0">
-                                    <StackPanel>
-                                        <TextBlock Text="ПРЕДПРОСМОТР" FontSize="9" FontWeight="Bold"
+                                    <StackPanel Grid.Column="0" VerticalAlignment="Center" Margin="0,0,12,0">
+                                        <TextBlock Text="VECTOR STUDIO" FontSize="9" FontWeight="Bold"
                                                    Foreground="#A88BFF" />
-                                        <TextBlock Text="VECTOR" FontSize="17" FontWeight="Bold"
-                                                   Foreground="White" Margin="0,8,0,4" />
-                                        <TextBlock Text="Минималистичный экран · мягкая подсветка · тёмное стекло"
-                                                   FontSize="10" Foreground="#9FA4B3" TextWrapping="Wrap" />
+                                        <TextBlock x:Name="DrawerTitleText" Text="Профиль игрока"
+                                                   FontSize="20" FontWeight="SemiBold" Margin="0,3,0,0" />
                                     </StackPanel>
-                                </Border>
-                                <Button Content="Сохранить оформление" Style="{StaticResource MagneticPrimaryButtonStyle}"
-                                        Height="42" Margin="0,18,0,0" Click="SaveAppearance_Click" />
-                                <TextBlock x:Name="AppearanceStatusText" FontSize="10" Foreground="#74D7B0"
-                                           Margin="2,9,0,0" TextWrapping="Wrap" />
-                            </StackPanel>
-                        </ScrollViewer>
+                                    <Button Grid.Column="1" HorizontalAlignment="Right" VerticalAlignment="Center"
+                                            Style="{StaticResource MagneticIconButtonStyle}" Width="34" Height="34"
+                                            Content="×" FontSize="16" Click="CloseDrawer_Click" />
+                                </Grid>
 
-                        <!-- LOCAL MODPACK LIBRARY -->
-                        <ScrollViewer x:Name="PacksPanel" Visibility="Collapsed"
-                                      VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" CanContentScroll="True" PanningMode="VerticalOnly">
-                            <StackPanel Margin="1,8,5,10">
-                                <TextBlock Text="БИБЛИОТЕКА СБОРOК" FontSize="9" FontWeight="Bold"
-                                           Foreground="#A88BFF" />
-                                <TextBlock Text="Твои сборки" FontSize="22" FontWeight="SemiBold" Margin="0,5,0,4" />
-                                <TextBlock Text="Создавай архивы и собирай личную коллекцию."
-                                           Foreground="#9FA4B3" FontSize="10" Margin="0,0,0,15" TextWrapping="Wrap" />
-                                <StackPanel Orientation="Horizontal">
-                                    <Button Content="＋ Создать" Style="{StaticResource MagneticPrimaryButtonStyle}"
-                                            Click="CreateModpack_Click" Margin="0,0,8,0" />
-                                    <Button Content="Импорт ZIP" Style="{StaticResource MagneticSecondaryButtonStyle}"
-                                            Click="ImportModpack_Click" />
-                                </StackPanel>
-                                <TextBlock Text="ЛОКАЛЬНАЯ КОЛЛЕКЦИЯ" FontSize="9" FontWeight="Bold"
-                                           Foreground="#A5A2B0" Margin="1,20,0,8" />
-                                <ItemsControl x:Name="ModpacksItems">
-                                    <ItemsControl.ItemTemplate>
-                                        <DataTemplate>
-                                            <Border Background="#171923" BorderBrush="#343441" BorderThickness="1"
-                                                    CornerRadius="11" Padding="11" Margin="0,0,0,8">
-                                                <Grid>
-                                                    <Grid.ColumnDefinitions>
-                                                        <ColumnDefinition Width="*" />
-                                                        <ColumnDefinition Width="Auto" />
-                                                    </Grid.ColumnDefinitions>
-                                                    <StackPanel>
-                                                        <TextBlock Text="{Binding Name}" FontSize="11" FontWeight="SemiBold"
-                                                                   Foreground="#F3F0F9" />
-                                                        <TextBlock Text="{Binding DisplayFileName}" FontSize="9"
-                                                                   Foreground="#888E9E" Margin="0,3,0,0" />
-                                                    </StackPanel>
-                                                    <TextBlock Grid.Column="1" Text="{Binding DisplaySize}" FontSize="9"
-                                                               Foreground="#B8A7E9" VerticalAlignment="Center" />
-                                                </Grid>
+                                <Grid x:Name="DrawerContentHost" Grid.Row="1" ClipToBounds="True">
+                                    <!-- PLAYER PROFILE -->
+                                    <ScrollViewer x:Name="ProfilePanel" Visibility="Collapsed"
+                                                  VerticalScrollBarVisibility="Auto"
+                                                  HorizontalScrollBarVisibility="Disabled"
+                                                  CanContentScroll="True" PanningMode="VerticalOnly">
+                                        <StackPanel Margin="1,8,7,12">
+                                            <TextBlock Text="PLAYER PROFILE" FontSize="9" FontWeight="Bold" Foreground="#A88BFF" />
+                                            <TextBlock Text="Твой игровой профиль" FontSize="23" FontWeight="SemiBold" Margin="0,5,0,4" />
+                                            <TextBlock Text="Версия, загрузчик и производительность — отдельно от остальных настроек."
+                                                       Foreground="#9FA4B3" FontSize="10" Margin="0,0,0,19" TextWrapping="Wrap" />
+                                            <Border Background="#171923" BorderBrush="#393747" BorderThickness="1" CornerRadius="14" Padding="14" Margin="0,0,0,14">
+                                                <StackPanel>
+                                                    <TextBlock Text="ВЕРСИЯ MINECRAFT" FontSize="9" FontWeight="Bold" Foreground="#AAA4B8" />
+                                                    <ComboBox x:Name="GameVersionCombo" Style="{StaticResource DrawerComboBoxStyle}"
+                                                              ItemContainerStyle="{StaticResource DrawerComboBoxItemStyle}"
+                                                              DisplayMemberPath="Id" Margin="0,8,0,7"
+                                                              SelectionChanged="GameVersion_SelectionChanged" />
+                                                    <TextBlock x:Name="VersionDescriptionText" Text="Выбери стабильный релиз Minecraft."
+                                                               FontSize="9" Foreground="#858B9B" TextWrapping="Wrap" />
+                                                </StackPanel>
                                             </Border>
-                                        </DataTemplate>
-                                    </ItemsControl.ItemTemplate>
-                                </ItemsControl>
-                                <TextBlock x:Name="ModpacksEmptyText" Text="Пока нет локальных сборок."
-                                           Foreground="#858B9B" FontSize="10" Margin="2,6,0,0" />
-                                <Border Background="#1B1A28" BorderBrush="#44365D" BorderThickness="1"
-                                        CornerRadius="11" Padding="11" Margin="0,15,0,0">
-                                    <TextBlock Text="Общий каталог и публикация сборок другими игроками появятся после подключения сервера. Сейчас здесь работает локальная библиотека."
-                                               FontSize="10" Foreground="#C0B8D2" TextWrapping="Wrap" />
-                                </Border>
-                            </StackPanel>
-                        </ScrollViewer>
-
-                        <!-- QWEN AI ASSISTANT -->
-                        <ScrollViewer x:Name="AiPanel" Visibility="Collapsed"
-                                      VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" CanContentScroll="True" PanningMode="VerticalOnly">
-                            <StackPanel Margin="1,8,7,12">
-                                <TextBlock Text="VECTOR AI / LOCAL AGENT" FontSize="9" FontWeight="Bold" Foreground="#A88BFF" />
-                                <TextBlock Text="Qwen — твой помощник" FontSize="23" FontWeight="SemiBold" Margin="0,5,0,4" />
-                                <TextBlock Text="Локальная модель запускается только по твоему запросу и выгружается из памяти после ответа."
-                                           Foreground="#9FA4B3" FontSize="10" Margin="0,0,0,17" TextWrapping="Wrap" />
-                                <Border Background="#171923" BorderBrush="#393747" BorderThickness="1" CornerRadius="14"
-                                        Padding="13" Margin="0,0,0,12">
-                                    <StackPanel>
-                                        <Grid>
-                                            <StackPanel>
-                                                <TextBlock Text="QWEN 3.5 · 2B" FontSize="11" FontWeight="Bold" Foreground="#F1ECFF" />
-                                                <TextBlock Text="Локальная модель · без облачных запросов" FontSize="9"
-                                                           Foreground="#8F95A5" Margin="0,4,0,0" />
-                                            </StackPanel>
-                                            <Ellipse x:Name="AiStatusIndicator" Width="8" Height="8" Fill="#777D8D"
-                                                     HorizontalAlignment="Right" VerticalAlignment="Center" />
-                                        </Grid>
-                                        <TextBlock x:Name="AiStatusText" Text="Нужно установить Ollama и модель Qwen 3.5 2B."
-                                                   FontSize="9" Foreground="#A5A2B0" TextWrapping="Wrap" Margin="0,10,0,0" />
-                                        <StackPanel Orientation="Horizontal" Margin="0,12,0,0">
-                                            <Button Content="Скачать модель Qwen" Style="{StaticResource MagneticSecondaryButtonStyle}"
-                                                    Click="InstallQwen_Click" Margin="0,0,8,0" />
-                                            <Button Content="Ollama" Style="{StaticResource MagneticSecondaryButtonStyle}"
-                                                    Click="OpenOllamaDownload_Click" />
+                                            <Border Background="#171923" BorderBrush="#393747" BorderThickness="1" CornerRadius="14" Padding="14" Margin="0,0,0,14">
+                                                <StackPanel>
+                                                    <TextBlock Text="ТИП ИГРОВОГО ЯДРА" FontSize="9" FontWeight="Bold" Foreground="#AAA4B8" />
+                                                    <ComboBox x:Name="LoaderComboBox" Style="{StaticResource DrawerComboBoxStyle}"
+                                                              ItemContainerStyle="{StaticResource DrawerComboBoxItemStyle}"
+                                                              Margin="0,8,0,7" SelectedIndex="0"
+                                                              SelectionChanged="Loader_SelectionChanged">
+                                                        <ComboBoxItem Content="Vanilla — оригинальная игра" Tag="Vanilla" />
+                                                        <ComboBoxItem Content="Fabric — лёгкий и быстрый" Tag="Fabric" />
+                                                        <ComboBoxItem Content="Forge — большая экосистема модов" Tag="Forge" />
+                                                        <ComboBoxItem Content="NeoForge — современная ветка" Tag="NeoForge" />
+                                                        <ComboBoxItem Content="Quilt — гибкая мод-платформа" Tag="Quilt" />
+                                                    </ComboBox>
+                                                    <TextBlock x:Name="LoaderDescriptionText" Text="Чистая версия Minecraft без модового загрузчика."
+                                                               FontSize="9" Foreground="#858B9B" TextWrapping="Wrap" />
+                                                </StackPanel>
+                                            </Border>
+                                            <Border Background="#171923" BorderBrush="#393747" BorderThickness="1" CornerRadius="14" Padding="14" Margin="0,0,0,14">
+                                                <StackPanel>
+                                                    <TextBlock Text="ИГРОВОЕ ИМЯ" FontSize="9" FontWeight="Bold" Foreground="#AAA4B8" />
+                                                    <TextBox x:Name="PlayerNameTextBox" Style="{StaticResource DrawerTextBoxStyle}"
+                                                             Margin="0,8,0,7" MaxLength="16" />
+                                                    <TextBlock Text="Это локальное имя профиля, а не Microsoft-авторизация."
+                                                               FontSize="9" Foreground="#858B9B" TextWrapping="Wrap" />
+                                                </StackPanel>
+                                            </Border>
+                                            <Border Background="#171923" BorderBrush="#393747" BorderThickness="1" CornerRadius="14" Padding="14" Margin="0,0,0,14">
+                                                <StackPanel>
+                                                    <TextBlock Text="ОПЕРАТИВНАЯ ПАМЯТЬ" FontSize="9" FontWeight="Bold" Foreground="#AAA4B8" />
+                                                    <Slider x:Name="RamSlider" Minimum="2" Maximum="16" Value="4"
+                                                            Style="{StaticResource AccentSliderStyle}" Margin="0,10,0,0"
+                                                            ValueChanged="RamSlider_ValueChanged" />
+                                                    <TextBlock x:Name="RamValueText" Text="4 ГБ" FontSize="10"
+                                                               Foreground="#C9C4D5" HorizontalAlignment="Right" />
+                                                </StackPanel>
+                                            </Border>
+                                            <Border Background="#171923" BorderBrush="#393747" BorderThickness="1" CornerRadius="14" Padding="14">
+                                                <StackPanel>
+                                                    <TextBlock Text="РАЗРЕШЕНИЕ ИГРЫ" FontSize="9" FontWeight="Bold" Foreground="#AAA4B8" />
+                                                    <Grid Margin="0,8,0,0">
+                                                        <Grid.ColumnDefinitions>
+                                                            <ColumnDefinition Width="*" />
+                                                            <ColumnDefinition Width="12" />
+                                                            <ColumnDefinition Width="*" />
+                                                        </Grid.ColumnDefinitions>
+                                                        <ComboBox x:Name="ResolutionComboBox" Style="{StaticResource DrawerComboBoxStyle}"
+                                                                  Grid.Column="0" SelectionChanged="Resolution_SelectionChanged" />
+                                                        <ComboBox x:Name="HeightComboBox" Style="{StaticResource DrawerComboBoxStyle}"
+                                                                  Grid.Column="2" SelectionChanged="Resolution_SelectionChanged" />
+                                                    </Grid>
+                                                    <CheckBox x:Name="FullscreenCheckBox" Content="Полноэкранный режим"
+                                                              Style="{StaticResource DrawerCheckBoxStyle}" />
+                                                    <Button Content="Сохранить профиль" Style="{StaticResource MagneticPrimaryButtonStyle}"
+                                                            Margin="0,14,0,0" HorizontalAlignment="Stretch"
+                                                            Click="SaveProfile_Click" />
+                                                </StackPanel>
+                                            </Border>
                                         </StackPanel>
-                                    </StackPanel>
-                                </Border>
-                                <TextBlock Text="СООБЩЕНИЕ" FontSize="9" FontWeight="Bold" Foreground="#AAA4B8" />
-                                <TextBox x:Name="AiQuestionBox" Style="{StaticResource DrawerTextBoxStyle}"
-                                         Height="78" AcceptsReturn="True" TextWrapping="Wrap"
-                                         VerticalScrollBarVisibility="Auto" Margin="0,8,0,9"
-                                         ToolTip="Напиши вопрос о Vector или Minecraft..." />
-                                <Button x:Name="AskAssistantButton" Content="Отправить Qwen"
-                                        Style="{StaticResource MagneticPrimaryButtonStyle}"
-                                        Height="42" Click="AskAssistant_Click" />
-                                <Border Background="#171923" BorderBrush="#393747" BorderThickness="1" CornerRadius="13"
-                                        Padding="13" Margin="0,14,0,0">
-                                    <StackPanel>
-                                        <Grid>
-                                            <TextBlock Text="ОТВЕТ АССИСТЕНТА" FontSize="9" FontWeight="Bold" Foreground="#A88BFF" />
-                                            <TextBlock x:Name="AiWorkingText" Text="" FontSize="9" Foreground="#A88BFF"
-                                                       HorizontalAlignment="Right" />
-                                        </Grid>
-                                        <TextBox x:Name="AiResultText" IsReadOnly="True" TextWrapping="Wrap"
-                                                 AcceptsReturn="True" MinHeight="130" MaxHeight="270"
-                                                 VerticalScrollBarVisibility="Auto" Background="#10121B"
-                                                 Foreground="#D8D4E1" BorderThickness="0" Padding="0" FontSize="10"
-                                                 Text="Привет. Напиши вопрос — Qwen будет работать только во время ответа." />
-                                    </StackPanel>
-                                </Border>
-                                <Border Background="#211B2C" BorderBrush="#4B3A66" BorderThickness="1" CornerRadius="12"
-                                        Padding="12" Margin="0,12,0,0">
-                                    <TextBlock Text="Модель занимает около 3 ГБ. Пока ты ничего не спрашиваешь, Vector не отправляет запросы и не держит модель в оперативной памяти."
-                                               FontSize="9" Foreground="#C0B8D2" TextWrapping="Wrap" />
-                                </Border>
-                            </StackPanel>
-                        </ScrollViewer>
-                    </Grid>
-                    </Grid>
+                                    </ScrollViewer>
+
+                                    <!-- MODPACKS -->
+                                    <ScrollViewer x:Name="PacksPanel" Visibility="Collapsed"
+                                                  VerticalScrollBarVisibility="Auto"
+                                                  HorizontalScrollBarVisibility="Disabled"
+                                                  CanContentScroll="True" PanningMode="VerticalOnly">
+                                        <StackPanel Margin="1,8,7,12">
+                                            <TextBlock Text="MODPACK LIBRARY" FontSize="9" FontWeight="Bold" Foreground="#A88BFF" />
+                                            <TextBlock Text="Твои сборки" FontSize="23" FontWeight="SemiBold" Margin="0,5,0,4" />
+                                            <TextBlock Text="Импортируй ZIP или собери собственный архив из папки с файлами."
+                                                       Foreground="#9FA4B3" FontSize="10" Margin="0,0,0,16" TextWrapping="Wrap" />
+                                            <Grid Margin="0,0,0,14">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="*" />
+                                                    <ColumnDefinition Width="10" />
+                                                    <ColumnDefinition Width="*" />
+                                                </Grid.ColumnDefinitions>
+                                                <Button Grid.Column="0" Content="Импорт ZIP" Style="{StaticResource MagneticSecondaryButtonStyle}"
+                                                        Click="ImportModpack_Click" />
+                                                <Button Grid.Column="2" Content="Создать ZIP" Style="{StaticResource MagneticPrimaryButtonStyle}"
+                                                        Click="CreateModpack_Click" />
+                                            </Grid>
+                                            <TextBlock x:Name="ModpacksEmptyText" Text="Пока нет локальных сборок."
+                                                       Foreground="#818797" FontSize="10" Margin="0,4,0,12" />
+                                            <ItemsControl x:Name="ModpacksItems">
+                                                <ItemsControl.ItemTemplate>
+                                                    <DataTemplate>
+                                                        <Border Background="#171923" BorderBrush="#393747" BorderThickness="1"
+                                                                CornerRadius="12" Padding="12" Margin="0,0,0,9">
+                                                            <StackPanel>
+                                                                <TextBlock Text="{Binding Name}" FontSize="13" FontWeight="SemiBold" />
+                                                                <TextBlock Text="{Binding Description}" FontSize="9" Foreground="#9298A8"
+                                                                           Margin="0,3,0,0" TextWrapping="Wrap" />
+                                                            </StackPanel>
+                                                        </Border>
+                                                    </DataTemplate>
+                                                </ItemsControl.ItemTemplate>
+                                            </ItemsControl>
+                                        </StackPanel>
+                                    </ScrollViewer>
+
+                                    <!-- PERSONALIZATION -->
+                                    <ScrollViewer x:Name="LookSettingsPanel" Visibility="Collapsed"
+                                                  VerticalScrollBarVisibility="Auto"
+                                                  HorizontalScrollBarVisibility="Disabled"
+                                                  CanContentScroll="True" PanningMode="VerticalOnly">
+                                        <StackPanel Margin="1,8,7,12">
+                                            <TextBlock Text="VISUAL WORKSPACE" FontSize="9" FontWeight="Bold" Foreground="#A88BFF" />
+                                            <TextBlock Text="Персонализация" FontSize="23" FontWeight="SemiBold" Margin="0,5,0,4" />
+                                            <TextBlock Text="Настрой атмосферу главного экрана и выбери собственное изображение."
+                                                       Foreground="#9FA4B3" FontSize="10" Margin="0,0,0,16" TextWrapping="Wrap" />
+                                            <Button Content="Выбрать обои" Style="{StaticResource MagneticSecondaryButtonStyle}"
+                                                    HorizontalAlignment="Stretch" Click="ChooseWallpaper_Click" />
+                                            <Button Content="Сбросить обои" Style="{StaticResource MagneticSecondaryButtonStyle}"
+                                                    HorizontalAlignment="Stretch" Margin="0,8,0,0" Click="ResetWallpaper_Click" />
+                                            <TextBlock x:Name="WallpaperFileText" Text="Используется фон по умолчанию."
+                                                       Foreground="#9298A8" FontSize="9" Margin="0,10,0,0"
+                                                       TextWrapping="Wrap" />
+                                            <Border Background="#171923" BorderBrush="#393747" BorderThickness="1"
+                                                    CornerRadius="14" Padding="14" Margin="0,14,0,0">
+                                                <StackPanel>
+                                                    <TextBlock Text="ГЛУБИНА СВЕТА" FontSize="9" FontWeight="Bold" Foreground="#AAA4B8" />
+                                                    <Slider x:Name="WallpaperDepthSlider" Minimum="0" Maximum="100" Value="42"
+                                                            Style="{StaticResource AccentSliderStyle}" ValueChanged="WallpaperSetting_ValueChanged" />
+                                                    <TextBlock Text="МИКРОКОНТРАСТ" FontSize="9" FontWeight="Bold"
+                                                               Foreground="#AAA4B8" Margin="0,10,0,0" />
+                                                    <Slider x:Name="WallpaperMicroContrastSlider" Minimum="0" Maximum="100" Value="50"
+                                                            Style="{StaticResource AccentSliderStyle}" ValueChanged="WallpaperSetting_ValueChanged" />
+                                                    <TextBlock Text="КОНТРАСТ" FontSize="9" FontWeight="Bold"
+                                                               Foreground="#AAA4B8" Margin="0,10,0,0" />
+                                                    <Slider x:Name="WallpaperContrastSlider" Minimum="0" Maximum="100" Value="50"
+                                                            Style="{StaticResource AccentSliderStyle}" ValueChanged="WallpaperSetting_ValueChanged" />
+                                                    <TextBlock Text="ТЕПЛО / ХОЛОД" FontSize="9" FontWeight="Bold"
+                                                               Foreground="#AAA4B8" Margin="0,10,0,0" />
+                                                    <Slider x:Name="WallpaperWarmthSlider" Minimum="0" Maximum="100" Value="50"
+                                                            Style="{StaticResource AccentSliderStyle}" ValueChanged="WallpaperSetting_ValueChanged" />
+                                                    <TextBlock Text="ВИНЬЕТКА" FontSize="9" FontWeight="Bold"
+                                                               Foreground="#AAA4B8" Margin="0,10,0,0" />
+                                                    <Slider x:Name="WallpaperVignetteSlider" Minimum="0" Maximum="100" Value="42"
+                                                            Style="{StaticResource AccentSliderStyle}" ValueChanged="WallpaperSetting_ValueChanged" />
+                                                    <TextBlock Text="НАСЫЩЕННОСТЬ" FontSize="9" FontWeight="Bold"
+                                                               Foreground="#AAA4B8" Margin="0,10,0,0" />
+                                                    <Slider x:Name="WallpaperSaturationSlider" Minimum="0" Maximum="100" Value="50"
+                                                            Style="{StaticResource AccentSliderStyle}" ValueChanged="WallpaperSetting_ValueChanged" />
+                                                    <TextBlock x:Name="AppearanceStatusText" Text="Настройки оформления применяются автоматически."
+                                                               FontSize="9" Foreground="#858B9B" Margin="0,10,0,0"
+                                                               TextWrapping="Wrap" />
+                                                    <CheckBox x:Name="AmbientMusicCheckBox" Content="Фоновая музыка"
+                                                              Style="{StaticResource DrawerCheckBoxStyle}"
+                                                              Checked="AmbientMusic_Changed" Unchecked="AmbientMusic_Changed" />
+                                                    <TextBlock Text="ГРОМКОСТЬ МУЗЫКИ" FontSize="9" FontWeight="Bold"
+                                                               Foreground="#AAA4B8" Margin="0,10,0,0" />
+                                                    <Slider x:Name="MusicVolumeSlider" Minimum="0" Maximum="100" Value="24"
+                                                            Style="{StaticResource AccentSliderStyle}" ValueChanged="MusicVolume_ValueChanged" />
+                                                    <Button Content="Сохранить оформление" Style="{StaticResource MagneticPrimaryButtonStyle}"
+                                                            Margin="0,14,0,0" HorizontalAlignment="Stretch"
+                                                            Click="SaveAppearance_Click" />
+                                                </StackPanel>
+                                            </Border>
+                                        </StackPanel>
+                                    </ScrollViewer>
+
+                                    <!-- AI ASSISTANT -->
+                                    <ScrollViewer x:Name="AiPanel" Visibility="Collapsed"
+                                                  VerticalScrollBarVisibility="Auto"
+                                                  HorizontalScrollBarVisibility="Disabled"
+                                                  CanContentScroll="True" PanningMode="VerticalOnly">
+                                        <StackPanel Margin="1,8,7,12">
+                                            <TextBlock Text="LOCAL AI ASSISTANT" FontSize="9" FontWeight="Bold" Foreground="#A88BFF" />
+                                            <TextBlock Text="Qwen — локальный помощник" FontSize="23" FontWeight="SemiBold" Margin="0,5,0,4" />
+                                            <TextBlock Text="Задай вопрос или попроси разобрать журнал Minecraft. Запросы остаются на устройстве."
+                                                       Foreground="#9FA4B3" FontSize="10" Margin="0,0,0,16" TextWrapping="Wrap" />
+                                            <Border Background="#171923" BorderBrush="#393747" BorderThickness="1"
+                                                    CornerRadius="14" Padding="14">
+                                                <StackPanel>
+                                                    <TextBlock Text="МОДЕЛЬ QWEN" FontSize="9" FontWeight="Bold" Foreground="#AAA4B8" />
+                                                    <TextBlock x:Name="AiStatusText" Text="Локальный помощник готов к работе."
+                                                               FontSize="9" Foreground="#9298A8" Margin="0,5,0,10"
+                                                               TextWrapping="Wrap" />
+                                                    <Grid Margin="0,0,0,10">
+                                                        <Grid.ColumnDefinitions>
+                                                            <ColumnDefinition Width="*" />
+                                                            <ColumnDefinition Width="10" />
+                                                            <ColumnDefinition Width="*" />
+                                                        </Grid.ColumnDefinitions>
+                                                        <Button x:Name="InstallQwenButton" Content="Скачать Qwen"
+                                                                Style="{StaticResource MagneticPrimaryButtonStyle}"
+                                                                Grid.Column="0" Click="InstallQwen_Click" />
+                                                        <Button Content="Сайт Ollama" Style="{StaticResource MagneticSecondaryButtonStyle}"
+                                                                Grid.Column="2" Click="OpenOllamaDownload_Click" />
+                                                    </Grid>
+                                                    <TextBox x:Name="AiQuestionBox" Style="{StaticResource DrawerTextBoxStyle}"
+                                                             Height="78" AcceptsReturn="True" TextWrapping="Wrap"
+                                                             VerticalScrollBarVisibility="Auto"
+                                                             VerticalContentAlignment="Top"
+                                                             Text="Почему Minecraft вылетает при запуске?" />
+                                                    <Grid Margin="0,10,0,0">
+                                                        <Grid.ColumnDefinitions>
+                                                            <ColumnDefinition Width="*" />
+                                                            <ColumnDefinition Width="10" />
+                                                            <ColumnDefinition Width="*" />
+                                                        </Grid.ColumnDefinitions>
+                                                        <Button x:Name="AskAssistantButton" Content="Спросить Qwen"
+                                                                Style="{StaticResource MagneticPrimaryButtonStyle}"
+                                                                Grid.Column="0" Click="AskAssistant_Click" />
+                                                        <Button Content="Анализ лога" Style="{StaticResource MagneticSecondaryButtonStyle}"
+                                                                Grid.Column="2" Click="AnalyzeLog_Click" />
+                                                    </Grid>
+                                                    <Grid Margin="0,12,0,7">
+                                                        <Grid.ColumnDefinitions>
+                                                            <ColumnDefinition Width="*" />
+                                                            <ColumnDefinition Width="Auto" />
+                                                        </Grid.ColumnDefinitions>
+                                                        <TextBlock Text="ОТВЕТ АССИСТЕНТА" FontSize="9" FontWeight="Bold" Foreground="#A88BFF" />
+                                                        <TextBlock x:Name="AiWorkingText" Text="" FontSize="9" Foreground="#A88BFF"
+                                                                   HorizontalAlignment="Right" />
+                                                    </Grid>
+                                                    <TextBox x:Name="AiResultText" IsReadOnly="True" TextWrapping="Wrap"
+                                                             AcceptsReturn="True" MinHeight="130" MaxHeight="270"
+                                                             VerticalScrollBarVisibility="Auto" Background="#10121B"
+                                                             Foreground="#D8D4E1" BorderThickness="0" Padding="0" FontSize="10"
+                                                             Text="Привет. Напиши вопрос — Qwen будет работать только во время ответа." />
+                                                </StackPanel>
+                                            </Border>
+                                            <Border Background="#211B2C" BorderBrush="#4B3A66" BorderThickness="1" CornerRadius="12"
+                                                    Padding="12" Margin="0,12,0,0">
+                                                <TextBlock Text="Модель занимает около 3 ГБ. Пока ты ничего не спрашиваешь, Vector не отправляет запросы и не держит модель в оперативной памяти."
+                                                           FontSize="9" Foreground="#C0B8D2" TextWrapping="Wrap" />
+                                            </Border>
+                                        </StackPanel>
+                                    </ScrollViewer>
+                                </Grid>
+                            </Grid>
+                        </Grid>
+                    </Border>
                 </Grid>
-            </Border>
+            </Canvas>
         </Grid>
     </Grid>
 </Window>
