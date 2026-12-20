@@ -102,6 +102,15 @@
             <Setter Property="FontSize" Value="10" />
         </Style>
 
+        <Style x:Key="DashboardCardButtonStyle" TargetType="Button" BasedOn="{StaticResource MagneticSecondaryButtonStyle}">
+            <Setter Property="Background" Value="#C0191B29" />
+            <Setter Property="BorderBrush" Value="#403F5063" />
+            <Setter Property="Padding" Value="17" />
+            <Setter Property="MinHeight" Value="146" />
+            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+            <Setter Property="VerticalContentAlignment" Value="Stretch" />
+        </Style>
+
         <Style x:Key="DrawerTextBoxStyle" TargetType="TextBox" BasedOn="{StaticResource DarkTextBoxStyle}">
             <Setter Property="Background" Value="#10121B" />
             <Setter Property="BorderBrush" Value="#373747" />
@@ -195,7 +204,8 @@
         </Style>
     </Window.Resources>
 
-    <Grid x:Name="MainRoot" ClipToBounds="True">
+    <Grid x:Name="MainRoot" ClipToBounds="True" AllowDrop="True"
+          PreviewDragOver="Wallpaper_DragOver" Drop="Wallpaper_Drop">
         <!-- Default atmospheric background. Users may replace it in Personalization. -->
         <Image x:Name="WallpaperImage" Stretch="UniformToFill" Opacity="0" CacheMode="BitmapCache" />
         <Grid IsHitTestVisible="False" CacheMode="BitmapCache">
@@ -251,7 +261,7 @@
                             <TextBlock Text="ECTOR" FontSize="17" FontWeight="SemiBold" Foreground="White"
                                        VerticalAlignment="Center" Margin="3,3,0,0" />
                         </StackPanel>
-                        <TextBlock Text="VERSION 0.8.6  ·  SINGLE EXE" FontSize="8"
+                        <TextBlock Text="VERSION 0.9.0  ·  SINGLE EXE" FontSize="8"
                                    FontWeight="SemiBold" Foreground="#A88BFF"
                                    Margin="1,-1,0,0" />
                     </StackPanel>
@@ -279,12 +289,117 @@
                 </StackPanel>
             </Grid>
 
-            <!-- QUIET MAIN CANVAS -->
-            <Grid Grid.Row="1">
-                <TextBlock Text="A DIFFERENT WAY TO PLAY"
-                           HorizontalAlignment="Center" VerticalAlignment="Center"
-                           FontSize="9" FontWeight="SemiBold" Foreground="#49FFFFFF"
-                           />
+            <!-- VECTOR DASHBOARD -->
+            <Grid Grid.Row="1" Margin="66,14,66,8">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="1.08*" />
+                    <ColumnDefinition Width="0.92*" />
+                </Grid.ColumnDefinitions>
+
+                <StackPanel Grid.Column="0" VerticalAlignment="Center" Margin="0,0,42,0">
+                    <Border Background="#301C1930" BorderBrush="#4C8B70D0" BorderThickness="1"
+                            CornerRadius="20" Padding="11,7" HorizontalAlignment="Left" Margin="0,0,0,22">
+                        <StackPanel Orientation="Horizontal">
+                            <Ellipse Width="6" Height="6" Fill="#9B83FF" VerticalAlignment="Center" Margin="0,0,8,0" />
+                            <TextBlock Text="YOUR PERSONAL GAME SPACE" FontSize="9" FontWeight="Bold"
+                                       Foreground="#D7C8FF" />
+                        </StackPanel>
+                    </Border>
+
+                    <TextBlock Text="Твой мир.&#10;Твои правила."
+                               FontSize="43" FontWeight="SemiBold" LineHeight="49"
+                               Foreground="#F6F3FC" TextWrapping="Wrap" />
+                    <TextBlock Text="Настраивай игровой профиль, собирай свою библиотеку и оформляй пространство Vector под себя."
+                               FontSize="13" Foreground="#AEB0C0" TextWrapping="Wrap"
+                               MaxWidth="470" LineHeight="20" Margin="0,17,0,22" />
+
+                    <StackPanel Orientation="Horizontal">
+                        <Button Content="Открыть профиль  ↗" Tag="Profile"
+                                Style="{StaticResource MagneticPrimaryButtonStyle}"
+                                Click="TopNavigation_Click" Height="46" MinWidth="178" />
+                        <Button Content="Мои сборки" Tag="Packs"
+                                Style="{StaticResource MagneticSecondaryButtonStyle}"
+                                Click="TopNavigation_Click" Height="46" MinWidth="130" Margin="10,0,0,0" />
+                    </StackPanel>
+
+                    <Border Background="#B9131520" BorderBrush="#303543" BorderThickness="1"
+                            CornerRadius="17" Padding="15" Margin="0,25,0,0" MaxWidth="490">
+                        <StackPanel>
+                            <TextBlock Text="СЕЙЧАС В VECTOR" FontSize="8" FontWeight="Bold"
+                                       Foreground="#A88BFF" />
+                            <TextBlock x:Name="DashboardStatusText"
+                                       Text="Загружаем локальный профиль и каталог версий…"
+                                       FontSize="10" Foreground="#D0CDDA" TextWrapping="Wrap"
+                                       Margin="0,7,0,0" />
+                            <TextBlock Text="Подготовка профилей доступна. Запуск Minecraft пока ожидает подключения игровой авторизации."
+                                       FontSize="9" Foreground="#777F91" TextWrapping="Wrap"
+                                       Margin="0,7,0,0" />
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+
+                <Grid Grid.Column="1" VerticalAlignment="Center" Margin="0,8,0,0">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="*" />
+                        <RowDefinition Height="*" />
+                    </Grid.RowDefinitions>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+
+                    <Button Grid.Row="0" Grid.Column="0" Tag="Profile" Click="TopNavigation_Click"
+                            Style="{StaticResource DashboardCardButtonStyle}" Margin="0,0,8,8">
+                        <StackPanel VerticalAlignment="Center" HorizontalAlignment="Stretch">
+                            <TextBlock Text="01  /  PROFILE" FontSize="8" FontWeight="Bold"
+                                       Foreground="#A88BFF" TextAlignment="Left" />
+                            <TextBlock Text="Игровой профиль" FontSize="15" FontWeight="SemiBold"
+                                       Foreground="#F5F2FB" TextAlignment="Left" Margin="0,13,0,5" />
+                            <TextBlock x:Name="DashboardVersionText" Text="Версия, загрузчик и RAM"
+                                       FontSize="9" Foreground="#999FB0" TextAlignment="Left"
+                                       TextWrapping="Wrap" />
+                        </StackPanel>
+                    </Button>
+
+                    <Button Grid.Row="0" Grid.Column="1" Tag="Packs" Click="TopNavigation_Click"
+                            Style="{StaticResource DashboardCardButtonStyle}" Margin="8,0,0,8">
+                        <StackPanel VerticalAlignment="Center" HorizontalAlignment="Stretch">
+                            <TextBlock Text="02  /  LIBRARY" FontSize="8" FontWeight="Bold"
+                                       Foreground="#A88BFF" TextAlignment="Left" />
+                            <TextBlock Text="Мои сборки" FontSize="15" FontWeight="SemiBold"
+                                       Foreground="#F5F2FB" TextAlignment="Left" Margin="0,13,0,5" />
+                            <TextBlock x:Name="DashboardPacksText" Text="Локальная библиотека"
+                                       FontSize="9" Foreground="#999FB0" TextAlignment="Left"
+                                       TextWrapping="Wrap" />
+                        </StackPanel>
+                    </Button>
+
+                    <Button Grid.Row="1" Grid.Column="0" Tag="Look" Click="TopNavigation_Click"
+                            Style="{StaticResource DashboardCardButtonStyle}" Margin="0,8,8,0">
+                        <StackPanel VerticalAlignment="Center" HorizontalAlignment="Stretch">
+                            <TextBlock Text="03  /  STUDIO" FontSize="8" FontWeight="Bold"
+                                       Foreground="#A88BFF" TextAlignment="Left" />
+                            <TextBlock Text="Оформление" FontSize="15" FontWeight="SemiBold"
+                                       Foreground="#F5F2FB" TextAlignment="Left" Margin="0,13,0,5" />
+                            <TextBlock x:Name="DashboardWallpaperText" Text="Обои и визуальные эффекты"
+                                       FontSize="9" Foreground="#999FB0" TextAlignment="Left"
+                                       TextWrapping="Wrap" />
+                        </StackPanel>
+                    </Button>
+
+                    <Button Grid.Row="1" Grid.Column="1" Tag="AI" Click="TopNavigation_Click"
+                            Style="{StaticResource DashboardCardButtonStyle}" Margin="8,8,0,0">
+                        <StackPanel VerticalAlignment="Center" HorizontalAlignment="Stretch">
+                            <TextBlock Text="04  /  ASSISTANT" FontSize="8" FontWeight="Bold"
+                                       Foreground="#A88BFF" TextAlignment="Left" />
+                            <TextBlock Text="Vector AI" FontSize="15" FontWeight="SemiBold"
+                                       Foreground="#F5F2FB" TextAlignment="Left" Margin="0,13,0,5" />
+                            <TextBlock x:Name="DashboardAiText" Text="Локальный помощник Qwen"
+                                       FontSize="9" Foreground="#999FB0" TextAlignment="Left"
+                                       TextWrapping="Wrap" />
+                        </StackPanel>
+                    </Button>
+                </Grid>
             </Grid>
 
             <!-- BOTTOM RIGHT ACTION -->
@@ -293,10 +408,10 @@
                     <TextBlock x:Name="SelectedVersionSummary" Text="Выбери версию в настройках"
                                FontSize="10" Foreground="#BFC0CB" HorizontalAlignment="Right"
                                Margin="0,0,3,8" />
-                    <Button x:Name="PlayButton" Content="▶    Играть"
+                    <Button x:Name="PlayButton" Content="⚙  Настроить профиль" Tag="Profile"
                             Style="{StaticResource MagneticPrimaryButtonStyle}"
-                            Width="184" Height="48" HorizontalAlignment="Right"
-                            Click="Play_Click" />
+                            Width="202" Height="48" HorizontalAlignment="Right"
+                            Click="TopNavigation_Click" />
                 </StackPanel>
             </Grid>
         </Grid>
@@ -475,16 +590,16 @@
                                         </Grid>
                                         <Slider x:Name="WallpaperDepthSlider" Style="{StaticResource AccentSliderStyle}"
                                                 Minimum="0" Maximum="100" Value="24"
-                                                ValueChanged="WallpaperEffect_ValueChanged" />
+                                                ValueChanged="WallpaperEffect_ValueChanged" PreviewMouseLeftButtonDown="WallpaperSlider_DragStarted" PreviewMouseLeftButtonUp="WallpaperSlider_DragCompleted" KeyUp="WallpaperSlider_DragCompleted" />
 
                                         <Grid Margin="0,9,0,2">
-                                            <TextBlock Text="ОБЪЁМ И ЧЁТКОСТЬ" FontSize="9" FontWeight="Bold" Foreground="#A5A2B0" />
+                                            <TextBlock Text="МИКРОКОНТРАСТ" FontSize="9" FontWeight="Bold" Foreground="#A5A2B0" />
                                             <TextBlock x:Name="WallpaperClarityValueText" Text="28%" FontSize="10"
                                                        Foreground="#D9CFFF" HorizontalAlignment="Right" />
                                         </Grid>
                                         <Slider x:Name="WallpaperClaritySlider" Style="{StaticResource AccentSliderStyle}"
                                                 Minimum="0" Maximum="100" Value="28"
-                                                ValueChanged="WallpaperEffect_ValueChanged" />
+                                                ValueChanged="WallpaperEffect_ValueChanged" PreviewMouseLeftButtonDown="WallpaperSlider_DragStarted" PreviewMouseLeftButtonUp="WallpaperSlider_DragCompleted" KeyUp="WallpaperSlider_DragCompleted" />
 
                                         <Grid Margin="0,9,0,2">
                                             <TextBlock Text="КОНТРАСТ" FontSize="9" FontWeight="Bold" Foreground="#A5A2B0" />
@@ -493,7 +608,7 @@
                                         </Grid>
                                         <Slider x:Name="WallpaperContrastSlider" Style="{StaticResource AccentSliderStyle}"
                                                 Minimum="50" Maximum="160" Value="100"
-                                                ValueChanged="WallpaperEffect_ValueChanged" />
+                                                ValueChanged="WallpaperEffect_ValueChanged" PreviewMouseLeftButtonDown="WallpaperSlider_DragStarted" PreviewMouseLeftButtonUp="WallpaperSlider_DragCompleted" KeyUp="WallpaperSlider_DragCompleted" />
 
                                         <Grid Margin="0,9,0,2">
                                             <TextBlock Text="ТЕПЛОТА / ХОЛОД" FontSize="9" FontWeight="Bold" Foreground="#A5A2B0" />
@@ -502,7 +617,7 @@
                                         </Grid>
                                         <Slider x:Name="WallpaperWarmthSlider" Style="{StaticResource AccentSliderStyle}"
                                                 Minimum="-50" Maximum="50" Value="0"
-                                                ValueChanged="WallpaperEffect_ValueChanged" />
+                                                ValueChanged="WallpaperEffect_ValueChanged" PreviewMouseLeftButtonDown="WallpaperSlider_DragStarted" PreviewMouseLeftButtonUp="WallpaperSlider_DragCompleted" KeyUp="WallpaperSlider_DragCompleted" />
 
                                         <Grid Margin="0,9,0,2">
                                             <TextBlock Text="ВИНЬЕТКА" FontSize="9" FontWeight="Bold" Foreground="#A5A2B0" />
@@ -511,7 +626,7 @@
                                         </Grid>
                                         <Slider x:Name="WallpaperVignetteSlider" Style="{StaticResource AccentSliderStyle}"
                                                 Minimum="0" Maximum="100" Value="30"
-                                                ValueChanged="WallpaperEffect_ValueChanged" />
+                                                ValueChanged="WallpaperEffect_ValueChanged" PreviewMouseLeftButtonDown="WallpaperSlider_DragStarted" PreviewMouseLeftButtonUp="WallpaperSlider_DragCompleted" KeyUp="WallpaperSlider_DragCompleted" />
 
                                         <Grid Margin="0,9,0,2">
                                             <TextBlock Text="НАСЫЩЕННОСТЬ" FontSize="9" FontWeight="Bold" Foreground="#A5A2B0" />
@@ -520,7 +635,7 @@
                                         </Grid>
                                         <Slider x:Name="WallpaperSaturationSlider" Style="{StaticResource AccentSliderStyle}"
                                                 Minimum="0" Maximum="160" Value="100"
-                                                ValueChanged="WallpaperEffect_ValueChanged" />
+                                                ValueChanged="WallpaperEffect_ValueChanged" PreviewMouseLeftButtonDown="WallpaperSlider_DragStarted" PreviewMouseLeftButtonUp="WallpaperSlider_DragCompleted" KeyUp="WallpaperSlider_DragCompleted" />
 
                                         <Button Content="Сбросить эффекты" Style="{StaticResource MagneticSecondaryButtonStyle}"
                                                 HorizontalAlignment="Stretch" Margin="0,12,0,0" Height="40"

@@ -54,6 +54,7 @@ public partial class MainWindow : Window
     private int _wallpaperPreviewVersion;
     private bool _wallpaperPreviewProcessing;
     private bool _wallpaperPreviewPending;
+    private bool _wallpaperPreviewFullQualityPending;
 
     public MainWindow()
     {
@@ -100,6 +101,7 @@ public partial class MainWindow : Window
         // Local settings are loaded first. Network, media and library tasks run independently.
         await LoadSettingsAsync();
         UpdateMainSummary();
+        UpdateDashboardStatus();
         DrawerOverlay.Visibility = Visibility.Collapsed;
 
         _ = LoadVersionsAsync();
@@ -158,6 +160,7 @@ public partial class MainWindow : Window
                 : Path.GetFileName(_settings.WallpaperPath);
 
             await ApplyWallpaperAsync(_settings.WallpaperPath);
+            UpdateDashboardStatus();
             UpdateRamLabel();
             UpdateResolutionLabel();
             UpdateDimLabel();
@@ -193,24 +196,31 @@ public partial class MainWindow : Window
                 _settings.SelectedVersionId = selectedVersion.Id;
                 VersionDescriptionText.Text = $"{_releaseVersions.Count:N0} стабильных релизов в каталоге.";
                 UpdateMainSummary();
+                DashboardStatusText.Text = $"Каталог доступен · {_releaseVersions.Count:N0} стабильных релизов.";
             }
             else
             {
                 VersionDescriptionText.Text = "Каталог версий пуст.";
+                DashboardStatusText.Text = "Каталог Minecraft пока недоступен. Остальные разделы работают локально.";
             }
         }
         catch (HttpRequestException)
         {
             VersionDescriptionText.Text = "Не удалось загрузить версии. Проверь интернет-подключение.";
+            DashboardStatusText.Text = "Нет соединения с каталогом Minecraft. Проверь интернет.";
         }
         catch (TaskCanceledException)
         {
             VersionDescriptionText.Text = "Сервер версий не ответил вовремя.";
+            DashboardStatusText.Text = "Каталог Minecraft не ответил вовремя. Попробуй позже.";
         }
         catch (Exception ex)
         {
             VersionDescriptionText.Text = "Ошибка каталога: " + ex.Message;
+            DashboardStatusText.Text = "Ошибка каталога Minecraft. Другие инструменты доступны.";
+            StartupLog.Write("Не удалось обновить каталог версий.", ex);
         }
+        UpdateDashboardStatus();
     }
 
     private async Task RefreshModpacksAsync()
@@ -226,10 +236,13 @@ public partial class MainWindow : Window
             ModpacksEmptyText.Visibility = _localModpacks.Count == 0
                 ? Visibility.Visible
                 : Visibility.Collapsed;
+            UpdateDashboardStatus();
         }
         catch (Exception ex)
         {
             SetStatus("Не удалось обновить библиотеку сборок: " + ex.Message);
+            StartupLog.Write("Не удалось обновить библиотеку сборок.", ex);
+            UpdateDashboardStatus();
         }
     }
 
@@ -790,24 +803,64 @@ public partial class MainWindow : Window
             Multiselect = false
         };
 
-        if (dialog.ShowDialog(this) != true)
-            return;
+        if (dialog.ShowDialog(this) == true)
+            await SetWallpaperFromFileAsync(dialog.FileName);
+    }
 
+    private void Wallpaper_DragOver(object sender, DragEventArgs e)
+    {
+        if (e.Data.GetDataPresent(DataFormats.FileDrop) &&
+            e.Data.GetData(DataFormats.FileDrop) is string[] files &&
+            files.Length > 0 &&
+            IsSupportedWallpaper(files[0]))
+        {
+            e.Effects = DragDropEffects.Copy;
+        }
+        else
+        {
+            e.Effects = DragDropEffects.None;
+        }
+
+        e.Handled = true;
+    }
+
+    private async void Wallpaper_Drop(object sender, DragEventArgs e)
+    {
+        if (e.Data.GetData(DataFormats.FileDrop) is not string[] files ||
+            files.Length == 0 ||
+            !IsSupportedWallpaper(files[0]))
+        {
+            return;
+        }
+
+        await SetWallpaperFromFileAsync(files[0]);
+    }
+
+    private static bool IsSupportedWallpaper(string path)
+    {
+        var extension = Path.GetExtension(path).ToLowerInvariant();
+        return extension is ".png" or ".jpg" or ".jpeg" or ".bmp" or ".gif" or ".tif" or ".tiff";
+    }
+
+    private async Task SetWallpaperFromFileAsync(string sourcePath)
+    {
         try
         {
+            if (!File.Exists(sourcePath))
+                throw new FileNotFoundException("Изображение не найдено.", sourcePath);
+            if (!IsSupportedWallpaper(sourcePath))
+                throw new InvalidDataException("Выбери PNG, JPG, BMP, GIF или TIFF.");
+
             var appData = Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData);
             var wallpaperDirectory = Path.Combine(appData, "VectorLauncher", "Wallpapers");
             Directory.CreateDirectory(wallpaperDirectory);
 
-            var extension = Path.GetExtension(dialog.FileName).ToLowerInvariant();
-            if (extension is not (".png" or ".jpg" or ".jpeg" or ".bmp" or ".gif" or ".tif" or ".tiff"))
-                throw new InvalidDataException("Формат изображения не поддерживается.");
-
+            var extension = Path.GetExtension(sourcePath).ToLowerInvariant();
             var destination = Path.Combine(
                 wallpaperDirectory,
                 $"wallpaper-{Guid.NewGuid():N}{extension}");
 
-            await Task.Run(() => File.Copy(dialog.FileName, destination, overwrite: false));
+            await Task.Run(() => File.Copy(sourcePath, destination, overwrite: false));
             await ApplyWallpaperAsync(destination);
 
             if (WallpaperImage.Source is null)
@@ -815,11 +868,13 @@ public partial class MainWindow : Window
 
             _settings.WallpaperPath = destination;
             WallpaperPathText.Text = Path.GetFileName(destination);
-            AppearanceStatusText.Text = "Новый фон установлен. Нажми «Сохранить оформление».";
+            AppearanceStatusText.Text = "Фон установлен. Перетащи другое изображение в окно, чтобы заменить его.";
+            UpdateDashboardStatus();
         }
         catch (Exception ex)
         {
             AppearanceStatusText.Text = "Не удалось установить фон: " + ex.Message;
+            StartupLog.Write("Не удалось установить фоновое изображение.", ex);
         }
     }
 
@@ -829,12 +884,14 @@ public partial class MainWindow : Window
         Interlocked.Increment(ref _wallpaperPreviewVersion);
         _wallpaperOriginalBitmap = null;
         _wallpaperPreviewPending = false;
+        _wallpaperPreviewFullQualityPending = false;
         WallpaperImage.BeginAnimation(OpacityProperty, null);
         WallpaperImage.Source = null;
         WallpaperImage.Opacity = 0;
         WallpaperPathText.Text = "Стандартный фон Vector";
         _settings.WallpaperPath = string.Empty;
         AppearanceStatusText.Text = "Возвращён стандартный фон. Нажми «Сохранить оформление».";
+        UpdateDashboardStatus();
     }
 
     private void WallpaperEffect_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
@@ -845,15 +902,47 @@ public partial class MainWindow : Window
         UpdateWallpaperEffectLabels();
         Interlocked.Increment(ref _wallpaperPreviewVersion);
         _wallpaperPreviewPending = true;
+        _wallpaperPreviewFullQualityPending = false;
 
-        _wallpaperPreviewTimer ??= new DispatcherTimer
-        {
-            Interval = TimeSpan.FromMilliseconds(110)
-        };
+        _wallpaperPreviewTimer ??= new DispatcherTimer();
+        _wallpaperPreviewTimer.Interval = TimeSpan.FromMilliseconds(65);
         _wallpaperPreviewTimer.Tick -= WallpaperPreviewTimer_Tick;
         _wallpaperPreviewTimer.Tick += WallpaperPreviewTimer_Tick;
+        _wallpaperPreviewTimer.Stop();
 
-        if (!_wallpaperPreviewTimer.IsEnabled && !_wallpaperPreviewProcessing)
+        if (!_wallpaperPreviewProcessing)
+            _wallpaperPreviewTimer.Start();
+    }
+
+    private void WallpaperSlider_DragStarted(object sender, MouseButtonEventArgs e)
+    {
+        _wallpaperPreviewFullQualityPending = false;
+    }
+
+    private void WallpaperSlider_DragCompleted(object sender, RoutedEventArgs e)
+    {
+        RequestFullQualityWallpaperPreview();
+    }
+
+    private void WallpaperSlider_DragCompleted(object sender, KeyEventArgs e)
+    {
+        RequestFullQualityWallpaperPreview();
+    }
+
+    private void RequestFullQualityWallpaperPreview()
+    {
+        if (_wallpaperOriginalBitmap is null)
+            return;
+
+        _wallpaperPreviewPending = true;
+        _wallpaperPreviewFullQualityPending = true;
+        _wallpaperPreviewTimer ??= new DispatcherTimer();
+        _wallpaperPreviewTimer.Interval = TimeSpan.FromMilliseconds(55);
+        _wallpaperPreviewTimer.Tick -= WallpaperPreviewTimer_Tick;
+        _wallpaperPreviewTimer.Tick += WallpaperPreviewTimer_Tick;
+        _wallpaperPreviewTimer.Stop();
+
+        if (!_wallpaperPreviewProcessing)
             _wallpaperPreviewTimer.Start();
     }
 
@@ -881,25 +970,34 @@ public partial class MainWindow : Window
         UpdateWallpaperEffectLabels();
         Interlocked.Increment(ref _wallpaperPreviewVersion);
         _wallpaperPreviewPending = true;
+        _wallpaperPreviewFullQualityPending = true;
+
         if (_wallpaperOriginalBitmap is not null)
         {
-            _wallpaperPreviewTimer ??= new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(50) };
+            _wallpaperPreviewTimer ??= new DispatcherTimer();
+            _wallpaperPreviewTimer.Interval = TimeSpan.FromMilliseconds(45);
             _wallpaperPreviewTimer.Tick -= WallpaperPreviewTimer_Tick;
             _wallpaperPreviewTimer.Tick += WallpaperPreviewTimer_Tick;
-            _wallpaperPreviewTimer.Start();
+            _wallpaperPreviewTimer.Stop();
+
+            if (!_wallpaperPreviewProcessing)
+                _wallpaperPreviewTimer.Start();
         }
     }
 
     private async void WallpaperPreviewTimer_Tick(object? sender, EventArgs e)
     {
         _wallpaperPreviewTimer?.Stop();
-        await RenderWallpaperPreviewAsync();
+        var fullQuality = _wallpaperPreviewFullQualityPending;
+        _wallpaperPreviewFullQualityPending = false;
+        await RenderWallpaperPreviewAsync(fullQuality);
     }
 
     private async Task ApplyWallpaperAsync(string? path)
     {
         _wallpaperPreviewTimer?.Stop();
         _wallpaperPreviewPending = false;
+        _wallpaperPreviewFullQualityPending = false;
         Interlocked.Increment(ref _wallpaperPreviewVersion);
 
         if (string.IsNullOrWhiteSpace(path) || !File.Exists(path))
@@ -928,7 +1026,7 @@ public partial class MainWindow : Window
             });
 
             _wallpaperOriginalBitmap = bitmap;
-            await RenderWallpaperPreviewAsync();
+            await RenderWallpaperPreviewAsync(fullQuality: true);
 
             if (WallpaperImage.Source is null)
                 throw new InvalidDataException("WPF не смог отобразить выбранное изображение.");
@@ -949,7 +1047,7 @@ public partial class MainWindow : Window
         }
     }
 
-    private async Task RenderWallpaperPreviewAsync()
+    private async Task RenderWallpaperPreviewAsync(bool fullQuality = false)
     {
         if (_wallpaperOriginalBitmap is null)
             return;
@@ -957,6 +1055,7 @@ public partial class MainWindow : Window
         if (_wallpaperPreviewProcessing)
         {
             _wallpaperPreviewPending = true;
+            _wallpaperPreviewFullQualityPending |= fullQuality;
             return;
         }
 
@@ -974,7 +1073,14 @@ public partial class MainWindow : Window
 
         try
         {
-            var preview = await Task.Run(() => ProcessWallpaper(source, effects));
+            var preview = await Task.Run(() =>
+            {
+                var processingSource = fullQuality
+                    ? source
+                    : ResizeWallpaperForPreview(source, 720);
+                return ProcessWallpaper(processingSource, effects);
+            });
+
             if (version == Volatile.Read(ref _wallpaperPreviewVersion))
             {
                 WallpaperImage.BeginAnimation(OpacityProperty, null);
@@ -994,6 +1100,17 @@ public partial class MainWindow : Window
             if (_wallpaperPreviewPending && _wallpaperPreviewTimer is not null)
                 _wallpaperPreviewTimer.Start();
         }
+    }
+
+    private static BitmapSource ResizeWallpaperForPreview(BitmapSource source, int maximumWidth)
+    {
+        if (source.PixelWidth <= maximumWidth)
+            return source;
+
+        var scale = maximumWidth / (double)source.PixelWidth;
+        var resized = new TransformedBitmap(source, new ScaleTransform(scale, scale));
+        resized.Freeze();
+        return resized;
     }
 
     private static BitmapSource ProcessWallpaper(BitmapSource source, WallpaperEffects effects)
@@ -1018,10 +1135,23 @@ public partial class MainWindow : Window
         var warmth = effects.Warmth / 50d * 0.10d;
         var depth = effects.Depth / 100d * 0.16d;
         var vignette = effects.Vignette / 100d * 0.58d;
+
+        // A small radial lookup table replaces expensive Exp/Pow calls for every pixel.
+        const int lutSize = 1201;
+        var spatialFactors = new double[lutSize];
+        for (var index = 0; index < lutSize; index++)
+        {
+            var radius = index / 1000d;
+            var lightFalloff = 1d + depth * Math.Exp(-radius * 3.2d);
+            var edgeShade = 1d - vignette * Math.Pow(radius, 1.45d);
+            spatialFactors[index] = lightFalloff * edgeShade;
+        }
+
         var centerX = (width - 1) / 2d;
         var centerY = (height - 1) / 2d;
         var inverseX = width > 1 ? 1d / centerX : 0;
         var inverseY = height > 1 ? 1d / centerY : 0;
+        var contrastFactor = contrast;
 
         for (var y = 0; y < height; y++)
         {
@@ -1030,28 +1160,72 @@ public partial class MainWindow : Window
             {
                 var index = y * stride + x * 4;
                 var nx = (x - centerX) * inverseX;
-                var radius = Math.Clamp((nx * nx + ny * ny) * 0.5d, 0, 1.2d);
-                var lightFalloff = 1d + depth * Math.Exp(-radius * 3.2d);
-                var edgeShade = 1d - vignette * Math.Pow(radius, 1.45d);
-                var factor = lightFalloff * edgeShade;
+                var radius = Math.Clamp((nx * nx + ny * ny) * 0.5d, 0d, 1.2d);
+                var lookupIndex = Math.Clamp((int)(radius * 1000d), 0, lutSize - 1);
+                var factor = spatialFactors[lookupIndex];
 
                 var blue = pixels[index] / 255d;
                 var green = pixels[index + 1] / 255d;
                 var red = pixels[index + 2] / 255d;
                 var luminance = 0.2126d * red + 0.7152d * green + 0.0722d * blue;
 
+                if (clarity > 0.001d)
+                {
+                    var neighborLuminance = 0d;
+                    var neighborCount = 0;
+                    if (x > 0)
+                    {
+                        var n = index - 4;
+                        neighborLuminance += 0.2126d * pixels[n + 2] / 255d +
+                                             0.7152d * pixels[n + 1] / 255d +
+                                             0.0722d * pixels[n] / 255d;
+                        neighborCount++;
+                    }
+                    if (x + 1 < width)
+                    {
+                        var n = index + 4;
+                        neighborLuminance += 0.2126d * pixels[n + 2] / 255d +
+                                             0.7152d * pixels[n + 1] / 255d +
+                                             0.0722d * pixels[n] / 255d;
+                        neighborCount++;
+                    }
+                    if (y > 0)
+                    {
+                        var n = index - stride;
+                        neighborLuminance += 0.2126d * pixels[n + 2] / 255d +
+                                             0.7152d * pixels[n + 1] / 255d +
+                                             0.0722d * pixels[n] / 255d;
+                        neighborCount++;
+                    }
+                    if (y + 1 < height)
+                    {
+                        var n = index + stride;
+                        neighborLuminance += 0.2126d * pixels[n + 2] / 255d +
+                                             0.7152d * pixels[n + 1] / 255d +
+                                             0.0722d * pixels[n] / 255d;
+                        neighborCount++;
+                    }
+
+                    if (neighborCount > 0)
+                    {
+                        var detail = (luminance - neighborLuminance / neighborCount) * clarity * 0.45d;
+                        red += detail;
+                        green += detail;
+                        blue += detail;
+                    }
+                }
+
                 red = luminance + (red - luminance) * saturation;
                 green = luminance + (green - luminance) * saturation;
                 blue = luminance + (blue - luminance) * saturation;
 
-                var contrastFactor = contrast + clarity * 0.22d;
                 red = ((red - 0.5d) * contrastFactor + 0.5d + warmth) * factor;
                 green = ((green - 0.5d) * contrastFactor + 0.5d + warmth * 0.10d) * factor;
                 blue = ((blue - 0.5d) * contrastFactor + 0.5d - warmth) * factor;
 
-                pixels[index] = (byte)Math.Clamp((int)Math.Round(blue * 255d), 0, 255);
-                pixels[index + 1] = (byte)Math.Clamp((int)Math.Round(green * 255d), 0, 255);
-                pixels[index + 2] = (byte)Math.Clamp((int)Math.Round(red * 255d), 0, 255);
+                pixels[index] = (byte)Math.Clamp((int)(blue * 255d), 0, 255);
+                pixels[index + 1] = (byte)Math.Clamp((int)(green * 255d), 0, 255);
+                pixels[index + 2] = (byte)Math.Clamp((int)(red * 255d), 0, 255);
             }
         }
 
@@ -1311,6 +1485,32 @@ public partial class MainWindow : Window
         SelectedVersionSummary.Text = version is null
             ? $"{loader} · {nickname}"
             : $"{version.Id} · {loader} · {nickname}";
+
+        UpdateDashboardStatus();
+    }
+
+    private void UpdateDashboardStatus()
+    {
+        if (DashboardVersionText is null)
+            return;
+
+        var version = GameVersionCombo.SelectedItem as MinecraftVersion;
+        DashboardVersionText.Text = version is null
+            ? "Выбери версию в профиле"
+            : $"{version.Id} · {GetSelectedLoader()}";
+
+        DashboardPacksText.Text = _localModpacks.Count switch
+        {
+            0 => "Пока нет сохранённых сборок",
+            1 => "1 сборка в локальной библиотеке",
+            _ => $"{_localModpacks.Count} сборок в локальной библиотеке"
+        };
+
+        DashboardWallpaperText.Text = string.IsNullOrWhiteSpace(_settings.WallpaperPath)
+            ? "Стандартный фон Vector"
+            : Path.GetFileName(_settings.WallpaperPath);
+
+        DashboardAiText.Text = "Qwen 3.5 · запуск по запросу";
     }
 
     private void SetStatus(string message)
