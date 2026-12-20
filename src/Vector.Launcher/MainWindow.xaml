@@ -10,9 +10,11 @@
         WindowStyle="None"
         ResizeMode="CanResize"
         WindowStartupLocation="CenterScreen"
-        Background="#07080D"
+        Background="#080808"
         Foreground="{StaticResource TextBrush}"
-        FontFamily="Segoe UI"
+        FontFamily="Trebuchet MS"
+        FontWeight="SemiBold"
+        FontStyle="Normal"
         UseLayoutRounding="True"
         SnapsToDevicePixels="True"
         Loaded="MainWindow_Loaded"
@@ -25,9 +27,9 @@
 
     <Window.Resources>
         <Style x:Key="MagneticButtonBaseStyle" TargetType="Button">
-            <Setter Property="Foreground" Value="#F5F3FA" />
-            <Setter Property="Background" Value="#171923" />
-            <Setter Property="BorderBrush" Value="#343441" />
+            <Setter Property="Foreground" Value="#F4F4F4" />
+            <Setter Property="Background" Value="#191919" />
+            <Setter Property="BorderBrush" Value="#353535" />
             <Setter Property="BorderThickness" Value="1" />
             <Setter Property="Padding" Value="12,8" />
             <Setter Property="MinHeight" Value="38" />
@@ -46,7 +48,7 @@
                                     Background="{TemplateBinding Background}"
                                     BorderBrush="{TemplateBinding BorderBrush}"
                                     BorderThickness="{TemplateBinding BorderThickness}"
-                                    CornerRadius="19"
+                                    CornerRadius="22"
                                     Padding="{TemplateBinding Padding}">
                                 <ContentPresenter x:Name="ButtonContentPresenter"
                                                   HorizontalAlignment="Center"
@@ -80,8 +82,9 @@
                         </Grid>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="ButtonShell" Property="BorderBrush" Value="#B7A9DF" />
-                                <Setter TargetName="ButtonShell" Property="Background" Value="#242234" />
+                                <Setter TargetName="ButtonShell" Property="BorderBrush" Value="#B0B0B0" />
+                                <Setter TargetName="ButtonShell" Property="Background" Value="#242424" />
+                                <Setter Property="Foreground" Value="#F5F5F5" />
                                 <Trigger.EnterActions>
                                     <BeginStoryboard>
                                         <Storyboard>
@@ -110,7 +113,7 @@
                                 </Trigger.ExitActions>
                             </Trigger>
                             <Trigger Property="IsPressed" Value="True">
-                                <Setter TargetName="ButtonShell" Property="Background" Value="#302747" />
+                                <Setter TargetName="ButtonShell" Property="Background" Value="#2B2B2B" />
                             </Trigger>
                             <Trigger Property="IsEnabled" Value="False">
                                 <Setter Property="Opacity" Value="0.42" />
@@ -126,72 +129,76 @@
             <Setter Property="Height" Value="42" />
             <Setter Property="Padding" Value="0" />
             <Setter Property="FontSize" Value="18" />
-            <Setter Property="Background" Value="#9E161923" />
+            <Setter Property="Background" Value="#9E191919" />
             <Setter Property="BorderBrush" Value="#45FFFFFF" />
         </Style>
 
         <Style x:Key="MagneticPrimaryButtonStyle" TargetType="Button" BasedOn="{StaticResource MagneticButtonBaseStyle}">
-            <Setter Property="Background" Value="#815BE4" />
-            <Setter Property="BorderBrush" Value="#A58BFF" />
+            <Setter Property="Foreground" Value="#111111" />
+            <Setter Property="Background" Value="#F0F0F0" />
+            <Setter Property="BorderBrush" Value="#FFFFFF" />
             <Setter Property="Padding" Value="24,14" />
             <Setter Property="FontSize" Value="13" />
         </Style>
 
         <Style x:Key="MagneticSecondaryButtonStyle" TargetType="Button" BasedOn="{StaticResource MagneticButtonBaseStyle}">
-            <Setter Property="Background" Value="#171923" />
-            <Setter Property="BorderBrush" Value="#3A3949" />
+            <Setter Property="Background" Value="#191919" />
+            <Setter Property="BorderBrush" Value="#3A3A3A" />
             <Setter Property="Padding" Value="14,10" />
         </Style>
 
         <Style x:Key="MagneticTabButtonStyle" TargetType="Button" BasedOn="{StaticResource MagneticButtonBaseStyle}">
-            <Setter Property="Background" Value="#151720" />
-            <Setter Property="BorderBrush" Value="#2C2D3A" />
+            <Setter Property="Width" Value="106" />
+            <Setter Property="Height" Value="42" />
+            <Setter Property="MinWidth" Value="106" />
+            <Setter Property="Background" Value="#171717" />
+            <Setter Property="BorderBrush" Value="#2E2E2E" />
             <Setter Property="Padding" Value="10,9" />
             <Setter Property="FontSize" Value="10" />
         </Style>
 
         <Style x:Key="DrawerTextBoxStyle" TargetType="TextBox" BasedOn="{StaticResource DarkTextBoxStyle}">
-            <Setter Property="Background" Value="#10121B" />
-            <Setter Property="BorderBrush" Value="#373747" />
-            <Setter Property="Foreground" Value="#F6F4FC" />
+            <Setter Property="Background" Value="#121212" />
+            <Setter Property="BorderBrush" Value="#383838" />
+            <Setter Property="Foreground" Value="#F5F5F5" />
             <Setter Property="Padding" Value="12,10" />
             <Setter Property="FontSize" Value="12" />
             <Setter Property="Height" Value="40" />
         </Style>
 
         <Style x:Key="DrawerComboBoxStyle" TargetType="ComboBox" BasedOn="{StaticResource DarkComboBoxStyle}">
-            <Setter Property="Background" Value="#10121B" />
-            <Setter Property="BorderBrush" Value="#373747" />
-            <Setter Property="Foreground" Value="#F6F4FC" />
+            <Setter Property="Background" Value="#121212" />
+            <Setter Property="BorderBrush" Value="#383838" />
+            <Setter Property="Foreground" Value="#F5F5F5" />
             <Setter Property="Height" Value="40" />
             <Setter Property="Padding" Value="10,7" />
             <Setter Property="FontSize" Value="12" />
         </Style>
 
         <Style x:Key="DrawerComboBoxItemStyle" TargetType="ComboBoxItem">
-            <Setter Property="Foreground" Value="#F0EDF8" />
-            <Setter Property="Background" Value="#171923" />
+            <Setter Property="Foreground" Value="#EEEEEE" />
+            <Setter Property="Background" Value="#191919" />
             <Setter Property="Padding" Value="10,8" />
             <Style.Triggers>
                 <Trigger Property="IsHighlighted" Value="True">
-                    <Setter Property="Background" Value="#393052" />
+                    <Setter Property="Background" Value="#343434" />
                 </Trigger>
                 <Trigger Property="IsSelected" Value="True">
-                    <Setter Property="Background" Value="#4A3A6B" />
+                    <Setter Property="Background" Value="#414141" />
                 </Trigger>
             </Style.Triggers>
         </Style>
 
         <Style x:Key="DrawerCheckBoxStyle" TargetType="CheckBox">
-            <Setter Property="Foreground" Value="#D2CFDD" />
+            <Setter Property="Foreground" Value="#D1D1D1" />
             <Setter Property="FontSize" Value="11" />
             <Setter Property="Margin" Value="0,8,0,0" />
             <Setter Property="Cursor" Value="Hand" />
         </Style>
 
         <Style x:Key="AccentSliderStyle" TargetType="Slider">
-            <Setter Property="Foreground" Value="#986DF3" />
-            <Setter Property="Background" Value="#292735" />
+            <Setter Property="Foreground" Value="#808080" />
+            <Setter Property="Background" Value="#282828" />
             <Setter Property="Height" Value="28" />
             <Setter Property="IsMoveToPointEnabled" Value="True" />
             <Setter Property="Template">
@@ -203,7 +210,7 @@
                                     <RepeatButton Command="Slider.DecreaseLarge" IsTabStop="False">
                                         <RepeatButton.Template>
                                             <ControlTemplate TargetType="RepeatButton">
-                                                <Border Height="5" Background="#9469E9" CornerRadius="3" />
+                                                <Border Height="5" Background="#7B7B7B" CornerRadius="3" />
                                             </ControlTemplate>
                                         </RepeatButton.Template>
                                     </RepeatButton>
@@ -212,7 +219,7 @@
                                     <RepeatButton Command="Slider.IncreaseLarge" IsTabStop="False">
                                         <RepeatButton.Template>
                                             <ControlTemplate TargetType="RepeatButton">
-                                                <Border Height="5" Background="#30303D" CornerRadius="3" />
+                                                <Border Height="5" Background="#313131" CornerRadius="3" />
                                             </ControlTemplate>
                                         </RepeatButton.Template>
                                     </RepeatButton>
@@ -222,7 +229,7 @@
                                         <Thumb.Template>
                                             <ControlTemplate TargetType="Thumb">
                                                 <Border x:Name="ThumbCore" Width="16" Height="16"
-                                                        Background="#F8F5FF" BorderBrush="#9C7AF0"
+                                                        Background="#F6F6F6" BorderBrush="#8A8A8A"
                                                         BorderThickness="3" CornerRadius="9">
                                                 </Border>
                                                 <ControlTemplate.Triggers>
@@ -248,13 +255,13 @@
         <!-- Default atmospheric background. Users may replace it in Personalization. -->
         <Image x:Name="WallpaperImage" Stretch="UniformToFill" Opacity="0" CacheMode="BitmapCache" />
         <Grid IsHitTestVisible="False" CacheMode="BitmapCache">
-            <Rectangle Fill="#1808090E" />
+            <Rectangle Fill="#18090909" />
             <Ellipse Width="920" Height="720" HorizontalAlignment="Right" VerticalAlignment="Top"
                      Margin="0,-340,-160,0">
                 <Ellipse.Fill>
                     <RadialGradientBrush>
-                        <GradientStop Color="#425C4D91" Offset="0" />
-                        <GradientStop Color="#005C4D91" Offset="1" />
+                        <GradientStop Color="#42555555" Offset="0" />
+                        <GradientStop Color="#00555555" Offset="1" />
                     </RadialGradientBrush>
                 </Ellipse.Fill>
             </Ellipse>
@@ -262,20 +269,20 @@
                      Margin="-360,0,0,-330">
                 <Ellipse.Fill>
                     <RadialGradientBrush>
-                        <GradientStop Color="#2E584F91" Offset="0" />
-                        <GradientStop Color="#00584F91" Offset="1" />
+                        <GradientStop Color="#2E565656" Offset="0" />
+                        <GradientStop Color="#00565656" Offset="1" />
                     </RadialGradientBrush>
                 </Ellipse.Fill>
             </Ellipse>
             <Ellipse Width="500" Height="500" HorizontalAlignment="Center" VerticalAlignment="Center">
                 <Ellipse.Fill>
                     <RadialGradientBrush>
-                        <GradientStop Color="#242D244D" Offset="0" />
-                        <GradientStop Color="#002D244D" Offset="1" />
+                        <GradientStop Color="#24292929" Offset="0" />
+                        <GradientStop Color="#00292929" Offset="1" />
                     </RadialGradientBrush>
                 </Ellipse.Fill>
             </Ellipse>
-            <Rectangle x:Name="WallpaperShade" Fill="#70060810" Opacity="0.42" />
+            <Rectangle x:Name="WallpaperShade" Fill="#70080808" Opacity="0.42" />
             <Rectangle Fill="{x:Null}" Stroke="#20FFFFFF" StrokeThickness="1" Margin="8" RadiusX="20" RadiusY="20" />
         </Grid>
 
@@ -354,7 +361,7 @@
                 <Grid x:Name="DrawerMotionHost" Width="590" Height="690"
                       Opacity="0" IsHitTestVisible="False">
                     <Border x:Name="DrawerPanel" CacheMode="BitmapCache"
-                            Background="#F0161824" BorderBrush="#42FFFFFF" BorderThickness="1"
+                            Background="#F0181818" BorderBrush="#42FFFFFF" BorderThickness="1"
                             CornerRadius="26">
                 <Border.Effect>
                     <DropShadowEffect Color="#000000" BlurRadius="20" ShadowDepth="3" Opacity="0.38" />
@@ -373,7 +380,7 @@
                         </Grid.ColumnDefinitions>
                         <StackPanel Grid.Column="0" VerticalAlignment="Center" Margin="0,0,12,0">
                             <TextBlock Text="VECTOR STUDIO" FontSize="9" FontWeight="Bold"
-                                       Foreground="#A88BFF" />
+                                       Foreground="#9A9A9A" />
                             <TextBlock x:Name="DrawerTitleText" Text="Профиль игрока"
                                        FontSize="20" FontWeight="SemiBold" Margin="0,3,0,0" />
                         </StackPanel>
@@ -389,24 +396,24 @@
                                       HorizontalScrollBarVisibility="Disabled"
                                       CanContentScroll="True" PanningMode="VerticalOnly">
                             <StackPanel Margin="1,8,7,12">
-                                <TextBlock Text="PLAYER PROFILE" FontSize="9" FontWeight="Bold" Foreground="#A88BFF" />
+                                <TextBlock Text="PLAYER PROFILE" FontSize="9" FontWeight="Bold" Foreground="#9A9A9A" />
                                 <TextBlock Text="Твой игровой профиль" FontSize="23" FontWeight="SemiBold" Margin="0,5,0,4" />
                                 <TextBlock Text="Версия, загрузчик и производительность — отдельно от остальных настроек."
-                                           Foreground="#9FA4B3" FontSize="10" Margin="0,0,0,19" TextWrapping="Wrap" />
-                                <Border Background="#171923" BorderBrush="#393747" BorderThickness="1" CornerRadius="14" Padding="14" Margin="0,0,0,14">
+                                           Foreground="#A4A4A4" FontSize="10" Margin="0,0,0,19" TextWrapping="Wrap" />
+                                <Border Background="#191919" BorderBrush="#393939" BorderThickness="1" CornerRadius="14" Padding="14" Margin="0,0,0,14">
                                     <StackPanel>
-                                        <TextBlock Text="ВЕРСИЯ MINECRAFT" FontSize="9" FontWeight="Bold" Foreground="#AAA4B8" />
+                                        <TextBlock Text="ВЕРСИЯ MINECRAFT" FontSize="9" FontWeight="Bold" Foreground="#A7A7A7" />
                                         <ComboBox x:Name="GameVersionCombo" Style="{StaticResource DrawerComboBoxStyle}"
                                                   ItemContainerStyle="{StaticResource DrawerComboBoxItemStyle}"
                                                   DisplayMemberPath="Id" Margin="0,8,0,7"
                                                   SelectionChanged="GameVersion_SelectionChanged" />
                                         <TextBlock x:Name="VersionDescriptionText" Text="Выбери стабильный релиз Minecraft."
-                                                   FontSize="9" Foreground="#858B9B" TextWrapping="Wrap" />
+                                                   FontSize="9" Foreground="#8B8B8B" TextWrapping="Wrap" />
                                     </StackPanel>
                                 </Border>
-                                <Border Background="#171923" BorderBrush="#393747" BorderThickness="1" CornerRadius="14" Padding="14" Margin="0,0,0,14">
+                                <Border Background="#191919" BorderBrush="#393939" BorderThickness="1" CornerRadius="14" Padding="14" Margin="0,0,0,14">
                                     <StackPanel>
-                                        <TextBlock Text="ТИП ИГРОВОГО ЯДРА" FontSize="9" FontWeight="Bold" Foreground="#AAA4B8" />
+                                        <TextBlock Text="ТИП ИГРОВОГО ЯДРА" FontSize="9" FontWeight="Bold" Foreground="#A7A7A7" />
                                         <ComboBox x:Name="LoaderComboBox" Style="{StaticResource DrawerComboBoxStyle}"
                                                   ItemContainerStyle="{StaticResource DrawerComboBoxItemStyle}"
                                                   Margin="0,8,0,7" SelectedIndex="0"
@@ -418,46 +425,46 @@
                                             <ComboBoxItem Content="Quilt — гибкая мод-платформа" Tag="Quilt" />
                                         </ComboBox>
                                         <TextBlock x:Name="LoaderDescriptionText" Text="Чистая версия Minecraft без модового загрузчика."
-                                                   FontSize="9" Foreground="#858B9B" TextWrapping="Wrap" />
+                                                   FontSize="9" Foreground="#8B8B8B" TextWrapping="Wrap" />
                                     </StackPanel>
                                 </Border>
-                                <TextBlock Text="НИКНЕЙМ" FontSize="9" FontWeight="Bold" Foreground="#AAA4B8" />
+                                <TextBlock Text="НИКНЕЙМ" FontSize="9" FontWeight="Bold" Foreground="#A7A7A7" />
                                 <TextBox x:Name="PlayerNicknameBox" Style="{StaticResource DrawerTextBoxStyle}"
                                          Margin="0,8,0,16" MaxLength="16" />
-                                <Border Background="#171923" BorderBrush="#393747" BorderThickness="1" CornerRadius="14" Padding="14" Margin="0,0,0,14">
+                                <Border Background="#191919" BorderBrush="#393939" BorderThickness="1" CornerRadius="14" Padding="14" Margin="0,0,0,14">
                                     <StackPanel>
                                         <Grid Margin="0,0,0,4">
-                                            <TextBlock Text="ОПЕРАТИВНАЯ ПАМЯТЬ" FontSize="9" FontWeight="Bold" Foreground="#AAA4B8" />
+                                            <TextBlock Text="ОПЕРАТИВНАЯ ПАМЯТЬ" FontSize="9" FontWeight="Bold" Foreground="#A7A7A7" />
                                             <TextBlock x:Name="RamValueText" Text="4 ГБ" FontSize="12" FontWeight="SemiBold"
-                                                       Foreground="#D9CFFF" HorizontalAlignment="Right" />
+                                                       Foreground="#D5D5D5" HorizontalAlignment="Right" />
                                         </Grid>
                                         <Slider x:Name="RamSlider" Style="{StaticResource AccentSliderStyle}"
                                                 Minimum="1024" Maximum="16384" Value="4096" TickFrequency="512"
                                                 IsSnapToTickEnabled="False" ValueChanged="RamSlider_ValueChanged" />
                                         <Grid Margin="0,0,0,16">
-                                            <TextBlock Text="1 ГБ" FontSize="9" Foreground="#777D8D" />
-                                            <TextBlock Text="16 ГБ" FontSize="9" Foreground="#777D8D" HorizontalAlignment="Right" />
+                                            <TextBlock Text="1 ГБ" FontSize="9" Foreground="#7D7D7D" />
+                                            <TextBlock Text="16 ГБ" FontSize="9" Foreground="#7D7D7D" HorizontalAlignment="Right" />
                                         </Grid>
                                         <Grid Margin="0,0,0,3">
-                                            <TextBlock Text="РАЗРЕШЕНИЕ ОКНА" FontSize="9" FontWeight="Bold" Foreground="#AAA4B8" />
+                                            <TextBlock Text="РАЗРЕШЕНИЕ ОКНА" FontSize="9" FontWeight="Bold" Foreground="#A7A7A7" />
                                             <TextBlock x:Name="ResolutionValueText" Text="1280 × 720" FontSize="11"
-                                                       Foreground="#D9CFFF" HorizontalAlignment="Right" />
+                                                       Foreground="#D5D5D5" HorizontalAlignment="Right" />
                                         </Grid>
                                         <Slider x:Name="ResolutionSlider" Style="{StaticResource AccentSliderStyle}"
                                                 Minimum="0" Maximum="5" Value="1" TickFrequency="1"
                                                 IsSnapToTickEnabled="False" ValueChanged="ResolutionSlider_ValueChanged" />
                                         <Grid Margin="0,0,0,8">
-                                            <TextBlock Text="854 × 480" FontSize="8" Foreground="#777D8D" />
-                                            <TextBlock Text="2560 × 1440" FontSize="8" Foreground="#777D8D" HorizontalAlignment="Right" />
+                                            <TextBlock Text="854 × 480" FontSize="8" Foreground="#7D7D7D" />
+                                            <TextBlock Text="2560 × 1440" FontSize="8" Foreground="#7D7D7D" HorizontalAlignment="Right" />
                                         </Grid>
                                         <CheckBox x:Name="FullscreenCheckBox" Content="Полноэкранный режим"
                                                   Style="{StaticResource DrawerCheckBoxStyle}" Margin="0,3,0,0" />
                                     </StackPanel>
                                 </Border>
-                                <Border Background="#211B2C" BorderBrush="#4B3A66" BorderThickness="1"
+                                <Border Background="#1E1E1E" BorderBrush="#414141" BorderThickness="1"
                                         CornerRadius="12" Padding="12" Margin="0,0,0,14">
                                     <TextBlock Text="Vector сохраняет эти параметры локально. Никнейм — подпись профиля, а не авторизация Minecraft."
-                                               FontSize="9" Foreground="#C0B8D2" TextWrapping="Wrap" />
+                                               FontSize="9" Foreground="#BCBCBC" TextWrapping="Wrap" />
                                 </Border>
                                 <Button Content="СОХРАНИТЬ ПРОФИЛЬ" Style="{StaticResource MagneticPrimaryButtonStyle}"
                                         Click="SaveGameSettings_Click" Height="43" />
@@ -465,9 +472,9 @@
                                         Style="{StaticResource MagneticSecondaryButtonStyle}"
                                         Click="CreateProfile_Click" Height="41" Margin="0,8,0,0" />
                                 <ProgressBar x:Name="ProfileInstallProgressBar" Height="5" Minimum="0" Maximum="100"
-                                             Value="0" Background="#292735" Foreground="#986DF3" Margin="0,14,0,0" />
+                                             Value="0" Background="#282828" Foreground="#808080" Margin="0,14,0,0" />
                                 <TextBlock x:Name="GameSettingsStatusText" Text="" FontSize="9"
-                                           Foreground="#74D7B0" Margin="2,8,0,0" TextWrapping="Wrap" />
+                                           Foreground="#BFBFBF" Margin="2,8,0,0" TextWrapping="Wrap" />
                             </StackPanel>
                         </ScrollViewer>
 
@@ -476,16 +483,16 @@
                                       VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" CanContentScroll="True" PanningMode="VerticalOnly">
                             <StackPanel Margin="1,8,5,10">
                                 <TextBlock Text="ПЕРСОНАЛИЗАЦИЯ" FontSize="9" FontWeight="Bold"
-                                           Foreground="#A88BFF" />
+                                           Foreground="#9A9A9A" />
                                 <TextBlock Text="Твоя атмосфера" FontSize="22" FontWeight="SemiBold" Margin="0,5,0,4" />
                                 <TextBlock Text="Сделай главный экран таким, каким хочешь его видеть."
-                                           Foreground="#9FA4B3" FontSize="10" Margin="0,0,0,20" TextWrapping="Wrap" />
+                                           Foreground="#A4A4A4" FontSize="10" Margin="0,0,0,20" TextWrapping="Wrap" />
 
-                                <TextBlock Text="ФОН ЛАУНЧЕРА" FontSize="9" FontWeight="Bold" Foreground="#A5A2B0" />
-                                <Border Background="#10121B" BorderBrush="#373747" BorderThickness="1"
+                                <TextBlock Text="ФОН ЛАУНЧЕРА" FontSize="9" FontWeight="Bold" Foreground="#A4A4A4" />
+                                <Border Background="#121212" BorderBrush="#383838" BorderThickness="1"
                                         CornerRadius="10" Padding="11" Margin="0,7,0,10">
                                     <TextBlock x:Name="WallpaperPathText" Text="Стандартный фон Vector"
-                                               FontSize="10" Foreground="#D4D0DF" TextTrimming="CharacterEllipsis" />
+                                               FontSize="10" Foreground="#D2D2D2" TextTrimming="CharacterEllipsis" />
                                 </Border>
                                 <Grid>
                                     <Grid.ColumnDefinitions>
@@ -500,71 +507,71 @@
 
                                 <Grid Margin="0,18,0,5">
                                     <TextBlock Text="ЗАТЕМНЕНИЕ ФОНА" FontSize="9" FontWeight="Bold"
-                                               Foreground="#A5A2B0" />
+                                               Foreground="#A4A4A4" />
                                     <TextBlock x:Name="DimValueText" Text="42%" FontSize="11"
-                                               Foreground="#D9CFFF" HorizontalAlignment="Right" />
+                                               Foreground="#D5D5D5" HorizontalAlignment="Right" />
                                 </Grid>
                                 <Slider x:Name="BackgroundDimSlider" Style="{StaticResource AccentSliderStyle}"
                                         Minimum="10" Maximum="90" Value="42" TickFrequency="1"
                                         ValueChanged="BackgroundDimSlider_ValueChanged" />
                                 <TextBlock Text="Сделай изображение темнее или светлее, не меняя оригинальный файл."
-                                           FontSize="10" Foreground="#82889A" TextWrapping="Wrap" Margin="0,3,0,0" />
+                                           FontSize="10" Foreground="#888888" TextWrapping="Wrap" Margin="0,3,0,0" />
 
-                                <Border Background="#171923" BorderBrush="#393747" BorderThickness="1"
+                                <Border Background="#191919" BorderBrush="#393939" BorderThickness="1"
                                         CornerRadius="13" Padding="13" Margin="0,14,0,0">
                                     <StackPanel>
                                         <TextBlock Text="НАСТРОЙКА ИЗОБРАЖЕНИЯ" FontSize="9" FontWeight="Bold"
-                                                   Foreground="#A88BFF" Margin="0,0,0,10" />
+                                                   Foreground="#9A9A9A" Margin="0,0,0,10" />
 
                                         <Grid Margin="0,0,0,2">
-                                            <TextBlock Text="ГЛУБИНА СВЕТА" FontSize="9" FontWeight="Bold" Foreground="#A5A2B0" />
+                                            <TextBlock Text="ГЛУБИНА СВЕТА" FontSize="9" FontWeight="Bold" Foreground="#A4A4A4" />
                                             <TextBlock x:Name="WallpaperDepthValueText" Text="24%" FontSize="10"
-                                                       Foreground="#D9CFFF" HorizontalAlignment="Right" />
+                                                       Foreground="#D5D5D5" HorizontalAlignment="Right" />
                                         </Grid>
                                         <Slider x:Name="WallpaperDepthSlider" Style="{StaticResource AccentSliderStyle}"
                                                 Minimum="0" Maximum="100" Value="24"
                                                 ValueChanged="WallpaperEffect_ValueChanged" PreviewMouseLeftButtonDown="WallpaperSlider_DragStarted" PreviewMouseLeftButtonUp="WallpaperSlider_DragCompleted" KeyUp="WallpaperSlider_DragCompleted" />
 
                                         <Grid Margin="0,9,0,2">
-                                            <TextBlock Text="МИКРОКОНТРАСТ" FontSize="9" FontWeight="Bold" Foreground="#A5A2B0" />
+                                            <TextBlock Text="МИКРОКОНТРАСТ" FontSize="9" FontWeight="Bold" Foreground="#A4A4A4" />
                                             <TextBlock x:Name="WallpaperClarityValueText" Text="28%" FontSize="10"
-                                                       Foreground="#D9CFFF" HorizontalAlignment="Right" />
+                                                       Foreground="#D5D5D5" HorizontalAlignment="Right" />
                                         </Grid>
                                         <Slider x:Name="WallpaperClaritySlider" Style="{StaticResource AccentSliderStyle}"
                                                 Minimum="0" Maximum="100" Value="28"
                                                 ValueChanged="WallpaperEffect_ValueChanged" PreviewMouseLeftButtonDown="WallpaperSlider_DragStarted" PreviewMouseLeftButtonUp="WallpaperSlider_DragCompleted" KeyUp="WallpaperSlider_DragCompleted" />
 
                                         <Grid Margin="0,9,0,2">
-                                            <TextBlock Text="КОНТРАСТ" FontSize="9" FontWeight="Bold" Foreground="#A5A2B0" />
+                                            <TextBlock Text="КОНТРАСТ" FontSize="9" FontWeight="Bold" Foreground="#A4A4A4" />
                                             <TextBlock x:Name="WallpaperContrastValueText" Text="100%" FontSize="10"
-                                                       Foreground="#D9CFFF" HorizontalAlignment="Right" />
+                                                       Foreground="#D5D5D5" HorizontalAlignment="Right" />
                                         </Grid>
                                         <Slider x:Name="WallpaperContrastSlider" Style="{StaticResource AccentSliderStyle}"
                                                 Minimum="50" Maximum="160" Value="100"
                                                 ValueChanged="WallpaperEffect_ValueChanged" PreviewMouseLeftButtonDown="WallpaperSlider_DragStarted" PreviewMouseLeftButtonUp="WallpaperSlider_DragCompleted" KeyUp="WallpaperSlider_DragCompleted" />
 
                                         <Grid Margin="0,9,0,2">
-                                            <TextBlock Text="ТЕПЛОТА / ХОЛОД" FontSize="9" FontWeight="Bold" Foreground="#A5A2B0" />
+                                            <TextBlock Text="ТЕПЛОТА / ХОЛОД" FontSize="9" FontWeight="Bold" Foreground="#A4A4A4" />
                                             <TextBlock x:Name="WallpaperWarmthValueText" Text="0" FontSize="10"
-                                                       Foreground="#D9CFFF" HorizontalAlignment="Right" />
+                                                       Foreground="#D5D5D5" HorizontalAlignment="Right" />
                                         </Grid>
                                         <Slider x:Name="WallpaperWarmthSlider" Style="{StaticResource AccentSliderStyle}"
                                                 Minimum="-50" Maximum="50" Value="0"
                                                 ValueChanged="WallpaperEffect_ValueChanged" PreviewMouseLeftButtonDown="WallpaperSlider_DragStarted" PreviewMouseLeftButtonUp="WallpaperSlider_DragCompleted" KeyUp="WallpaperSlider_DragCompleted" />
 
                                         <Grid Margin="0,9,0,2">
-                                            <TextBlock Text="ВИНЬЕТКА" FontSize="9" FontWeight="Bold" Foreground="#A5A2B0" />
+                                            <TextBlock Text="ВИНЬЕТКА" FontSize="9" FontWeight="Bold" Foreground="#A4A4A4" />
                                             <TextBlock x:Name="WallpaperVignetteValueText" Text="30%" FontSize="10"
-                                                       Foreground="#D9CFFF" HorizontalAlignment="Right" />
+                                                       Foreground="#D5D5D5" HorizontalAlignment="Right" />
                                         </Grid>
                                         <Slider x:Name="WallpaperVignetteSlider" Style="{StaticResource AccentSliderStyle}"
                                                 Minimum="0" Maximum="100" Value="30"
                                                 ValueChanged="WallpaperEffect_ValueChanged" PreviewMouseLeftButtonDown="WallpaperSlider_DragStarted" PreviewMouseLeftButtonUp="WallpaperSlider_DragCompleted" KeyUp="WallpaperSlider_DragCompleted" />
 
                                         <Grid Margin="0,9,0,2">
-                                            <TextBlock Text="НАСЫЩЕННОСТЬ" FontSize="9" FontWeight="Bold" Foreground="#A5A2B0" />
+                                            <TextBlock Text="НАСЫЩЕННОСТЬ" FontSize="9" FontWeight="Bold" Foreground="#A4A4A4" />
                                             <TextBlock x:Name="WallpaperSaturationValueText" Text="100%" FontSize="10"
-                                                       Foreground="#D9CFFF" HorizontalAlignment="Right" />
+                                                       Foreground="#D5D5D5" HorizontalAlignment="Right" />
                                         </Grid>
                                         <Slider x:Name="WallpaperSaturationSlider" Style="{StaticResource AccentSliderStyle}"
                                                 Minimum="0" Maximum="160" Value="100"
@@ -575,14 +582,14 @@
                                                 Click="ResetWallpaperEffects_Click" />
                                     </StackPanel>
                                 </Border>
-                                <Border Background="#171923" BorderBrush="#393747" BorderThickness="1" CornerRadius="13"
+                                <Border Background="#191919" BorderBrush="#393939" BorderThickness="1" CornerRadius="13"
                                         Padding="13" Margin="0,20,0,0">
                                     <StackPanel>
                                         <Grid>
                                             <StackPanel>
-                                                <TextBlock Text="ФОНОВАЯ МУЗЫКА" FontSize="9" FontWeight="Bold" Foreground="#A88BFF" />
+                                                <TextBlock Text="ФОНОВАЯ МУЗЫКА" FontSize="9" FontWeight="Bold" Foreground="#9A9A9A" />
                                                 <TextBlock Text="Спокойный оригинальный ambient без слов." FontSize="10"
-                                                           Foreground="#9FA4B3" Margin="0,5,0,0" />
+                                                           Foreground="#A4A4A4" Margin="0,5,0,0" />
                                             </StackPanel>
                                             <CheckBox x:Name="AmbientMusicCheckBox" IsChecked="True"
                                                       Style="{StaticResource DrawerCheckBoxStyle}"
@@ -590,9 +597,9 @@
                                                       Checked="AmbientMusic_Changed" Unchecked="AmbientMusic_Changed" />
                                         </Grid>
                                         <Grid Margin="0,18,0,4">
-                                            <TextBlock Text="ГРОМКОСТЬ" FontSize="9" FontWeight="Bold" Foreground="#A5A2B0" />
+                                            <TextBlock Text="ГРОМКОСТЬ" FontSize="9" FontWeight="Bold" Foreground="#A4A4A4" />
                                             <TextBlock x:Name="MusicVolumeText" Text="12%" FontSize="10"
-                                                       Foreground="#D9CFFF" HorizontalAlignment="Right" />
+                                                       Foreground="#D5D5D5" HorizontalAlignment="Right" />
                                         </Grid>
                                         <Slider x:Name="MusicVolumeSlider" Style="{StaticResource AccentSliderStyle}"
                                                 Minimum="0" Maximum="30" Value="12" TickFrequency="1"
@@ -600,20 +607,20 @@
                                     </StackPanel>
                                 </Border>
 
-                                <Border Background="#171923" BorderBrush="#303141" BorderThickness="1"
+                                <Border Background="#191919" BorderBrush="#323232" BorderThickness="1"
                                         CornerRadius="13" Padding="13" Margin="0,22,0,0">
                                     <StackPanel>
                                         <TextBlock Text="ПРЕДПРОСМОТР" FontSize="9" FontWeight="Bold"
-                                                   Foreground="#A88BFF" />
+                                                   Foreground="#9A9A9A" />
                                         <TextBlock Text="VECTOR" FontSize="17" FontWeight="Bold"
                                                    Foreground="White" Margin="0,8,0,4" />
                                         <TextBlock Text="Минималистичный экран · мягкая подсветка · тёмное стекло"
-                                                   FontSize="10" Foreground="#9FA4B3" TextWrapping="Wrap" />
+                                                   FontSize="10" Foreground="#A4A4A4" TextWrapping="Wrap" />
                                     </StackPanel>
                                 </Border>
                                 <Button Content="Сохранить оформление" Style="{StaticResource MagneticPrimaryButtonStyle}"
                                         Height="42" Margin="0,18,0,0" Click="SaveAppearance_Click" />
-                                <TextBlock x:Name="AppearanceStatusText" FontSize="10" Foreground="#74D7B0"
+                                <TextBlock x:Name="AppearanceStatusText" FontSize="10" Foreground="#BFBFBF"
                                            Margin="2,9,0,0" TextWrapping="Wrap" />
                             </StackPanel>
                         </ScrollViewer>
@@ -623,10 +630,10 @@
                                       VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" CanContentScroll="True" PanningMode="VerticalOnly">
                             <StackPanel Margin="1,8,5,10">
                                 <TextBlock Text="БИБЛИОТЕКА СБОРOК" FontSize="9" FontWeight="Bold"
-                                           Foreground="#A88BFF" />
+                                           Foreground="#9A9A9A" />
                                 <TextBlock Text="Твои сборки" FontSize="22" FontWeight="SemiBold" Margin="0,5,0,4" />
                                 <TextBlock Text="Создавай архивы и собирай личную коллекцию."
-                                           Foreground="#9FA4B3" FontSize="10" Margin="0,0,0,15" TextWrapping="Wrap" />
+                                           Foreground="#A4A4A4" FontSize="10" Margin="0,0,0,15" TextWrapping="Wrap" />
                                 <StackPanel Orientation="Horizontal">
                                     <Button Content="＋ Создать" Style="{StaticResource MagneticPrimaryButtonStyle}"
                                             Click="CreateModpack_Click" Margin="0,0,8,0" />
@@ -634,11 +641,11 @@
                                             Click="ImportModpack_Click" />
                                 </StackPanel>
                                 <TextBlock Text="ЛОКАЛЬНАЯ КОЛЛЕКЦИЯ" FontSize="9" FontWeight="Bold"
-                                           Foreground="#A5A2B0" Margin="1,20,0,8" />
+                                           Foreground="#A4A4A4" Margin="1,20,0,8" />
                                 <ItemsControl x:Name="ModpacksItems">
                                     <ItemsControl.ItemTemplate>
                                         <DataTemplate>
-                                            <Border Background="#171923" BorderBrush="#343441" BorderThickness="1"
+                                            <Border Background="#191919" BorderBrush="#353535" BorderThickness="1"
                                                     CornerRadius="11" Padding="11" Margin="0,0,0,8">
                                                 <Grid>
                                                     <Grid.ColumnDefinitions>
@@ -647,23 +654,23 @@
                                                     </Grid.ColumnDefinitions>
                                                     <StackPanel>
                                                         <TextBlock Text="{Binding Name}" FontSize="11" FontWeight="SemiBold"
-                                                                   Foreground="#F3F0F9" />
+                                                                   Foreground="#F1F1F1" />
                                                         <TextBlock Text="{Binding DisplayFileName}" FontSize="9"
-                                                                   Foreground="#888E9E" Margin="0,3,0,0" />
+                                                                   Foreground="#8E8E8E" Margin="0,3,0,0" />
                                                     </StackPanel>
                                                     <TextBlock Grid.Column="1" Text="{Binding DisplaySize}" FontSize="9"
-                                                               Foreground="#B8A7E9" VerticalAlignment="Center" />
+                                                               Foreground="#AFAFAF" VerticalAlignment="Center" />
                                                 </Grid>
                                             </Border>
                                         </DataTemplate>
                                     </ItemsControl.ItemTemplate>
                                 </ItemsControl>
                                 <TextBlock x:Name="ModpacksEmptyText" Text="Пока нет локальных сборок."
-                                           Foreground="#858B9B" FontSize="10" Margin="2,6,0,0" />
-                                <Border Background="#1B1A28" BorderBrush="#44365D" BorderThickness="1"
+                                           Foreground="#8B8B8B" FontSize="10" Margin="2,6,0,0" />
+                                <Border Background="#1B1B1B" BorderBrush="#3C3C3C" BorderThickness="1"
                                         CornerRadius="11" Padding="11" Margin="0,15,0,0">
                                     <TextBlock Text="Общий каталог и публикация сборок другими игроками появятся после подключения сервера. Сейчас здесь работает локальная библиотека."
-                                               FontSize="10" Foreground="#C0B8D2" TextWrapping="Wrap" />
+                                               FontSize="10" Foreground="#BCBCBC" TextWrapping="Wrap" />
                                 </Border>
                             </StackPanel>
                         </ScrollViewer>
@@ -672,24 +679,24 @@
                         <ScrollViewer x:Name="AiPanel" Visibility="Collapsed"
                                       VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" CanContentScroll="True" PanningMode="VerticalOnly">
                             <StackPanel Margin="1,8,7,12">
-                                <TextBlock Text="VECTOR AI / LOCAL AGENT" FontSize="9" FontWeight="Bold" Foreground="#A88BFF" />
+                                <TextBlock Text="VECTOR AI / LOCAL AGENT" FontSize="9" FontWeight="Bold" Foreground="#9A9A9A" />
                                 <TextBlock Text="Qwen — твой помощник" FontSize="23" FontWeight="SemiBold" Margin="0,5,0,4" />
                                 <TextBlock Text="Локальная модель запускается только по твоему запросу и выгружается из памяти после ответа."
-                                           Foreground="#9FA4B3" FontSize="10" Margin="0,0,0,17" TextWrapping="Wrap" />
-                                <Border Background="#171923" BorderBrush="#393747" BorderThickness="1" CornerRadius="14"
+                                           Foreground="#A4A4A4" FontSize="10" Margin="0,0,0,17" TextWrapping="Wrap" />
+                                <Border Background="#191919" BorderBrush="#393939" BorderThickness="1" CornerRadius="14"
                                         Padding="13" Margin="0,0,0,12">
                                     <StackPanel>
                                         <Grid>
                                             <StackPanel>
-                                                <TextBlock Text="QWEN 3.5 · 2B" FontSize="11" FontWeight="Bold" Foreground="#F1ECFF" />
+                                                <TextBlock Text="QWEN 3.5 · 2B" FontSize="11" FontWeight="Bold" Foreground="#EEEEEE" />
                                                 <TextBlock Text="Локальная модель · без облачных запросов" FontSize="9"
-                                                           Foreground="#8F95A5" Margin="0,4,0,0" />
+                                                           Foreground="#959595" Margin="0,4,0,0" />
                                             </StackPanel>
-                                            <Ellipse x:Name="AiStatusIndicator" Width="8" Height="8" Fill="#777D8D"
+                                            <Ellipse x:Name="AiStatusIndicator" Width="8" Height="8" Fill="#7D7D7D"
                                                      HorizontalAlignment="Right" VerticalAlignment="Center" />
                                         </Grid>
                                         <TextBlock x:Name="AiStatusText" Text="Нужно установить Ollama и модель Qwen 3.5 2B."
-                                                   FontSize="9" Foreground="#A5A2B0" TextWrapping="Wrap" Margin="0,10,0,0" />
+                                                   FontSize="9" Foreground="#A4A4A4" TextWrapping="Wrap" Margin="0,10,0,0" />
                                         <StackPanel Orientation="Horizontal" Margin="0,12,0,0">
                                             <Button Content="Скачать модель Qwen" Style="{StaticResource MagneticSecondaryButtonStyle}"
                                                     Click="InstallQwen_Click" Margin="0,0,8,0" />
@@ -698,7 +705,7 @@
                                         </StackPanel>
                                     </StackPanel>
                                 </Border>
-                                <TextBlock Text="СООБЩЕНИЕ" FontSize="9" FontWeight="Bold" Foreground="#AAA4B8" />
+                                <TextBlock Text="СООБЩЕНИЕ" FontSize="9" FontWeight="Bold" Foreground="#A7A7A7" />
                                 <TextBox x:Name="AiQuestionBox" Style="{StaticResource DrawerTextBoxStyle}"
                                          Height="78" AcceptsReturn="True" TextWrapping="Wrap"
                                          VerticalScrollBarVisibility="Auto" Margin="0,8,0,9"
@@ -706,25 +713,25 @@
                                 <Button x:Name="AskAssistantButton" Content="Отправить Qwen"
                                         Style="{StaticResource MagneticPrimaryButtonStyle}"
                                         Height="42" Click="AskAssistant_Click" />
-                                <Border Background="#171923" BorderBrush="#393747" BorderThickness="1" CornerRadius="13"
+                                <Border Background="#191919" BorderBrush="#393939" BorderThickness="1" CornerRadius="13"
                                         Padding="13" Margin="0,14,0,0">
                                     <StackPanel>
                                         <Grid>
-                                            <TextBlock Text="ОТВЕТ АССИСТЕНТА" FontSize="9" FontWeight="Bold" Foreground="#A88BFF" />
-                                            <TextBlock x:Name="AiWorkingText" Text="" FontSize="9" Foreground="#A88BFF"
+                                            <TextBlock Text="ОТВЕТ АССИСТЕНТА" FontSize="9" FontWeight="Bold" Foreground="#9A9A9A" />
+                                            <TextBlock x:Name="AiWorkingText" Text="" FontSize="9" Foreground="#9A9A9A"
                                                        HorizontalAlignment="Right" />
                                         </Grid>
                                         <TextBox x:Name="AiResultText" IsReadOnly="True" TextWrapping="Wrap"
                                                  AcceptsReturn="True" MinHeight="130" MaxHeight="270"
-                                                 VerticalScrollBarVisibility="Auto" Background="#10121B"
-                                                 Foreground="#D8D4E1" BorderThickness="0" Padding="0" FontSize="10"
+                                                 VerticalScrollBarVisibility="Auto" Background="#121212"
+                                                 Foreground="#D6D6D6" BorderThickness="0" Padding="0" FontSize="10"
                                                  Text="Привет. Напиши вопрос — Qwen будет работать только во время ответа." />
                                     </StackPanel>
                                 </Border>
-                                <Border Background="#211B2C" BorderBrush="#4B3A66" BorderThickness="1" CornerRadius="12"
+                                <Border Background="#1E1E1E" BorderBrush="#414141" BorderThickness="1" CornerRadius="12"
                                         Padding="12" Margin="0,12,0,0">
                                     <TextBlock Text="Модель занимает около 3 ГБ. Пока ты ничего не спрашиваешь, Vector не отправляет запросы и не держит модель в оперативной памяти."
-                                               FontSize="9" Foreground="#C0B8D2" TextWrapping="Wrap" />
+                                               FontSize="9" Foreground="#BCBCBC" TextWrapping="Wrap" />
                                 </Border>
                             </StackPanel>
                         </ScrollViewer>
@@ -735,48 +742,42 @@
                 </Grid>
                 <Path x:Name="DrawerLiquidShape"
                       Width="100" Height="40" Stretch="Fill"
-                      Data="M 0.5,0 C 0.58,0.01 0.65,0.04 0.68,0.08 C 0.77,0.12 0.85,0.18 0.88,0.22 C 0.98,0.34 1,0.42 0.98,0.5 C 0.96,0.58 0.95,0.70 0.88,0.78 C 0.85,0.82 0.77,0.88 0.68,0.92 C 0.61,0.98 0.56,1 0.5,1 C 0.44,1 0.39,0.98 0.32,0.92 C 0.23,0.88 0.15,0.82 0.12,0.78 C 0.05,0.70 0,0.58 0.02,0.5 C 0,0.42 0.04,0.34 0.12,0.22 C 0.15,0.18 0.23,0.12 0.32,0.08 C 0.35,0.04 0.42,0.01 0.5,0 Z"
-                      Fill="#F0161824" Stroke="#668B70CC" StrokeThickness="1.2"
+                      Data="M 0.5,0 C 0.57,0.05 0.68,0.12 0.76,0.20 C 0.84,0.28 0.90,0.39 0.94,0.49 C 0.98,0.61 0.93,0.75 0.82,0.86 C 0.73,0.95 0.61,1 0.5,1 C 0.39,1 0.27,0.95 0.18,0.86 C 0.07,0.75 0.02,0.61 0.06,0.49 C 0.10,0.39 0.16,0.28 0.24,0.20 C 0.28,0.16 0.3275,0.1225 0.37375,0.08875 C 0.42,0.055 0.465,0.025 0.5,0 Z"
+                      Fill="#F0181818" Stroke="#667C7C7C" StrokeThickness="1.2"
                       Opacity="0" IsHitTestVisible="False"
                       RenderTransformOrigin="0.5,0.5" CacheMode="BitmapCache">
                     <Path.RenderTransform>
                         <RotateTransform x:Name="DrawerLiquidRotate" Angle="0" />
                     </Path.RenderTransform>
                     <Path.Effect>
-                        <DropShadowEffect Color="#6C53B9" BlurRadius="22" ShadowDepth="2" Opacity="0.34" />
+                        <DropShadowEffect Color="#606060" BlurRadius="22" ShadowDepth="2" Opacity="0.34" />
                     </Path.Effect>
                 </Path>
             </Canvas>
         </Grid>
-        <!-- Soft cursor glow with delayed followers; it never intercepts input. -->
+        <!-- One compact cursor light; motion stretches a single glow instead of trailing circles. -->
         <Canvas x:Name="CursorGlowCanvas" Panel.ZIndex="30"
-                IsHitTestVisible="False" Opacity="0" ClipToBounds="False">
-            <Ellipse x:Name="CursorGlowTrailFar" Width="92" Height="68" Opacity="0.30">
+                IsHitTestVisible="False" Opacity="0" ClipToBounds="False"
+                HorizontalAlignment="Stretch" VerticalAlignment="Stretch">
+            <Ellipse x:Name="CursorGlowCore" Width="30" Height="22"
+                     Opacity="0.72" RenderTransformOrigin="0.5,0.5">
                 <Ellipse.Fill>
                     <RadialGradientBrush>
-                        <GradientStop Color="#24DCD7FF" Offset="0" />
-                        <GradientStop Color="#12DCD7FF" Offset="0.42" />
-                        <GradientStop Color="#00DCD7FF" Offset="1" />
-                    </RadialGradientBrush>
-                </Ellipse.Fill>
-            </Ellipse>
-            <Ellipse x:Name="CursorGlowTrailNear" Width="66" Height="49" Opacity="0.42">
-                <Ellipse.Fill>
-                    <RadialGradientBrush>
-                        <GradientStop Color="#2AFFFFFF" Offset="0" />
-                        <GradientStop Color="#14E4DDFF" Offset="0.44" />
+                        <GradientStop Color="#24FFFFFF" Offset="0" />
+                        <GradientStop Color="#12FFFFFF" Offset="0.48" />
                         <GradientStop Color="#00FFFFFF" Offset="1" />
                     </RadialGradientBrush>
                 </Ellipse.Fill>
-            </Ellipse>
-            <Ellipse x:Name="CursorGlowCore" Width="39" Height="29" Opacity="0.56">
-                <Ellipse.Fill>
-                    <RadialGradientBrush>
-                        <GradientStop Color="#35FFFFFF" Offset="0" />
-                        <GradientStop Color="#18EAE6FF" Offset="0.40" />
-                        <GradientStop Color="#00FFFFFF" Offset="1" />
-                    </RadialGradientBrush>
-                </Ellipse.Fill>
+                <Ellipse.Effect>
+                    <DropShadowEffect Color="#FFFFFF" BlurRadius="16"
+                                      ShadowDepth="0" Opacity="0.18" />
+                </Ellipse.Effect>
+                <Ellipse.RenderTransform>
+                    <TransformGroup>
+                        <ScaleTransform x:Name="CursorGlowScale" ScaleX="1" ScaleY="1" />
+                        <RotateTransform x:Name="CursorGlowRotate" Angle="0" />
+                    </TransformGroup>
+                </Ellipse.RenderTransform>
             </Ellipse>
         </Canvas>
     </Grid>

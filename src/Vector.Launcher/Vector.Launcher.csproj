@@ -9,7 +9,7 @@
     <RootNamespace>Vector.Launcher</RootNamespace>
     <AssemblyName>Vector.Launcher</AssemblyName>
     <ApplicationManifest>app.manifest</ApplicationManifest>
-    <Version>0.9.8</Version>
+    <Version>0.9.9</Version>
     <PublishSingleFile>true</PublishSingleFile>
     <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
     <DebugType>none</DebugType>
