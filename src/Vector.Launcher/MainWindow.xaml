@@ -145,6 +145,7 @@
             <Setter Property="Foreground" Value="#986DF3" />
             <Setter Property="Background" Value="#292735" />
             <Setter Property="Height" Value="28" />
+            <Setter Property="IsMoveToPointEnabled" Value="True" />
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="Slider">
@@ -384,7 +385,7 @@
                                         </Grid>
                                         <Slider x:Name="RamSlider" Style="{StaticResource AccentSliderStyle}"
                                                 Minimum="1024" Maximum="16384" Value="4096" TickFrequency="512"
-                                                IsSnapToTickEnabled="True" ValueChanged="RamSlider_ValueChanged" />
+                                                IsSnapToTickEnabled="False" ValueChanged="RamSlider_ValueChanged" />
                                         <Grid Margin="0,0,0,16">
                                             <TextBlock Text="1 ГБ" FontSize="9" Foreground="#777D8D" />
                                             <TextBlock Text="16 ГБ" FontSize="9" Foreground="#777D8D" HorizontalAlignment="Right" />
@@ -396,7 +397,7 @@
                                         </Grid>
                                         <Slider x:Name="ResolutionSlider" Style="{StaticResource AccentSliderStyle}"
                                                 Minimum="0" Maximum="5" Value="1" TickFrequency="1"
-                                                IsSnapToTickEnabled="True" ValueChanged="ResolutionSlider_ValueChanged" />
+                                                IsSnapToTickEnabled="False" ValueChanged="ResolutionSlider_ValueChanged" />
                                         <Grid Margin="0,0,0,8">
                                             <TextBlock Text="854 × 480" FontSize="8" Foreground="#777D8D" />
                                             <TextBlock Text="2560 × 1440" FontSize="8" Foreground="#777D8D" HorizontalAlignment="Right" />
