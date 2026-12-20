@@ -17,7 +17,6 @@
             <ColumnDefinition Width="*" />
         </Grid.ColumnDefinitions>
 
-        <!-- Sidebar -->
         <Border Grid.Column="0" Background="{StaticResource PanelBrush}">
             <DockPanel LastChildFill="True">
                 <StackPanel DockPanel.Dock="Top" Margin="22,26,22,18">
@@ -29,12 +28,8 @@
                                     <GradientStop Color="#6D43D8" Offset="1" />
                                 </LinearGradientBrush>
                             </Border.Background>
-                            <TextBlock Text="V"
-                                       FontSize="24"
-                                       FontWeight="Bold"
-                                       Foreground="White"
-                                       HorizontalAlignment="Center"
-                                       VerticalAlignment="Center" />
+                            <TextBlock Text="V" FontSize="24" FontWeight="Bold" Foreground="White"
+                                       HorizontalAlignment="Center" VerticalAlignment="Center" />
                         </Border>
                         <StackPanel Margin="11,0,0,0" VerticalAlignment="Center">
                             <TextBlock Text="VECTOR" FontSize="19" FontWeight="Bold" />
@@ -48,7 +43,8 @@
                         <StackPanel>
                             <TextBlock Text="VECTOR PREVIEW" FontSize="10" FontWeight="Bold" Foreground="{StaticResource AccentLightBrush}" />
                             <TextBlock Text="Ранняя версия лаунчера" FontSize="12" Margin="0,6,0,0" />
-                            <TextBlock Text="Функции появятся по мере разработки." FontSize="10" Foreground="{StaticResource MutedTextBrush}" TextWrapping="Wrap" Margin="0,4,0,0" />
+                            <TextBlock Text="Функции появляются по мере разработки." FontSize="10"
+                                       Foreground="{StaticResource MutedTextBrush}" TextWrapping="Wrap" Margin="0,4,0,0" />
                         </StackPanel>
                     </Border>
                     <Button Style="{StaticResource NavButtonStyle}" Tag="Settings" Click="Navigation_Click">
@@ -57,7 +53,7 @@
                             <TextBlock Text="Настройки" />
                         </StackPanel>
                     </Button>
-                    <TextBlock Text="VECTOR • BUILD 0.1.0" Foreground="#657087" FontSize="9" Margin="14,13,0,0" />
+                    <TextBlock Text="VECTOR • BUILD 0.2.0" Foreground="#657087" FontSize="9" Margin="14,13,0,0" />
                 </StackPanel>
 
                 <StackPanel Margin="18,0,18,0">
@@ -101,7 +97,6 @@
             </DockPanel>
         </Border>
 
-        <!-- Main area -->
         <Grid Grid.Column="1">
             <Grid.RowDefinitions>
                 <RowDefinition Height="76" />
@@ -117,11 +112,13 @@
                     </Grid.ColumnDefinitions>
                     <StackPanel VerticalAlignment="Center">
                         <TextBlock x:Name="PageTitle" Text="Главная" FontSize="17" FontWeight="SemiBold" />
-                        <TextBlock x:Name="PageSubtitle" Text="Твоя игровая библиотека начинается здесь" FontSize="11" Foreground="{StaticResource MutedTextBrush}" Margin="0,3,0,0" />
+                        <TextBlock x:Name="PageSubtitle" Text="Твоя игровая библиотека начинается здесь"
+                                   FontSize="11" Foreground="{StaticResource MutedTextBrush}" Margin="0,3,0,0" />
                     </StackPanel>
                     <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
                         <Border Width="8" Height="8" Background="#E5A94B" CornerRadius="4" Margin="0,0,8,0" />
-                        <TextBlock Text="Предварительная версия" Foreground="{StaticResource MutedTextBrush}" FontSize="11" VerticalAlignment="Center" />
+                        <TextBlock Text="Предварительная версия" Foreground="{StaticResource MutedTextBrush}"
+                                   FontSize="11" VerticalAlignment="Center" />
                     </StackPanel>
                 </Grid>
             </Border>
@@ -130,7 +127,8 @@
                 <Grid Margin="30,28,30,34">
                     <StackPanel x:Name="HomeDashboard">
                         <TextBlock Text="С возвращением." FontSize="29" FontWeight="SemiBold" />
-                        <TextBlock Text="Подготовь свою следующую игру." FontSize="13" Foreground="{StaticResource MutedTextBrush}" Margin="0,6,0,22" />
+                        <TextBlock Text="Подготовь свою следующую игру." FontSize="13"
+                                   Foreground="{StaticResource MutedTextBrush}" Margin="0,6,0,22" />
 
                         <Border Height="252" CornerRadius="18" ClipToBounds="True">
                             <Border.Background>
@@ -149,59 +147,181 @@
                                     <Border Background="#3A2B61" CornerRadius="5" Padding="9,5" HorizontalAlignment="Left">
                                         <TextBlock Text="YOUR GAME. YOUR VECTOR." FontSize="9" FontWeight="Bold" Foreground="#D9CCFF" />
                                     </Border>
-                                    <TextBlock Text="ТВОЙ МИР.&#10;ТВОИ ПРАВИЛА." FontSize="31" FontWeight="Bold" LineHeight="39" Margin="0,17,0,0" />
-                                    <TextBlock Text="Один лаунчер для твоих версий и сборок Minecraft." Foreground="#C0C4D4" FontSize="12" Margin="0,10,0,20" />
-                                    <Button Content="ИГРОВОЕ ЯДРО СКОРО" Style="{StaticResource PrimaryButtonStyle}" HorizontalAlignment="Left" IsEnabled="False" />
+                                    <TextBlock Text="ТВОЙ МИР.&#10;ТВОИ ПРАВИЛА." FontSize="31" FontWeight="Bold"
+                                               LineHeight="39" Margin="0,17,0,0" />
+                                    <TextBlock Text="Один лаунчер для твоих версий и сборок Minecraft."
+                                               Foreground="#C0C4D4" FontSize="12" Margin="0,10,0,20" />
+                                    <Button Content="КАТАЛОГ ВЕРСИЙ" Style="{StaticResource PrimaryButtonStyle}"
+                                            HorizontalAlignment="Left" Click="OpenVersions_Click" />
                                 </StackPanel>
                                 <Grid Grid.Column="1" Width="230" Height="230" HorizontalAlignment="Center" VerticalAlignment="Center">
                                     <Ellipse Width="214" Height="214" Stroke="#5B4B91" StrokeThickness="1" Opacity="0.55" />
                                     <Ellipse Width="166" Height="166" Stroke="#8065C7" StrokeThickness="1" Opacity="0.55" />
                                     <Ellipse Width="116" Height="116" Fill="#392B65" Opacity="0.75" />
-                                    <TextBlock Text="V" FontSize="91" FontWeight="Bold" Foreground="#E7DDFF" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                    <TextBlock Text="V" FontSize="91" FontWeight="Bold" Foreground="#E7DDFF"
+                                               HorizontalAlignment="Center" VerticalAlignment="Center" />
                                 </Grid>
                             </Grid>
                         </Border>
 
-                        <TextBlock Text="БЫСТРЫЙ ДОСТУП" FontSize="11" FontWeight="Bold" Foreground="{StaticResource MutedTextBrush}" Margin="2,28,0,11" />
+                        <TextBlock Text="БЫСТРЫЙ ДОСТУП" FontSize="11" FontWeight="Bold"
+                                   Foreground="{StaticResource MutedTextBrush}" Margin="2,28,0,11" />
                         <UniformGrid Columns="3">
                             <Border Background="{StaticResource CardBrush}" CornerRadius="12" Padding="17" Margin="0,0,8,0">
                                 <StackPanel>
                                     <TextBlock Text="▣" FontSize="22" Foreground="{StaticResource AccentLightBrush}" />
                                     <TextBlock Text="Игровые профили" FontWeight="SemiBold" Margin="0,12,0,4" />
-                                    <TextBlock Text="Разные версии и настройки игры." FontSize="11" Foreground="{StaticResource MutedTextBrush}" TextWrapping="Wrap" />
+                                    <TextBlock Text="Разные версии и настройки игры." FontSize="11"
+                                               Foreground="{StaticResource MutedTextBrush}" TextWrapping="Wrap" />
                                 </StackPanel>
                             </Border>
                             <Border Background="{StaticResource CardBrush}" CornerRadius="12" Padding="17" Margin="4,0">
                                 <StackPanel>
                                     <TextBlock Text="▦" FontSize="22" Foreground="#70C7B4" />
                                     <TextBlock Text="Твои сборки" FontWeight="SemiBold" Margin="0,12,0,4" />
-                                    <TextBlock Text="Подборки модов в одном месте." FontSize="11" Foreground="{StaticResource MutedTextBrush}" TextWrapping="Wrap" />
+                                    <TextBlock Text="Подборки модов в одном месте." FontSize="11"
+                                               Foreground="{StaticResource MutedTextBrush}" TextWrapping="Wrap" />
                                 </StackPanel>
                             </Border>
                             <Border Background="{StaticResource CardBrush}" CornerRadius="12" Padding="17" Margin="8,0,0,0">
                                 <StackPanel>
                                     <TextBlock Text="✧" FontSize="22" Foreground="#E7B76B" />
                                     <TextBlock Text="Vector AI" FontWeight="SemiBold" Margin="0,12,0,4" />
-                                    <TextBlock Text="Помощь с ошибками и настройкой." FontSize="11" Foreground="{StaticResource MutedTextBrush}" TextWrapping="Wrap" />
+                                    <TextBlock Text="Помощь с ошибками и настройкой." FontSize="11"
+                                               Foreground="{StaticResource MutedTextBrush}" TextWrapping="Wrap" />
                                 </StackPanel>
                             </Border>
                         </UniformGrid>
 
                         <Border Background="#111521" CornerRadius="12" Padding="16" Margin="0,22,0,0">
                             <StackPanel>
-                                <TextBlock Text="ПЕРВЫЙ ЗАПУСК" FontSize="10" FontWeight="Bold" Foreground="{StaticResource AccentLightBrush}" />
-                                <TextBlock Text="Сейчас мы строим основу Vector. Следующий шаг — подключить установку официальных файлов Minecraft и создание игровых профилей." FontSize="12" Foreground="{StaticResource MutedTextBrush}" TextWrapping="Wrap" Margin="0,7,0,0" />
+                                <TextBlock Text="ПЕРВЫЙ РАБОЧИЙ ЭТАП" FontSize="10" FontWeight="Bold"
+                                           Foreground="{StaticResource AccentLightBrush}" />
+                                <TextBlock Text="Каталог версий загружает метаданные напрямую с официального сервера Minecraft. Следующий этап — загрузка файлов игры и запуск Vanilla-профиля."
+                                           FontSize="12" Foreground="{StaticResource MutedTextBrush}"
+                                           TextWrapping="Wrap" Margin="0,7,0,0" />
                             </StackPanel>
                         </Border>
                     </StackPanel>
+
+                    <Grid x:Name="VersionsPanel" Visibility="Collapsed">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="*" />
+                            <RowDefinition Height="Auto" />
+                        </Grid.RowDefinitions>
+
+                        <Border Grid.Row="0" Background="{StaticResource CardBrush}" CornerRadius="14" Padding="19">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <StackPanel>
+                                    <TextBlock Text="КАТАЛОГ MINECRAFT" FontSize="10" FontWeight="Bold"
+                                               Foreground="{StaticResource AccentLightBrush}" />
+                                    <TextBlock Text="Выбери версию игры" FontSize="23" FontWeight="SemiBold" Margin="0,7,0,0" />
+                                    <TextBlock Text="Список загружается из официального манифеста Minecraft."
+                                               FontSize="12" Foreground="{StaticResource MutedTextBrush}" Margin="0,5,0,0" />
+                                </StackPanel>
+                                <Button x:Name="LoadVersionsButton" Grid.Column="1" Content="Обновить список"
+                                        Style="{StaticResource PrimaryButtonStyle}" VerticalAlignment="Center"
+                                        Click="LoadVersions_Click" />
+                            </Grid>
+                        </Border>
+
+                        <Grid Grid.Row="1" Margin="0,17,0,12">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="190" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <ComboBox x:Name="VersionFilterCombo" Grid.Column="0" Height="38"
+                                      VerticalContentAlignment="Center" SelectedIndex="0"
+                                      SelectionChanged="VersionFilter_SelectionChanged">
+                                <ComboBoxItem Content="Релизы" Tag="release" />
+                                <ComboBoxItem Content="Снапшоты" Tag="snapshot" />
+                                <ComboBoxItem Content="Старые бета-версии" Tag="old_beta" />
+                                <ComboBoxItem Content="Старые альфа-версии" Tag="old_alpha" />
+                                <ComboBoxItem Content="Все версии" Tag="all" />
+                            </ComboBox>
+                            <TextBox x:Name="VersionSearchBox" Grid.Column="1" Height="38" Margin="10,0,0,0"
+                                     VerticalContentAlignment="Center" Padding="11,5"
+                                     ToolTip="Поиск версии, например 1.20.1"
+                                     TextChanged="VersionSearch_TextChanged" />
+                            <TextBlock x:Name="VersionCountText" Grid.Column="2" Text="Список ещё не загружен"
+                                       Foreground="{StaticResource MutedTextBrush}" VerticalAlignment="Center"
+                                       Margin="15,0,0,0" FontSize="11" />
+                        </Grid>
+
+                        <Border Grid.Row="2" Background="{StaticResource CardBrush}" CornerRadius="12" Padding="8">
+                            <DataGrid x:Name="VersionsGrid" AutoGenerateColumns="False" IsReadOnly="True"
+                                      CanUserAddRows="False" SelectionMode="Single" SelectionUnit="FullRow"
+                                      HeadersVisibility="Column" GridLinesVisibility="Horizontal"
+                                      Background="{StaticResource CardBrush}" Foreground="{StaticResource PrimaryTextBrush}"
+                                      BorderThickness="0" RowBackground="#171D2B" AlternatingRowBackground="#1B2232"
+                                      HorizontalGridLinesBrush="#30384B" VerticalGridLinesBrush="Transparent"
+                                      SelectionChanged="VersionSelection_Changed">
+                                <DataGrid.ColumnHeaderStyle>
+                                    <Style TargetType="DataGridColumnHeader">
+                                        <Setter Property="Background" Value="#20283A" />
+                                        <Setter Property="Foreground" Value="#B8C0D2" />
+                                        <Setter Property="Padding" Value="12,11" />
+                                        <Setter Property="BorderThickness" Value="0" />
+                                        <Setter Property="FontWeight" Value="SemiBold" />
+                                    </Style>
+                                </DataGrid.ColumnHeaderStyle>
+                                <DataGrid.CellStyle>
+                                    <Style TargetType="DataGridCell">
+                                        <Setter Property="Padding" Value="10,8" />
+                                        <Setter Property="BorderThickness" Value="0" />
+                                        <Setter Property="Foreground" Value="{StaticResource PrimaryTextBrush}" />
+                                        <Style.Triggers>
+                                            <Trigger Property="IsSelected" Value="True">
+                                                <Setter Property="Background" Value="#49357A" />
+                                                <Setter Property="Foreground" Value="White" />
+                                            </Trigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </DataGrid.CellStyle>
+                                <DataGrid.Columns>
+                                    <DataGridTextColumn Header="Версия" Binding="{Binding Id}" Width="*" />
+                                    <DataGridTextColumn Header="Канал" Binding="{Binding DisplayType}" Width="180" />
+                                    <DataGridTextColumn Header="Дата выпуска" Binding="{Binding DisplayReleaseTime}" Width="210" />
+                                </DataGrid.Columns>
+                            </DataGrid>
+                        </Border>
+
+                        <Border Grid.Row="3" Background="#111521" CornerRadius="12" Padding="15" Margin="0,14,0,0">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <StackPanel VerticalAlignment="Center">
+                                    <TextBlock x:Name="SelectedVersionText" Text="Сначала выбери версию в списке"
+                                               FontWeight="SemiBold" />
+                                    <TextBlock Text="Создание профиля пока сохраняет настройки. Загрузка игровых файлов будет следующим этапом."
+                                               FontSize="10" Foreground="{StaticResource MutedTextBrush}" Margin="0,4,0,0" />
+                                </StackPanel>
+                                <Button x:Name="CreateProfileButton" Grid.Column="1" Content="Создать профиль"
+                                        Style="{StaticResource PrimaryButtonStyle}" VerticalAlignment="Center"
+                                        IsEnabled="False" Click="CreateProfile_Click" />
+                            </Grid>
+                        </Border>
+                    </Grid>
 
                     <StackPanel x:Name="PlaceholderPanel" Visibility="Collapsed" VerticalAlignment="Top">
                         <Border Background="{StaticResource CardBrush}" CornerRadius="16" Padding="26" Margin="0,4,0,0">
                             <StackPanel>
                                 <TextBlock Text="VECTOR" Foreground="{StaticResource AccentLightBrush}" FontSize="10" FontWeight="Bold" />
                                 <TextBlock x:Name="PlaceholderTitle" Text="Раздел" FontSize="25" FontWeight="SemiBold" Margin="0,9,0,0" />
-                                <TextBlock x:Name="PlaceholderDescription" Text="Этот раздел появится в следующих версиях." Foreground="{StaticResource MutedTextBrush}" FontSize="13" TextWrapping="Wrap" Margin="0,9,0,0" />
-                                <TextBlock Text="Раздел запланирован. Функциональность будет добавляться поэтапно." Foreground="#758099" FontSize="11" Margin="0,20,0,0" />
+                                <TextBlock x:Name="PlaceholderDescription" Text="Этот раздел появится в следующих версиях."
+                                           Foreground="{StaticResource MutedTextBrush}" FontSize="13"
+                                           TextWrapping="Wrap" Margin="0,9,0,0" />
+                                <TextBlock Text="Раздел запланирован. Функциональность будет добавляться поэтапно."
+                                           Foreground="#758099" FontSize="11" Margin="0,20,0,0" />
                             </StackPanel>
                         </Border>
                     </StackPanel>
@@ -210,8 +330,10 @@
 
             <Border Grid.Row="2" Background="#0E1119" BorderBrush="#202637" BorderThickness="0,1,0,0">
                 <Grid Margin="30,0">
-                    <TextBlock x:Name="StatusText" Text="Vector готов к разработке" Foreground="#7E89A2" FontSize="10" VerticalAlignment="Center" />
-                    <TextBlock Text="© VECTOR PROJECT" Foreground="#59647A" FontSize="9" VerticalAlignment="Center" HorizontalAlignment="Right" />
+                    <TextBlock x:Name="StatusText" Text="Vector готов к разработке"
+                               Foreground="#7E89A2" FontSize="10" VerticalAlignment="Center" />
+                    <TextBlock Text="© VECTOR PROJECT" Foreground="#59647A" FontSize="9"
+                               VerticalAlignment="Center" HorizontalAlignment="Right" />
                 </Grid>
             </Border>
         </Grid>
