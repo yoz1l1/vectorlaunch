@@ -366,7 +366,8 @@ public partial class MainWindow : Window
         next.Visibility = Visibility.Visible;
         next.Opacity = 0;
         SetPanelOffset(next, 8);
-        next.ScrollToTop();
+        if (next is ScrollViewer scrollViewer)
+            scrollViewer.ScrollToTop();
         AnimatePanelIn(next);
     }
 
