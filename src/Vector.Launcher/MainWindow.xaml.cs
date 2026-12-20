@@ -407,10 +407,8 @@ public partial class MainWindow : Window
         Canvas.SetTop(DrawerLiquidShape, _drawerSourceCenter.Y - _drawerSourceSize.Height / 2d);
         DrawerLiquidShape.Data = CreateLiquidMorphGeometry(0);
 
-        var directionX = _drawerTargetCenter.X - _drawerSourceCenter.X;
-        var directionY = _drawerTargetCenter.Y - _drawerSourceCenter.Y;
-        _drawerLiquidRotation = Math.Atan2(directionY, directionX) * 180d / Math.PI + 90d;
-        DrawerLiquidRotate.Angle = _drawerLiquidRotation;
+        _drawerLiquidRotation = 0;
+        DrawerLiquidRotate.Angle = 0;
 
         var sourceColor = sourceButton.Background is SolidColorBrush sourceBrush
             ? sourceBrush.Color
@@ -449,7 +447,7 @@ public partial class MainWindow : Window
         DrawerBackdrop.IsHitTestVisible = true;
         DrawerBackdrop.BeginAnimation(
             OpacityProperty,
-            new DoubleAnimation(0, 0.76, TimeSpan.FromMilliseconds(380))
+            new DoubleAnimation(0, 0.76, TimeSpan.FromMilliseconds(300))
             {
                 EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
             });
@@ -460,9 +458,9 @@ public partial class MainWindow : Window
             toCenter: _drawerTargetCenter,
             fromSize: _drawerSourceSize,
             toSize: _drawerTargetSize,
-            fromRotation: _drawerLiquidRotation,
+            fromRotation: 0,
             toRotation: 0,
-            duration: TimeSpan.FromMilliseconds(455));
+            duration: TimeSpan.FromMilliseconds(355));
     }
 
     private void SwitchDrawerPage(string page)
@@ -775,10 +773,7 @@ public partial class MainWindow : Window
 
         var shapeProgress = _drawerMorphClosing ? 1d - eased : eased;
         DrawerLiquidShape.Data = CreateLiquidMorphGeometry(shapeProgress);
-        DrawerLiquidRotate.Angle = Lerp(
-            _drawerMorphFromRotation,
-            _drawerMorphToRotation,
-            eased);
+        DrawerLiquidRotate.Angle = 0;
 
         if (!_drawerMorphClosing && !_drawerMorphBlendStarted && progress >= 0.76d)
             BeginDrawerPanelBlend(opening: true);
@@ -920,8 +915,8 @@ public partial class MainWindow : Window
             fromSize: _drawerTargetSize,
             toSize: _drawerSourceSize,
             fromRotation: 0,
-            toRotation: _drawerLiquidRotation,
-            duration: TimeSpan.FromMilliseconds(410));
+            toRotation: 0,
+            duration: TimeSpan.FromMilliseconds(340));
 
         SetTopNavigationState(string.Empty);
     }
@@ -1955,7 +1950,7 @@ public partial class MainWindow : Window
 
     private void CloseWindow_Click(object sender, RoutedEventArgs e) => Close();
 
-    private void MainRoot_PreviewMouseMove(object sender, MouseEventArgs e)
+    private void Window_PreviewMouseMove(object sender, MouseEventArgs e)
     {
         if (CursorGlowCanvas.ActualWidth <= 0 || CursorGlowCanvas.ActualHeight <= 0)
             return;
@@ -1980,7 +1975,7 @@ public partial class MainWindow : Window
         StartMagneticRenderLoop();
     }
 
-    private void MainRoot_PreviewMouseLeave(object sender, MouseEventArgs e)
+    private void Window_PreviewMouseLeave(object sender, MouseEventArgs e)
     {
         _cursorGlowTargetOpacity = 0;
         if (_cursorGlowInitialized)
@@ -2135,8 +2130,8 @@ public partial class MainWindow : Window
 
         state.IsHovered = true;
         state.IsPressed = false;
-        state.TargetScaleX = 1.022;
-        state.TargetScaleY = 1.018;
+        state.TargetScaleX = 1.028;
+        state.TargetScaleY = 1.023;
         _movingMagneticStates.Add(state);
         StartMagneticRenderLoop();
     }
@@ -2153,13 +2148,13 @@ public partial class MainWindow : Window
         var nx = Math.Clamp((point.X / button.ActualWidth - 0.5) * 2, -1, 1);
         var ny = Math.Clamp((point.Y / button.ActualHeight - 0.5) * 2, -1, 1);
 
-        var travelX = Math.Clamp(button.ActualWidth * 0.026, 1.5, 4.2);
-        var travelY = Math.Clamp(button.ActualHeight * 0.075, 1.2, 3.0);
+        var travelX = Math.Clamp(button.ActualWidth * 0.045, 2.2, 7.5);
+        var travelY = Math.Clamp(button.ActualHeight * 0.12, 1.8, 4.8);
 
         state.TargetX = nx * travelX;
         state.TargetY = ny * travelY;
-        state.TargetScaleX = state.IsPressed ? 0.988 : 1.018 + Math.Abs(nx) * 0.006;
-        state.TargetScaleY = state.IsPressed ? 0.988 : 1.016 + Math.Abs(ny) * 0.006;
+        state.TargetScaleX = state.IsPressed ? 0.988 : 1.026 + Math.Abs(nx) * 0.010;
+        state.TargetScaleY = state.IsPressed ? 0.988 : 1.022 + Math.Abs(ny) * 0.008;
 
         _movingMagneticStates.Add(state);
         StartMagneticRenderLoop();
@@ -2201,8 +2196,8 @@ public partial class MainWindow : Window
         state.IsPressed = false;
         if (state.IsHovered)
         {
-            state.TargetScaleX = 1.022;
-            state.TargetScaleY = 1.018;
+            state.TargetScaleX = 1.028;
+            state.TargetScaleY = 1.023;
         }
         else
         {

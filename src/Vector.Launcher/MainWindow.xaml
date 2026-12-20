@@ -15,7 +15,9 @@
         FontFamily="Segoe UI"
         UseLayoutRounding="True"
         SnapsToDevicePixels="True"
-        Loaded="MainWindow_Loaded">
+        Loaded="MainWindow_Loaded"
+        PreviewMouseMove="Window_PreviewMouseMove"
+        MouseLeave="Window_PreviewMouseLeave">
     <shell:WindowChrome.WindowChrome>
         <shell:WindowChrome CaptionHeight="0" ResizeBorderThickness="7" CornerRadius="16"
                             GlassFrameThickness="0" UseAeroCaptionButtons="False" />
@@ -59,20 +61,20 @@
                                 </ContentPresenter>
                             </Border>
                             <Border x:Name="ButtonBottomGlow"
-                                    Height="11" Margin="5,0,5,1"
+                                    Height="15" Margin="7,0,7,1"
                                     VerticalAlignment="Bottom"
                                     CornerRadius="0,0,16,16"
                                     Opacity="0" IsHitTestVisible="False">
                                 <Border.Background>
                                     <LinearGradientBrush StartPoint="0,1" EndPoint="0,0">
-                                        <GradientStop Color="#70FFFFFF" Offset="0" />
-                                        <GradientStop Color="#34FFFFFF" Offset="0.38" />
+                                        <GradientStop Color="#50FFFFFF" Offset="0" />
+                                        <GradientStop Color="#22FFFFFF" Offset="0.34" />
                                         <GradientStop Color="#00FFFFFF" Offset="1" />
                                     </LinearGradientBrush>
                                 </Border.Background>
                                 <Border.Effect>
-                                    <DropShadowEffect Color="#FFFFFF" BlurRadius="17"
-                                                      ShadowDepth="0" Opacity="0.58" />
+                                    <DropShadowEffect Color="#FFFFFF" BlurRadius="27"
+                                                      ShadowDepth="0" Opacity="0.42" />
                                 </Border.Effect>
                             </Border>
                         </Grid>
@@ -85,7 +87,7 @@
                                         <Storyboard>
                                             <DoubleAnimation Storyboard.TargetName="ButtonBottomGlow"
                                                              Storyboard.TargetProperty="Opacity"
-                                                             To="0.88" Duration="0:0:0.18">
+                                                             To="0.78" Duration="0:0:0.23">
                                                 <DoubleAnimation.EasingFunction>
                                                     <CubicEase EasingMode="EaseOut" />
                                                 </DoubleAnimation.EasingFunction>
@@ -98,7 +100,7 @@
                                         <Storyboard>
                                             <DoubleAnimation Storyboard.TargetName="ButtonBottomGlow"
                                                              Storyboard.TargetProperty="Opacity"
-                                                             To="0" Duration="0:0:0.24">
+                                                             To="0" Duration="0:0:0.29">
                                                 <DoubleAnimation.EasingFunction>
                                                     <CubicEase EasingMode="EaseIn" />
                                                 </DoubleAnimation.EasingFunction>
@@ -242,9 +244,7 @@
     </Window.Resources>
 
     <Grid x:Name="MainRoot" ClipToBounds="True" AllowDrop="True"
-          PreviewDragOver="Wallpaper_DragOver" Drop="Wallpaper_Drop"
-          PreviewMouseMove="MainRoot_PreviewMouseMove"
-          MouseLeave="MainRoot_PreviewMouseLeave">
+          PreviewDragOver="Wallpaper_DragOver" Drop="Wallpaper_Drop">
         <!-- Default atmospheric background. Users may replace it in Personalization. -->
         <Image x:Name="WallpaperImage" Stretch="UniformToFill" Opacity="0" CacheMode="BitmapCache" />
         <Grid IsHitTestVisible="False" CacheMode="BitmapCache">
@@ -750,8 +750,8 @@
         </Grid>
         <!-- Soft cursor glow with delayed followers; it never intercepts input. -->
         <Canvas x:Name="CursorGlowCanvas" Panel.ZIndex="30"
-                IsHitTestVisible="False" Opacity="0" ClipToBounds="True">
-            <Ellipse x:Name="CursorGlowTrailFar" Width="184" Height="136" Opacity="0.30">
+                IsHitTestVisible="False" Opacity="0" ClipToBounds="False">
+            <Ellipse x:Name="CursorGlowTrailFar" Width="92" Height="68" Opacity="0.30">
                 <Ellipse.Fill>
                     <RadialGradientBrush>
                         <GradientStop Color="#24DCD7FF" Offset="0" />
@@ -760,7 +760,7 @@
                     </RadialGradientBrush>
                 </Ellipse.Fill>
             </Ellipse>
-            <Ellipse x:Name="CursorGlowTrailNear" Width="132" Height="98" Opacity="0.42">
+            <Ellipse x:Name="CursorGlowTrailNear" Width="66" Height="49" Opacity="0.42">
                 <Ellipse.Fill>
                     <RadialGradientBrush>
                         <GradientStop Color="#2AFFFFFF" Offset="0" />
@@ -769,7 +769,7 @@
                     </RadialGradientBrush>
                 </Ellipse.Fill>
             </Ellipse>
-            <Ellipse x:Name="CursorGlowCore" Width="78" Height="58" Opacity="0.56">
+            <Ellipse x:Name="CursorGlowCore" Width="39" Height="29" Opacity="0.56">
                 <Ellipse.Fill>
                     <RadialGradientBrush>
                         <GradientStop Color="#35FFFFFF" Offset="0" />
