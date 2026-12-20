@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using System.Diagnostics;
 using System.IO;
 using System.Net.Http;
 using System.Windows;
@@ -15,40 +16,81 @@ namespace Vector.Launcher;
 
 public partial class MainWindow : Window
 {
+    private static readonly (int Width, int Height)[] ResolutionPresets =
+    [
+        (854, 480),
+        (1280, 720),
+        (1366, 768),
+        (1600, 900),
+        (1920, 1080),
+        (2560, 1440)
+    ];
+
     private readonly ObservableCollection<MinecraftVersion> _releaseVersions = [];
     private readonly ObservableCollection<LocalModpack> _localModpacks = [];
+    private readonly Dictionary<Button, MagneticButtonState> _magneticStates = [];
+
     private readonly MinecraftVersionService _versionService = new();
     private readonly ProfileService _profileService = new();
+    private readonly MinecraftGameService _gameService = new();
     private readonly SettingsService _settingsService = new();
     private readonly LocalModpackService _modpackService = new();
     private readonly VectorAssistantService _assistantService = new();
+    private readonly QwenAgentService _qwenAgent = new();
+    private readonly AmbientAudioService _audioService = new();
 
     private LauncherSettings _settings = new();
-    private bool _isDrawerOpen;
     private bool _isApplyingSettings;
-    private string _activeDrawerTab = "Game";
+    private bool _isDrawerOpen;
+    private bool _isInstallingProfile;
+    private bool _renderSubscribed;
+    private string _activeDrawerPage = "Profile";
+    private FrameworkElement? _activeDrawerPanel;
+    private TimeSpan _lastRenderingTime;
 
     public MainWindow()
     {
         InitializeComponent();
+
         GameVersionCombo.ItemsSource = _releaseVersions;
         ModpacksItems.ItemsSource = _localModpacks;
-        AttachMagneticEffects(this);
-        ShowDrawerTab("Game", animate: false);
+
+        Closed += (_, _) =>
+        {
+            if (_renderSubscribed)
+                CompositionTarget.Rendering -= MagneticRender;
+
+            _audioService.Dispose();
+        };
     }
 
     private async void MainWindow_Loaded(object sender, RoutedEventArgs e)
     {
+        AttachMagneticEffects(MainRoot);
+
         await LoadSettingsAsync();
         await LoadVersionsAsync();
         await RefreshModpacksAsync();
+
         UpdateMainSummary();
         DrawerOverlay.Visibility = Visibility.Collapsed;
+
+        try
+        {
+            await _audioService.SetMusicEnabledAsync(
+                _settings.AmbientMusicEnabled,
+                _settings.MusicVolumePercent / 100d);
+        }
+        catch (Exception ex)
+        {
+            AppearanceStatusText.Text = "Не удалось запустить фоновую музыку: " + ex.Message;
+        }
     }
 
     private async Task LoadSettingsAsync()
     {
         _isApplyingSettings = true;
+
         try
         {
             _settings = await _settingsService.LoadAsync();
@@ -59,17 +101,24 @@ public partial class MainWindow : Window
             FullscreenCheckBox.IsChecked = _settings.IsFullscreen;
 
             SelectResolution(_settings.GameWidth, _settings.GameHeight);
+            SelectLoader(_settings.SelectedLoader);
+
+            AmbientMusicCheckBox.IsChecked = _settings.AmbientMusicEnabled;
+            MusicVolumeSlider.Value = Math.Clamp(_settings.MusicVolumePercent, 0, 30);
+
             WallpaperPathText.Text = string.IsNullOrWhiteSpace(_settings.WallpaperPath)
                 ? "Стандартный фон Vector"
-                : _settings.WallpaperPath;
+                : Path.GetFileName(_settings.WallpaperPath);
 
             ApplyWallpaper(_settings.WallpaperPath);
             UpdateRamLabel();
+            UpdateResolutionLabel();
             UpdateDimLabel();
+            UpdateMusicVolumeLabel();
         }
         catch (Exception ex)
         {
-            SetStatus("Не удалось загрузить часть настроек: " + ex.Message);
+            GameSettingsStatusText.Text = "Не удалось загрузить часть настроек: " + ex.Message;
         }
         finally
         {
@@ -85,36 +134,35 @@ public partial class MainWindow : Window
             _releaseVersions.Clear();
 
             foreach (var version in versions.Where(v => v.Type == "release"))
-            {
                 _releaseVersions.Add(version);
-            }
 
-            var savedVersion = _releaseVersions.FirstOrDefault(v =>
+            var selected = _releaseVersions.FirstOrDefault(v =>
                 string.Equals(v.Id, _settings.SelectedVersionId, StringComparison.OrdinalIgnoreCase));
 
-            GameVersionCombo.SelectedItem = savedVersion ?? _releaseVersions.FirstOrDefault();
+            GameVersionCombo.SelectedItem = selected ?? _releaseVersions.FirstOrDefault();
 
-            if (GameVersionCombo.SelectedItem is MinecraftVersion selected)
+            if (GameVersionCombo.SelectedItem is MinecraftVersion version)
             {
-                _settings.SelectedVersionId = selected.Id;
-                GameSettingsStatusText.Text = $"{_releaseVersions.Count:N0} релизных версий загружено.";
+                _settings.SelectedVersionId = version.Id;
+                VersionDescriptionText.Text = $"{_releaseVersions.Count:N0} стабильных релизов в каталоге.";
+                UpdateMainSummary();
             }
             else
             {
-                GameSettingsStatusText.Text = "Каталог версий пуст.";
+                VersionDescriptionText.Text = "Каталог версий пуст.";
             }
         }
         catch (HttpRequestException)
         {
-            GameSettingsStatusText.Text = "Не удалось загрузить версии. Проверь интернет и повтори запуск.";
+            VersionDescriptionText.Text = "Не удалось загрузить версии. Проверь интернет-подключение.";
         }
         catch (TaskCanceledException)
         {
-            GameSettingsStatusText.Text = "Сервер версий не ответил вовремя.";
+            VersionDescriptionText.Text = "Сервер версий не ответил вовремя.";
         }
         catch (Exception ex)
         {
-            GameSettingsStatusText.Text = "Ошибка каталога: " + ex.Message;
+            VersionDescriptionText.Text = "Ошибка каталога: " + ex.Message;
         }
     }
 
@@ -124,10 +172,9 @@ public partial class MainWindow : Window
         {
             var packs = await _modpackService.GetAllAsync();
             _localModpacks.Clear();
+
             foreach (var pack in packs)
-            {
                 _localModpacks.Add(pack);
-            }
 
             ModpacksEmptyText.Visibility = _localModpacks.Count == 0
                 ? Visibility.Visible
@@ -139,35 +186,204 @@ public partial class MainWindow : Window
         }
     }
 
-    private void ToggleDrawer_Click(object sender, RoutedEventArgs e)
+    // Top navigation opens one focused panel at a time.
+    private void TopNavigation_Click(object sender, RoutedEventArgs e)
     {
-        if (_isDrawerOpen)
+        if (sender is not Button button || button.Tag is not string page)
+            return;
+
+        if (_isDrawerOpen && string.Equals(_activeDrawerPage, page, StringComparison.Ordinal))
+        {
             CloseDrawer();
-        else
-            OpenDrawer();
+            return;
+        }
+
+        if (_isDrawerOpen)
+        {
+            SwitchDrawerPage(page);
+            return;
+        }
+
+        OpenDrawer(page);
     }
 
-    private void OpenDrawer()
+    private void OpenDrawer(string page)
     {
         _isDrawerOpen = true;
         DrawerOverlay.Visibility = Visibility.Visible;
-        ShowDrawerTab(_activeDrawerTab, animate: false);
+
+        var panel = GetDrawerPanel(page);
+        SetDrawerPageTitle(page);
+        SetTopNavigationState(page);
+
+        if (_activeDrawerPanel is not null)
+            _activeDrawerPanel.Visibility = Visibility.Collapsed;
+
+        _activeDrawerPage = page;
+        _activeDrawerPanel = panel;
+        panel.Visibility = Visibility.Visible;
+        panel.Opacity = 0;
+        SetPanelOffset(panel, 8);
 
         DrawerBackdrop.Opacity = 0;
         DrawerPanel.Opacity = 0;
+
         DrawerTranslate.BeginAnimation(TranslateTransform.XProperty, null);
-        DrawerTranslate.X = DrawerPanel.ActualWidth > 0 ? DrawerPanel.ActualWidth + 26 : 500;
+        DrawerTranslate.X = DrawerPanel.ActualWidth > 0
+            ? DrawerPanel.ActualWidth + 24
+            : 534;
 
         var ease = new CubicEase { EasingMode = EasingMode.EaseOut };
+
         DrawerTranslate.BeginAnimation(
             TranslateTransform.XProperty,
-            new DoubleAnimation(0, TimeSpan.FromMilliseconds(380)) { EasingFunction = ease });
+            new DoubleAnimation(0, TimeSpan.FromMilliseconds(470))
+            {
+                EasingFunction = ease
+            });
+
         DrawerPanel.BeginAnimation(
             OpacityProperty,
-            new DoubleAnimation(1, TimeSpan.FromMilliseconds(260)) { EasingFunction = ease });
+            new DoubleAnimation(1, TimeSpan.FromMilliseconds(310))
+            {
+                EasingFunction = ease
+            });
+
         DrawerBackdrop.BeginAnimation(
             OpacityProperty,
-            new DoubleAnimation(0.72, TimeSpan.FromMilliseconds(300)) { EasingFunction = ease });
+            new DoubleAnimation(0.76, TimeSpan.FromMilliseconds(390))
+            {
+                EasingFunction = ease
+            });
+
+        AnimatePanelIn(panel);
+    }
+
+    private void SwitchDrawerPage(string page)
+    {
+        if (string.Equals(_activeDrawerPage, page, StringComparison.Ordinal))
+            return;
+
+        var previous = _activeDrawerPanel;
+        var next = GetDrawerPanel(page);
+
+        _activeDrawerPage = page;
+        SetDrawerPageTitle(page);
+        SetTopNavigationState(page);
+
+        void ShowNextPanel()
+        {
+            if (!_isDrawerOpen || !string.Equals(_activeDrawerPage, page, StringComparison.Ordinal))
+                return;
+
+            if (previous is not null)
+                previous.Visibility = Visibility.Collapsed;
+
+            _activeDrawerPanel = next;
+            next.Visibility = Visibility.Visible;
+            next.Opacity = 0;
+            SetPanelOffset(next, 9);
+            AnimatePanelIn(next);
+        }
+
+        if (previous is null || previous.Visibility != Visibility.Visible)
+        {
+            ShowNextPanel();
+            return;
+        }
+
+        var fade = new DoubleAnimation(0, TimeSpan.FromMilliseconds(135))
+        {
+            EasingFunction = new CubicEase { EasingMode = EasingMode.EaseIn }
+        };
+
+        fade.Completed += (_, _) => ShowNextPanel();
+
+        previous.BeginAnimation(OpacityProperty, fade);
+        GetPanelTransform(previous).BeginAnimation(
+            TranslateTransform.YProperty,
+            new DoubleAnimation(-5, TimeSpan.FromMilliseconds(135))
+            {
+                EasingFunction = new CubicEase { EasingMode = EasingMode.EaseIn }
+            });
+    }
+
+    private static FrameworkElement GetDrawerPanel(string page) => page switch
+    {
+        "AI" => null!,
+        "Packs" => null!,
+        "Look" => null!,
+        _ => null!
+    };
+
+    private FrameworkElement ResolveDrawerPanel(string page)
+    {
+        return page switch
+        {
+            "AI" => AiPanel,
+            "Packs" => PacksPanel,
+            "Look" => LookSettingsPanel,
+            _ => ProfilePanel
+        };
+    }
+
+    private void SetDrawerPageTitle(string page)
+    {
+        DrawerTitleText.Text = page switch
+        {
+            "AI" => "Vector AI",
+            "Packs" => "Сборки сообщества",
+            "Look" => "Персонализация",
+            _ => "Профиль игрока"
+        };
+    }
+
+    private void SetTopNavigationState(string page)
+    {
+        foreach (var button in new[] { TopAiButton, TopPacksButton, TopLookButton, TopProfileButton })
+        {
+            var selected = string.Equals(button.Tag?.ToString(), page, StringComparison.Ordinal);
+            button.Background = selected
+                ? new SolidColorBrush(Color.FromRgb(64, 48, 96))
+                : new SolidColorBrush(Color.FromRgb(21, 23, 32));
+            button.BorderBrush = selected
+                ? new SolidColorBrush(Color.FromRgb(142, 108, 221))
+                : new SolidColorBrush(Color.FromRgb(44, 45, 58));
+        }
+    }
+
+    private static void SetPanelOffset(FrameworkElement panel, double y)
+    {
+        GetPanelTransform(panel).Y = y;
+    }
+
+    private static TranslateTransform GetPanelTransform(FrameworkElement panel)
+    {
+        if (panel.RenderTransform is TranslateTransform transform)
+            return transform;
+
+        transform = new TranslateTransform();
+        panel.RenderTransform = transform;
+        return transform;
+    }
+
+    private static void AnimatePanelIn(FrameworkElement panel)
+    {
+        var ease = new CubicEase { EasingMode = EasingMode.EaseOut };
+
+        panel.BeginAnimation(
+            OpacityProperty,
+            new DoubleAnimation(1, TimeSpan.FromMilliseconds(285))
+            {
+                EasingFunction = ease
+            });
+
+        GetPanelTransform(panel).BeginAnimation(
+            TranslateTransform.YProperty,
+            new DoubleAnimation(0, TimeSpan.FromMilliseconds(345))
+            {
+                EasingFunction = ease
+            });
     }
 
     private void CloseDrawer_Click(object sender, RoutedEventArgs e) => CloseDrawer();
@@ -184,95 +400,81 @@ public partial class MainWindow : Window
             return;
 
         _isDrawerOpen = false;
+        var width = DrawerPanel.ActualWidth > 0 ? DrawerPanel.ActualWidth + 28 : 538;
         var ease = new CubicEase { EasingMode = EasingMode.EaseIn };
 
-        DrawerTranslate.BeginAnimation(
-            TranslateTransform.XProperty,
-            new DoubleAnimation(DrawerPanel.ActualWidth + 30, TimeSpan.FromMilliseconds(270))
-            {
-                EasingFunction = ease
-            });
-        DrawerPanel.BeginAnimation(
-            OpacityProperty,
-            new DoubleAnimation(0, TimeSpan.FromMilliseconds(210)));
-        DrawerBackdrop.BeginAnimation(
-            OpacityProperty,
-            new DoubleAnimation(0, TimeSpan.FromMilliseconds(240)));
-
-        var timer = new System.Windows.Threading.DispatcherTimer
+        var slide = new DoubleAnimation(width, TimeSpan.FromMilliseconds(395))
         {
-            Interval = TimeSpan.FromMilliseconds(280)
+            EasingFunction = ease
         };
-        timer.Tick += (_, _) =>
+
+        slide.Completed += (_, _) =>
         {
-            timer.Stop();
             if (!_isDrawerOpen)
                 DrawerOverlay.Visibility = Visibility.Collapsed;
         };
-        timer.Start();
+
+        DrawerTranslate.BeginAnimation(TranslateTransform.XProperty, slide);
+        DrawerPanel.BeginAnimation(
+            OpacityProperty,
+            new DoubleAnimation(0, TimeSpan.FromMilliseconds(280))
+            {
+                EasingFunction = ease
+            });
+        DrawerBackdrop.BeginAnimation(
+            OpacityProperty,
+            new DoubleAnimation(0, TimeSpan.FromMilliseconds(320))
+            {
+                EasingFunction = ease
+            });
+
+        SetTopNavigationState(string.Empty);
     }
 
-    private void DrawerTab_Click(object sender, RoutedEventArgs e)
+    private void GameVersion_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
-        if (sender is Button button && button.Tag is string tab)
-            ShowDrawerTab(tab, animate: true);
-    }
-
-    private void ShowDrawerTab(string tab, bool animate)
-    {
-        _activeDrawerTab = tab;
-        var panels = new Dictionary<string, UIElement>
-        {
-            ["Game"] = GameSettingsPanel,
-            ["Look"] = LookSettingsPanel,
-            ["Packs"] = PacksPanel,
-            ["AI"] = AiPanel
-        };
-
-        if (!panels.TryGetValue(tab, out var nextPanel))
-            nextPanel = GameSettingsPanel;
-
-        foreach (var panel in panels.Values)
-            panel.Visibility = Visibility.Collapsed;
-
-        nextPanel.Visibility = Visibility.Visible;
-        nextPanel.Opacity = animate ? 0 : 1;
-
-        var activeBrush = new SolidColorBrush(Color.FromRgb(67, 51, 101));
-        var inactiveBrush = new SolidColorBrush(Color.FromRgb(21, 23, 32));
-        foreach (var button in DrawerTabsPanel.Children.OfType<Button>())
-        {
-            var selected = string.Equals(button.Tag?.ToString(), tab, StringComparison.Ordinal);
-            button.Background = selected ? activeBrush : inactiveBrush;
-            button.BorderBrush = selected
-                ? new SolidColorBrush(Color.FromRgb(142, 108, 221))
-                : new SolidColorBrush(Color.FromRgb(44, 45, 58));
-            button.Foreground = selected ? Brushes.White : new SolidColorBrush(Color.FromRgb(176, 174, 188));
-        }
-
-        if (!animate)
+        if (GameVersionCombo is null || VersionDescriptionText is null)
             return;
 
-        var transform = nextPanel.RenderTransform as TranslateTransform;
-        if (transform is null)
+        if (GameVersionCombo.SelectedItem is MinecraftVersion version)
         {
-            transform = new TranslateTransform();
-            nextPanel.RenderTransform = transform;
+            VersionDescriptionText.Text = $"{version.DisplayType} · {version.DisplayReleaseTime}";
+            UpdateMainSummary();
         }
+    }
 
-        transform.Y = 10;
-        nextPanel.BeginAnimation(
-            OpacityProperty,
-            new DoubleAnimation(1, TimeSpan.FromMilliseconds(190))
-            {
-                EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
-            });
-        transform.BeginAnimation(
-            TranslateTransform.YProperty,
-            new DoubleAnimation(0, TimeSpan.FromMilliseconds(260))
-            {
-                EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
-            });
+    private void Loader_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (LoaderComboBox is null || LoaderDescriptionText is null)
+            return;
+
+        var loader = GetSelectedLoader();
+        LoaderDescriptionText.Text = loader switch
+        {
+            "Fabric" => "Лёгкая основа для модов. Для дополнительного FPS можно отдельно добавить Sodium и Lithium.",
+            "Forge" => "Большая экосистема модов. Доступность конкретной версии зависит от Forge installer.",
+            "NeoForge" => "Современная ветка Forge для поддерживаемых версий Minecraft.",
+            "Quilt" => "Альтернативный лёгкий загрузчик, совместимость модов нужно проверять отдельно.",
+            _ => "Чистая версия Minecraft без модового загрузчика."
+        };
+
+        UpdateMainSummary();
+    }
+
+    private string GetSelectedLoader()
+    {
+        return (LoaderComboBox.SelectedItem as ComboBoxItem)?.Tag?.ToString() ?? "Vanilla";
+    }
+
+    private void SelectLoader(string? loader)
+    {
+        var selected = LoaderComboBox.Items
+            .OfType<ComboBoxItem>()
+            .FirstOrDefault(item =>
+                string.Equals(item.Tag?.ToString(), loader, StringComparison.OrdinalIgnoreCase));
+
+        LoaderComboBox.SelectedItem = selected ??
+            LoaderComboBox.Items.OfType<ComboBoxItem>().FirstOrDefault();
     }
 
     private void RamSlider_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
@@ -286,10 +488,34 @@ public partial class MainWindow : Window
         if (RamValueText is null)
             return;
 
-        var mb = (int)Math.Round(RamSlider.Value / 512d) * 512;
-        RamValueText.Text = mb >= 1024
-            ? $"{mb / 1024d:0.#} ГБ"
-            : $"{mb} МБ";
+        var mb = Math.Clamp((int)Math.Round(RamSlider.Value / 512d) * 512, 1024, 16384);
+        RamValueText.Text = $"{mb / 1024d:0.#} ГБ";
+    }
+
+    private void ResolutionSlider_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
+    {
+        if (ResolutionValueText is not null)
+            UpdateResolutionLabel();
+    }
+
+    private void UpdateResolutionLabel()
+    {
+        if (ResolutionValueText is null)
+            return;
+
+        var index = Math.Clamp((int)Math.Round(ResolutionSlider.Value), 0, ResolutionPresets.Length - 1);
+        var preset = ResolutionPresets[index];
+        ResolutionValueText.Text = $"{preset.Width} × {preset.Height}";
+    }
+
+    private void SelectResolution(int width, int height)
+    {
+        var index = Array.FindIndex(
+            ResolutionPresets,
+            item => item.Width == width && item.Height == height);
+
+        ResolutionSlider.Value = index >= 0 ? index : 1;
+        UpdateResolutionLabel();
     }
 
     private void BackgroundDimSlider_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
@@ -307,18 +533,48 @@ public partial class MainWindow : Window
             DimValueText.Text = $"{BackgroundDimSlider.Value:0}%";
     }
 
-    private void SelectResolution(int width, int height)
+    private void MusicVolumeSlider_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
     {
-        var tag = $"{width}x{height}";
-        var item = ScreenResolutionCombo.Items.OfType<ComboBoxItem>()
-            .FirstOrDefault(x => string.Equals(x.Tag?.ToString(), tag, StringComparison.OrdinalIgnoreCase));
+        if (MusicVolumeText is null)
+            return;
 
-        ScreenResolutionCombo.SelectedItem = item ??
-            ScreenResolutionCombo.Items.OfType<ComboBoxItem>()
-                .FirstOrDefault(x => x.Tag?.ToString() == "1280x720");
+        UpdateMusicVolumeLabel();
+        if (!_isApplyingSettings)
+            _audioService.SetMusicVolume(MusicVolumeSlider.Value / 100d);
     }
 
-    private async void SaveGameSettings_Click(object sender, RoutedEventArgs e)
+    private void UpdateMusicVolumeLabel()
+    {
+        if (MusicVolumeText is not null)
+            MusicVolumeText.Text = $"{MusicVolumeSlider.Value:0}%";
+    }
+
+    private async void AmbientMusic_Changed(object sender, RoutedEventArgs e)
+    {
+        if (_isApplyingSettings || AmbientMusicCheckBox is null)
+            return;
+
+        _settings.AmbientMusicEnabled = AmbientMusicCheckBox.IsChecked == true;
+        _settings.MusicVolumePercent = (int)Math.Round(MusicVolumeSlider.Value);
+
+        try
+        {
+            await _audioService.SetMusicEnabledAsync(
+                _settings.AmbientMusicEnabled,
+                _settings.MusicVolumePercent / 100d);
+
+            await _settingsService.SaveAsync(_settings);
+            AppearanceStatusText.Text = _settings.AmbientMusicEnabled
+                ? "Фоновая музыка включена."
+                : "Фоновая музыка выключена.";
+        }
+        catch (Exception ex)
+        {
+            AppearanceStatusText.Text = "Не удалось изменить музыку: " + ex.Message;
+        }
+    }
+
+    private async Task<bool> SaveProfileSettingsAsync()
     {
         var nickname = PlayerNicknameBox.Text.Trim();
         if (nickname.Length is < 3 or > 16 ||
@@ -326,85 +582,115 @@ public partial class MainWindow : Window
         {
             GameSettingsStatusText.Text =
                 "Ник: 3–16 символов, только латинские буквы, цифры и подчёркивание.";
-            return;
+            return false;
         }
 
         if (GameVersionCombo.SelectedItem is not MinecraftVersion version)
         {
-            GameSettingsStatusText.Text = "Выбери версию Minecraft из списка.";
-            return;
+            GameSettingsStatusText.Text = "Выбери версию Minecraft.";
+            return false;
         }
 
-        if (ScreenResolutionCombo.SelectedItem is not ComboBoxItem resolution ||
-            !TryParseResolution(resolution.Tag?.ToString(), out var width, out var height))
-        {
-            GameSettingsStatusText.Text = "Выбери разрешение из списка.";
-            return;
-        }
+        var presetIndex = Math.Clamp(
+            (int)Math.Round(ResolutionSlider.Value),
+            0,
+            ResolutionPresets.Length - 1);
+        var resolution = ResolutionPresets[presetIndex];
 
         try
         {
             _settings.PlayerNickname = nickname;
             _settings.SelectedVersionId = version.Id;
+            _settings.SelectedLoader = GetSelectedLoader();
             _settings.MaximumRamMb = Math.Clamp(
-                (int)Math.Round(RamSlider.Value / 512d) * 512, 1024, 16384);
-            _settings.GameWidth = width;
-            _settings.GameHeight = height;
+                (int)Math.Round(RamSlider.Value / 512d) * 512,
+                1024,
+                16384);
+            _settings.GameWidth = resolution.Width;
+            _settings.GameHeight = resolution.Height;
             _settings.IsFullscreen = FullscreenCheckBox.IsChecked == true;
 
             await _settingsService.SaveAsync(_settings);
             UpdateMainSummary();
-            GameSettingsStatusText.Text = "Настройки сохранены на этом компьютере.";
-            SetStatus($"Сохранено: Minecraft {version.Id}, {_settings.MaximumRamMb / 1024d:0.#} ГБ.");
+            return true;
         }
         catch (Exception ex)
         {
             GameSettingsStatusText.Text = "Не удалось сохранить: " + ex.Message;
+            return false;
         }
     }
 
-    private static bool TryParseResolution(string? value, out int width, out int height)
+    private async void SaveGameSettings_Click(object sender, RoutedEventArgs e)
     {
-        width = 0;
-        height = 0;
-        var parts = value?.Split('x');
-        return parts is { Length: 2 } &&
-               int.TryParse(parts[0], out width) &&
-               int.TryParse(parts[1], out height) &&
-               width is >= 640 and <= 7680 &&
-               height is >= 480 and <= 4320;
+        if (!await SaveProfileSettingsAsync())
+            return;
+
+        GameSettingsStatusText.Text = "Профиль сохранён на этом компьютере.";
+        SetStatus($"Сохранено: Minecraft {_settings.SelectedVersionId}, {_settings.MaximumRamMb / 1024d:0.#} ГБ.");
     }
 
     private async void CreateProfile_Click(object sender, RoutedEventArgs e)
     {
-        if (GameVersionCombo.SelectedItem is not MinecraftVersion version)
-        {
-            GameSettingsStatusText.Text = "Сначала выбери версию Minecraft.";
+        if (_isInstallingProfile)
             return;
-        }
+
+        if (!await SaveProfileSettingsAsync())
+            return;
+
+        if (GameVersionCombo.SelectedItem is not MinecraftVersion version)
+            return;
+
+        _isInstallingProfile = true;
+        ProfileInstallProgressBar.Value = 0;
+        ProfileInstallProgressBar.IsIndeterminate = true;
+        GameSettingsStatusText.Text = $"Создаю профиль {_settings.SelectedLoader} для Minecraft {version.Id}...";
 
         try
         {
-            _settings.MaximumRamMb = Math.Clamp((int)Math.Round(RamSlider.Value / 512d) * 512, 1024, 16384);
-            _settings.SelectedVersionId = version.Id;
-            _settings.IsFullscreen = FullscreenCheckBox.IsChecked == true;
+            var loader = _settings.SelectedLoader;
+            var profile = await _profileService.CreateProfileAsync(
+                version,
+                loader,
+                loaderVersion: string.Empty,
+                _settings.MaximumRamMb);
 
-            if (ScreenResolutionCombo.SelectedItem is ComboBoxItem resolution &&
-                TryParseResolution(resolution.Tag?.ToString(), out var width, out var height))
+            var progress = new Progress<GameInstallProgress>(update =>
             {
-                _settings.GameWidth = width;
-                _settings.GameHeight = height;
-            }
+                GameSettingsStatusText.Text = update.Message;
 
-            await _settingsService.SaveAsync(_settings);
-            var profile = await _profileService.CreateVanillaProfileAsync(version, _settings.MaximumRamMb);
-            GameSettingsStatusText.Text = $"Создан профиль «{profile.Name}». Настройки версии, памяти и разрешения сохранены.";
-            UpdateMainSummary();
-            SetStatus($"Создан профиль Minecraft {version.Id}.");
+                if (update.Percentage.HasValue)
+                {
+                    ProfileInstallProgressBar.IsIndeterminate = false;
+                    ProfileInstallProgressBar.Value = update.Percentage.Value;
+                }
+                else
+                {
+                    ProfileInstallProgressBar.IsIndeterminate = true;
+                }
+            });
+
+            var installedId = await _gameService.InstallProfileAsync(profile, progress);
+            profile.InstalledVersionId = installedId;
+            profile.IsInstalled = true;
+            profile.MaximumRamMb = _settings.MaximumRamMb;
+
+            await _profileService.SaveAsync(profile);
+
+            ProfileInstallProgressBar.IsIndeterminate = false;
+            ProfileInstallProgressBar.Value = 100;
+            GameSettingsStatusText.Text =
+                $"{profile.Name} установлен. Игровой запуск пока не подключён.";
         }
         catch (Exception ex)
         {
-            GameSettingsStatusText.Text = "Не удалось создать профиль: " + ex.Message;
+            ProfileInstallProgressBar.IsIndeterminate = false;
+            GameSettingsStatusText.Text =
+                "Не удалось установить профиль: " + ex.Message;
+        }
+        finally
+        {
+            _isInstallingProfile = false;
         }
     }
 
@@ -413,7 +699,7 @@ public partial class MainWindow : Window
         var dialog = new OpenFileDialog
         {
             Title = "Выбери фон Vector",
-            Filter = "Изображения|*.png;*.jpg;*.jpeg;*.bmp;*.webp|Все файлы|*.*",
+            Filter = "Изображения PNG/JPG/BMP|*.png;*.jpg;*.jpeg;*.bmp",
             CheckFileExists = true,
             Multiselect = false
         };
@@ -421,14 +707,39 @@ public partial class MainWindow : Window
         if (dialog.ShowDialog(this) != true)
             return;
 
-        ApplyWallpaper(dialog.FileName);
-        WallpaperPathText.Text = dialog.FileName;
-        _settings.WallpaperPath = dialog.FileName;
-        AppearanceStatusText.Text = "Фон выбран. Нажми «Сохранить оформление».";
+        try
+        {
+            var appData = Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData);
+            var wallpaperDirectory = Path.Combine(appData, "VectorLauncher", "Wallpapers");
+            Directory.CreateDirectory(wallpaperDirectory);
+
+            var extension = Path.GetExtension(dialog.FileName).ToLowerInvariant();
+            if (extension is not (".png" or ".jpg" or ".jpeg" or ".bmp"))
+                throw new InvalidDataException("Выбери PNG, JPG или BMP.");
+
+            var destination = Path.Combine(
+                wallpaperDirectory,
+                $"wallpaper-{Guid.NewGuid():N}{extension}");
+
+            File.Copy(dialog.FileName, destination, overwrite: false);
+            ApplyWallpaper(destination);
+
+            if (WallpaperImage.Source is null)
+                throw new InvalidDataException("Изображение не удалось декодировать.");
+
+            _settings.WallpaperPath = destination;
+            WallpaperPathText.Text = Path.GetFileName(destination);
+            AppearanceStatusText.Text = "Новый фон установлен. Нажми «Сохранить оформление».";
+        }
+        catch (Exception ex)
+        {
+            AppearanceStatusText.Text = "Не удалось установить фон: " + ex.Message;
+        }
     }
 
     private void ResetWallpaper_Click(object sender, RoutedEventArgs e)
     {
+        WallpaperImage.BeginAnimation(OpacityProperty, null);
         WallpaperImage.Source = null;
         WallpaperImage.Opacity = 0;
         WallpaperPathText.Text = "Стандартный фон Vector";
@@ -447,22 +758,37 @@ public partial class MainWindow : Window
 
         try
         {
-            var bitmap = new BitmapImage();
-            bitmap.BeginInit();
-            bitmap.CacheOption = BitmapCacheOption.OnLoad;
-            bitmap.UriSource = new Uri(Path.GetFullPath(path), UriKind.Absolute);
-            bitmap.DecodePixelWidth = 1920;
-            bitmap.EndInit();
-            bitmap.Freeze();
+            BitmapImage bitmap;
 
+            using (var stream = File.OpenRead(path))
+            {
+                bitmap = new BitmapImage();
+                bitmap.BeginInit();
+                bitmap.CacheOption = BitmapCacheOption.OnLoad;
+                bitmap.CreateOptions = BitmapCreateOptions.IgnoreImageCache;
+                bitmap.DecodePixelWidth = 1920;
+                bitmap.StreamSource = stream;
+                bitmap.EndInit();
+                bitmap.Freeze();
+            }
+
+            WallpaperImage.BeginAnimation(OpacityProperty, null);
             WallpaperImage.Source = bitmap;
-            WallpaperImage.Opacity = 1;
+            WallpaperImage.Opacity = 0;
+            WallpaperImage.BeginAnimation(
+                OpacityProperty,
+                new DoubleAnimation(1, TimeSpan.FromMilliseconds(650))
+                {
+                    EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
+                });
         }
         catch (Exception ex)
         {
             WallpaperImage.Source = null;
             WallpaperImage.Opacity = 0;
-            AppearanceStatusText.Text = "Не удалось открыть изображение: " + ex.Message;
+
+            if (AppearanceStatusText is not null)
+                AppearanceStatusText.Text = "Не удалось открыть изображение: " + ex.Message;
         }
     }
 
@@ -473,8 +799,17 @@ public partial class MainWindow : Window
             _settings.WallpaperPath = WallpaperImage.Source is null
                 ? string.Empty
                 : _settings.WallpaperPath;
+
             _settings.BackgroundDimPercent = (int)Math.Round(BackgroundDimSlider.Value);
+            _settings.AmbientMusicEnabled = AmbientMusicCheckBox.IsChecked == true;
+            _settings.MusicVolumePercent = (int)Math.Round(MusicVolumeSlider.Value);
+
             await _settingsService.SaveAsync(_settings);
+
+            await _audioService.SetMusicEnabledAsync(
+                _settings.AmbientMusicEnabled,
+                _settings.MusicVolumePercent / 100d);
+
             AppearanceStatusText.Text = "Оформление сохранено.";
         }
         catch (Exception ex)
@@ -490,6 +825,7 @@ public partial class MainWindow : Window
             Title = "Выбери папку с файлами сборки",
             Multiselect = false
         };
+
         if (dialog.ShowDialog(this) != true)
             return;
 
@@ -515,6 +851,7 @@ public partial class MainWindow : Window
             CheckFileExists = true,
             Multiselect = false
         };
+
         if (dialog.ShowDialog(this) != true)
             return;
 
@@ -531,9 +868,40 @@ public partial class MainWindow : Window
         }
     }
 
-    private void AskAssistant_Click(object sender, RoutedEventArgs e)
+    private async void AskAssistant_Click(object sender, RoutedEventArgs e)
     {
-        AiResultText.Text = _assistantService.Answer(AiQuestionBox.Text);
+        var prompt = AiQuestionBox.Text.Trim();
+        if (string.IsNullOrWhiteSpace(prompt))
+        {
+            AiResultText.Text = "Напиши вопрос, и я помогу.";
+            return;
+        }
+
+        AskAssistantButton.IsEnabled = false;
+        AiWorkingText.Text = "Qwen отвечает…";
+        AiStatusIndicator.Fill = new SolidColorBrush(Color.FromRgb(232, 183, 105));
+
+        try
+        {
+            AiResultText.Text = await _qwenAgent.AskAsync(prompt);
+            AiStatusText.Text = "Qwen обработала запрос и выгрузила модель из памяти.";
+            AiStatusIndicator.Fill = new SolidColorBrush(Color.FromRgb(92, 207, 159));
+        }
+        catch (Exception ex)
+        {
+            AiResultText.Text = _assistantService.Answer(prompt) +
+                                Environment.NewLine + Environment.NewLine +
+                                "Qwen сейчас недоступна: " + ex.Message +
+                                Environment.NewLine +
+                                "Установи Ollama и нажми «Скачать модель Qwen», чтобы включить локальную модель.";
+            AiStatusText.Text = "Базовый локальный помощник активен. Qwen пока не подключена.";
+            AiStatusIndicator.Fill = new SolidColorBrush(Color.FromRgb(119, 125, 141));
+        }
+        finally
+        {
+            AiWorkingText.Text = string.Empty;
+            AskAssistantButton.IsEnabled = true;
+        }
     }
 
     private async void AnalyzeLog_Click(object sender, RoutedEventArgs e)
@@ -545,6 +913,7 @@ public partial class MainWindow : Window
             CheckFileExists = true,
             Multiselect = false
         };
+
         if (dialog.ShowDialog(this) != true)
             return;
 
@@ -555,11 +924,72 @@ public partial class MainWindow : Window
                 throw new InvalidDataException("Файл больше 20 МБ. Выбери отдельный журнал поменьше.");
 
             var logText = await File.ReadAllTextAsync(dialog.FileName);
-            AiResultText.Text = _assistantService.Diagnose(logText, dialog.FileName);
+            var context = logText.Length > 60000
+                ? logText[^60000..]
+                : logText;
+
+            AskAssistantButton.IsEnabled = false;
+            AiWorkingText.Text = "Анализирую журнал…";
+
+            try
+            {
+                AiResultText.Text = await _qwenAgent.AskAsync(
+                    "Проанализируй журнал Minecraft. Найди наиболее вероятную причину сбоя и дай конкретные шаги исправления. Не выдумывай факты.",
+                    context);
+
+                AiStatusText.Text = "Журнал обработан локальной моделью Qwen.";
+            }
+            catch
+            {
+                AiResultText.Text = _assistantService.Diagnose(context, dialog.FileName) +
+                                    Environment.NewLine + Environment.NewLine +
+                                    "Для более подробного анализа установи Ollama и модель Qwen.";
+            }
         }
         catch (Exception ex)
         {
             ShowError("Не удалось проанализировать журнал", ex);
+        }
+        finally
+        {
+            AskAssistantButton.IsEnabled = true;
+            AiWorkingText.Text = string.Empty;
+        }
+    }
+
+    private async void InstallQwen_Click(object sender, RoutedEventArgs e)
+    {
+        AiStatusText.Text = "Подготовка загрузки модели…";
+        AiStatusIndicator.Fill = new SolidColorBrush(Color.FromRgb(232, 183, 105));
+
+        try
+        {
+            var progress = new Progress<string>(message => AiStatusText.Text = message);
+            await _qwenAgent.InstallModelAsync(progress);
+
+            AiStatusText.Text = "Qwen установлена. Она будет запускаться только по твоему запросу.";
+            AiStatusIndicator.Fill = new SolidColorBrush(Color.FromRgb(92, 207, 159));
+        }
+        catch (Exception ex)
+        {
+            AiStatusText.Text = ex.Message;
+            AiStatusIndicator.Fill = new SolidColorBrush(Color.FromRgb(218, 112, 112));
+        }
+    }
+
+    private void OpenOllamaDownload_Click(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            Process.Start(new ProcessStartInfo
+            {
+                FileName = "https://ollama.com/download/windows",
+                UseShellExecute = true
+            });
+        }
+        catch (Exception ex)
+        {
+            AiStatusText.Text = "Не удалось открыть сайт Ollama: " + ex.Message;
         }
     }
 
@@ -567,7 +997,7 @@ public partial class MainWindow : Window
     {
         SetStatus("Игровой запуск пока не подключён. Локальный никнейм не является игровой сессией Minecraft.");
         MessageBox.Show(
-            "Настройки версии и профиля уже сохраняются, но игровой запуск пока отключён. Локальный никнейм не заменяет поддерживаемую игровую авторизацию.",
+            "Профили и игровые файлы можно подготовить, но запуск Minecraft пока отключён. Локальный никнейм не заменяет поддерживаемую игровую авторизацию.",
             "Vector — запуск игры",
             MessageBoxButton.OK,
             MessageBoxImage.Information);
@@ -575,13 +1005,18 @@ public partial class MainWindow : Window
 
     private void UpdateMainSummary()
     {
+        if (GameVersionCombo is null || SelectedVersionSummary is null)
+            return;
+
         var version = GameVersionCombo.SelectedItem as MinecraftVersion;
-        var nickname = string.IsNullOrWhiteSpace(_settings.PlayerNickname)
+        var nickname = string.IsNullOrWhiteSpace(PlayerNicknameBox.Text)
             ? "VectorPlayer"
-            : _settings.PlayerNickname;
+            : PlayerNicknameBox.Text.Trim();
+        var loader = GetSelectedLoader();
+
         SelectedVersionSummary.Text = version is null
-            ? nickname
-            : $"{version.Id}   ·   {nickname}";
+            ? $"{loader} · {nickname}"
+            : $"{version.Id} · {loader} · {nickname}";
     }
 
     private void SetStatus(string message)
@@ -595,120 +1030,220 @@ public partial class MainWindow : Window
             DragMove();
     }
 
-    private void MinimizeWindow_Click(object sender, RoutedEventArgs e) => WindowState = WindowState.Minimized;
+    private void MinimizeWindow_Click(object sender, RoutedEventArgs e) =>
+        WindowState = WindowState.Minimized;
+
     private void CloseWindow_Click(object sender, RoutedEventArgs e) => Close();
+
+    // A render-driven spring avoids starting a new animation on every MouseMove.
+    private sealed class MagneticButtonState
+    {
+        public required ScaleTransform Scale { get; init; }
+        public required SkewTransform Skew { get; init; }
+        public required TranslateTransform Translation { get; init; }
+
+        public double TargetScaleX { get; set; } = 1;
+        public double TargetScaleY { get; set; } = 1;
+        public double TargetSkewX { get; set; }
+        public double TargetSkewY { get; set; }
+        public double TargetX { get; set; }
+        public double TargetY { get; set; }
+        public bool IsHovered { get; set; }
+        public bool IsPressed { get; set; }
+    }
 
     private void AttachMagneticEffects(DependencyObject parent)
     {
-        var count = System.Windows.Media.VisualTreeHelper.GetChildrenCount(parent);
+        var count = VisualTreeHelper.GetChildrenCount(parent);
+
         for (var index = 0; index < count; index++)
         {
-            var child = System.Windows.Media.VisualTreeHelper.GetChild(parent, index);
-            if (child is Button button)
+            var child = VisualTreeHelper.GetChild(parent, index);
+
+            if (child is Button button && !_magneticStates.ContainsKey(button))
             {
+                var scale = new ScaleTransform(1, 1);
+                var skew = new SkewTransform(0, 0);
+                var translation = new TranslateTransform(0, 0);
+                var group = new TransformGroup();
+
+                group.Children.Add(scale);
+                group.Children.Add(skew);
+                group.Children.Add(translation);
+
+                button.RenderTransformOrigin = new Point(0.5, 0.5);
+                button.RenderTransform = group;
+
+                var state = new MagneticButtonState
+                {
+                    Scale = scale,
+                    Skew = skew,
+                    Translation = translation
+                };
+
+                _magneticStates.Add(button, state);
+
                 button.MouseEnter += MagneticButton_MouseEnter;
                 button.MouseMove += MagneticButton_MouseMove;
                 button.MouseLeave += MagneticButton_MouseLeave;
                 button.PreviewMouseLeftButtonDown += MagneticButton_MouseDown;
                 button.PreviewMouseLeftButtonUp += MagneticButton_MouseUp;
-                EnsureButtonTransform(button);
+                button.Click += (_, _) => _audioService.PlayClick();
             }
 
             AttachMagneticEffects(child);
         }
     }
 
-    private static TransformGroup EnsureButtonTransform(Button button)
-    {
-        if (button.RenderTransform is TransformGroup group &&
-            group.Children.Count >= 2 &&
-            group.Children[0] is ScaleTransform &&
-            group.Children[1] is TranslateTransform)
-            return group;
-
-        group = new TransformGroup();
-        group.Children.Add(new ScaleTransform(1, 1));
-        group.Children.Add(new TranslateTransform(0, 0));
-        button.RenderTransformOrigin = new Point(0.5, 0.5);
-        button.RenderTransform = group;
-        return group;
-    }
-
-    private static void AnimateValue(
-        Animatable target,
-        DependencyProperty property,
-        double value,
-        int milliseconds,
-        IEasingFunction? easing = null)
-    {
-        target.BeginAnimation(property, new DoubleAnimation(value, TimeSpan.FromMilliseconds(milliseconds))
-        {
-            EasingFunction = easing ?? new CubicEase { EasingMode = EasingMode.EaseOut }
-        }, HandoffBehavior.SnapshotAndReplace);
-    }
-
     private void MagneticButton_MouseEnter(object sender, MouseEventArgs e)
     {
-        if (sender is not Button button)
+        if (sender is not Button button || !_magneticStates.TryGetValue(button, out var state))
             return;
 
-        var group = EnsureButtonTransform(button);
-        var scale = (ScaleTransform)group.Children[0];
-        AnimateValue(scale, ScaleTransform.ScaleXProperty, 1.035, 150,
-            new BackEase { EasingMode = EasingMode.EaseOut, Amplitude = 0.22 });
-        AnimateValue(scale, ScaleTransform.ScaleYProperty, 1.035, 150,
-            new BackEase { EasingMode = EasingMode.EaseOut, Amplitude = 0.22 });
+        state.IsHovered = true;
+        state.TargetScaleX = 1.035;
+        state.TargetScaleY = 1.035;
+        StartMagneticRenderLoop();
     }
 
     private void MagneticButton_MouseMove(object sender, MouseEventArgs e)
     {
-        if (sender is not Button button || button.ActualWidth <= 0 || button.ActualHeight <= 0)
+        if (sender is not Button button ||
+            !_magneticStates.TryGetValue(button, out var state) ||
+            button.ActualWidth <= 0 ||
+            button.ActualHeight <= 0)
             return;
 
         var point = e.GetPosition(button);
-        var tx = Math.Clamp((point.X / button.ActualWidth - 0.5) * 7, -3.5, 3.5);
-        var ty = Math.Clamp((point.Y / button.ActualHeight - 0.5) * 7, -3.5, 3.5);
-        var group = EnsureButtonTransform(button);
-        var translation = (TranslateTransform)group.Children[1];
+        var nx = Math.Clamp((point.X / button.ActualWidth - 0.5) * 2, -1, 1);
+        var ny = Math.Clamp((point.Y / button.ActualHeight - 0.5) * 2, -1, 1);
 
-        AnimateValue(translation, TranslateTransform.XProperty, tx, 110);
-        AnimateValue(translation, TranslateTransform.YProperty, ty, 110);
+        state.TargetX = nx * 6.0;
+        state.TargetY = ny * 4.5;
+        state.TargetScaleX = state.IsPressed ? 0.975 : 1.025 + Math.Abs(nx) * 0.024;
+        state.TargetScaleY = state.IsPressed ? 0.975 : 1.025 + Math.Abs(ny) * 0.018;
+        state.TargetSkewX = ny * 1.7;
+        state.TargetSkewY = -nx * 1.7;
+
+        StartMagneticRenderLoop();
     }
 
     private void MagneticButton_MouseLeave(object sender, MouseEventArgs e)
     {
-        if (sender is not Button button)
+        if (sender is not Button button || !_magneticStates.TryGetValue(button, out var state))
             return;
 
-        var group = EnsureButtonTransform(button);
-        var scale = (ScaleTransform)group.Children[0];
-        var translation = (TranslateTransform)group.Children[1];
-        var spring = new BackEase { EasingMode = EasingMode.EaseOut, Amplitude = 0.18 };
-
-        AnimateValue(scale, ScaleTransform.ScaleXProperty, 1, 230, spring);
-        AnimateValue(scale, ScaleTransform.ScaleYProperty, 1, 230, spring);
-        AnimateValue(translation, TranslateTransform.XProperty, 0, 240, spring);
-        AnimateValue(translation, TranslateTransform.YProperty, 0, 240, spring);
+        state.IsHovered = false;
+        state.IsPressed = false;
+        ResetMagneticTarget(state);
+        StartMagneticRenderLoop();
     }
 
     private void MagneticButton_MouseDown(object sender, MouseButtonEventArgs e)
     {
-        if (sender is not Button button)
+        if (sender is not Button button || !_magneticStates.TryGetValue(button, out var state))
             return;
-        var scale = (ScaleTransform)EnsureButtonTransform(button).Children[0];
-        AnimateValue(scale, ScaleTransform.ScaleXProperty, 0.975, 75);
-        AnimateValue(scale, ScaleTransform.ScaleYProperty, 0.975, 75);
+
+        state.IsPressed = true;
+        state.TargetScaleX = 0.975;
+        state.TargetScaleY = 0.975;
+        StartMagneticRenderLoop();
     }
 
     private void MagneticButton_MouseUp(object sender, MouseButtonEventArgs e)
     {
-        if (sender is not Button button)
+        if (sender is not Button button || !_magneticStates.TryGetValue(button, out var state))
             return;
-        var scale = (ScaleTransform)EnsureButtonTransform(button).Children[0];
-        var spring = new BackEase { EasingMode = EasingMode.EaseOut, Amplitude = 0.25 };
-        AnimateValue(scale, ScaleTransform.ScaleXProperty, 1.035, 180, spring);
-        AnimateValue(scale, ScaleTransform.ScaleYProperty, 1.035, 180, spring);
+
+        state.IsPressed = false;
+
+        if (state.IsHovered)
+        {
+            state.TargetScaleX = 1.035;
+            state.TargetScaleY = 1.035;
+        }
+        else
+        {
+            ResetMagneticTarget(state);
+        }
+
+        StartMagneticRenderLoop();
     }
+
+    private static void ResetMagneticTarget(MagneticButtonState state)
+    {
+        state.TargetScaleX = 1;
+        state.TargetScaleY = 1;
+        state.TargetSkewX = 0;
+        state.TargetSkewY = 0;
+        state.TargetX = 0;
+        state.TargetY = 0;
+    }
+
+    private void StartMagneticRenderLoop()
+    {
+        if (_renderSubscribed)
+            return;
+
+        _lastRenderingTime = TimeSpan.Zero;
+        CompositionTarget.Rendering += MagneticRender;
+        _renderSubscribed = true;
+    }
+
+    private void MagneticRender(object? sender, EventArgs e)
+    {
+        var renderingTime = e is RenderingEventArgs args
+            ? args.RenderingTime
+            : _lastRenderingTime + TimeSpan.FromSeconds(1d / 60d);
+
+        var delta = _lastRenderingTime == TimeSpan.Zero
+            ? 1d / 60d
+            : Math.Clamp((renderingTime - _lastRenderingTime).TotalSeconds, 1d / 240d, 1d / 20d);
+
+        _lastRenderingTime = renderingTime;
+        var smoothing = 1 - Math.Exp(-delta * 20);
+        var stillMoving = false;
+
+        foreach (var state in _magneticStates.Values)
+        {
+            state.Scale.ScaleX = Smooth(state.Scale.ScaleX, state.TargetScaleX, smoothing);
+            state.Scale.ScaleY = Smooth(state.Scale.ScaleY, state.TargetScaleY, smoothing);
+            state.Skew.AngleX = Smooth(state.Skew.AngleX, state.TargetSkewX, smoothing);
+            state.Skew.AngleY = Smooth(state.Skew.AngleY, state.TargetSkewY, smoothing);
+            state.Translation.X = Smooth(state.Translation.X, state.TargetX, smoothing);
+            state.Translation.Y = Smooth(state.Translation.Y, state.TargetY, smoothing);
+
+            var difference =
+                Math.Abs(state.Scale.ScaleX - state.TargetScaleX) +
+                Math.Abs(state.Scale.ScaleY - state.TargetScaleY) +
+                Math.Abs(state.Skew.AngleX - state.TargetSkewX) +
+                Math.Abs(state.Skew.AngleY - state.TargetSkewY) +
+                Math.Abs(state.Translation.X - state.TargetX) +
+                Math.Abs(state.Translation.Y - state.TargetY);
+
+            if (difference > 0.012)
+            {
+                stillMoving = true;
+                continue;
+            }
+
+            state.Scale.ScaleX = state.TargetScaleX;
+            state.Scale.ScaleY = state.TargetScaleY;
+            state.Skew.AngleX = state.TargetSkewX;
+            state.Skew.AngleY = state.TargetSkewY;
+            state.Translation.X = state.TargetX;
+            state.Translation.Y = state.TargetY;
+        }
+
+        if (!stillMoving)
+        {
+            CompositionTarget.Rendering -= MagneticRender;
+            _renderSubscribed = false;
+        }
+    }
+
+    private static double Smooth(double current, double target, double amount) =>
+        current + ((target - current) * amount);
 
     private static void ShowError(string title, Exception exception)
     {
