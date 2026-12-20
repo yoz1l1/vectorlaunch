@@ -1,10 +1,8 @@
 using System.Collections.ObjectModel;
-using System.Diagnostics;
 using System.IO;
 using System.Net.Http;
 using System.Windows;
 using System.Windows.Controls;
-using CmlLib.Core.Auth;
 using Vector.Launcher.Models;
 using Vector.Launcher.Services;
 
@@ -19,12 +17,9 @@ public partial class MainWindow : Window
     private readonly MinecraftVersionService _versionService = new();
     private readonly ProfileService _profileService = new();
     private readonly MinecraftGameService _gameService = new();
-    private readonly MicrosoftAccountService _accountService = new();
     private readonly SettingsService _settingsService = new();
 
     private LauncherSettings _settings = new();
-    private MSession? _session;
-    private Process? _gameProcess;
     private bool _isBusy;
 
     public MainWindow()
@@ -42,7 +37,6 @@ public partial class MainWindow : Window
         await LoadSettingsAsync();
         await RefreshProfilesAsync();
         await LoadVersionsAsync();
-        await RestoreAccountAsync();
     }
 
     private void Navigation_Click(object sender, RoutedEventArgs e)
@@ -97,6 +91,8 @@ public partial class MainWindow : Window
         {
             _settings = await _settingsService.LoadAsync();
             SelectRamSetting(_settings.MaximumRamMb);
+            PlayerNicknameBox.Text = _settings.PlayerNickname;
+            PlayerNicknameText.Text = _settings.PlayerNickname;
         }
         catch (Exception ex)
         {
@@ -116,104 +112,6 @@ public partial class MainWindow : Window
         }
 
         MaxRamComboBox.SelectedIndex = 1;
-    }
-
-    private async Task RestoreAccountAsync()
-    {
-        try
-        {
-            _session = await _accountService.TryRestoreSessionAsync();
-            UpdateAccountStatus();
-        }
-        catch
-        {
-            _session = null;
-            UpdateAccountStatus();
-        }
-    }
-
-    private async void LoginButton_Click(object sender, RoutedEventArgs e)
-    {
-        if (_isBusy)
-        {
-            return;
-        }
-
-        if (_session is not null)
-        {
-            var answer = MessageBox.Show(
-                "Выйти из Microsoft-аккаунта в Vector?",
-                "Vector — выход из аккаунта",
-                MessageBoxButton.YesNo,
-                MessageBoxImage.Question);
-
-            if (answer != MessageBoxResult.Yes)
-            {
-                return;
-            }
-
-            try
-            {
-                await _accountService.SignOutAsync();
-                _session = null;
-                UpdateAccountStatus();
-                AddActivity("Выполнен выход из Microsoft-аккаунта.");
-            }
-            catch (Exception ex)
-            {
-                ShowError("Не удалось выйти из аккаунта", ex);
-            }
-
-            return;
-        }
-
-        await SignInAsync();
-    }
-
-    private async Task<MSession> SignInAsync()
-    {
-        SetBusy(true, "Открываю авторизацию Microsoft...");
-
-        try
-        {
-            _session = await _accountService.AuthenticateAsync();
-            UpdateAccountStatus();
-            AddActivity($"Вход выполнен: {_session.Username}");
-            StatusText.Text = $"Выполнен вход: {_session.Username}";
-            return _session;
-        }
-        catch (Exception ex)
-        {
-            _session = null;
-            UpdateAccountStatus();
-
-            MessageBox.Show(
-                "Не удалось выполнить вход через Microsoft. Проверь интернет-подключение и наличие Microsoft Edge WebView2 Runtime. " +
-                "У аккаунта должен быть доступ к Minecraft: Java Edition.\n\n" + ex.Message,
-                "Vector — ошибка авторизации",
-                MessageBoxButton.OK,
-                MessageBoxImage.Warning);
-
-            throw;
-        }
-        finally
-        {
-            SetBusy(false);
-        }
-    }
-
-    private void UpdateAccountStatus()
-    {
-        if (_session is null)
-        {
-            AccountStatusText.Text = "Аккаунт не подключён";
-            LoginButton.Content = "Войти через Microsoft";
-        }
-        else
-        {
-            AccountStatusText.Text = _session.Username;
-            LoginButton.Content = "Выйти";
-        }
     }
 
     private async void LoadVersions_Click(object sender, RoutedEventArgs e)
@@ -394,7 +292,7 @@ public partial class MainWindow : Window
         var hasProfile = profile is not null;
 
         InstallSelectedButton.IsEnabled = hasProfile && !_isBusy;
-        PlaySelectedButton.IsEnabled = hasProfile && !_isBusy;
+        PlaySelectedButton.IsEnabled = false;
 
         if (profile is null)
         {
@@ -471,108 +369,20 @@ public partial class MainWindow : Window
         }
     }
 
-    private async void PlaySelected_Click(object sender, RoutedEventArgs e)
+    private async void SaveSettings_Click(object sender, RoutedEventArgs e)
     {
-        if (ProfilesGrid.SelectedItem is not LauncherProfile profile || _isBusy)
+        var nickname = PlayerNicknameBox.Text.Trim();
+        if (nickname.Length is < 3 or > 16 ||
+            nickname.Any(character => !char.IsAsciiLetterOrDigit(character) && character != '_'))
         {
+            MessageBox.Show(
+                "Никнейм должен содержать 3–16 символов: латинские буквы, цифры или подчёркивание.",
+                "Vector — локальный профиль",
+                MessageBoxButton.OK,
+                MessageBoxImage.Warning);
             return;
         }
 
-        SetBusy(true, "Подготовка запуска Minecraft...");
-
-        try
-        {
-            // Official Microsoft authentication is required for a normal Java Edition session.
-            _session ??= await _accountService.AuthenticateAsync();
-            UpdateAccountStatus();
-
-            var progress = new Progress<GameInstallProgress>(update =>
-            {
-                DownloadStatusText.Text = update.Message;
-                StatusText.Text = update.Message;
-
-                if (update.Percentage.HasValue)
-                {
-                    DownloadProgressBar.IsIndeterminate = false;
-                    DownloadProgressBar.Value = update.Percentage.Value;
-                    DownloadPercentText.Text = $"{update.Percentage.Value:0}%";
-                }
-                else
-                {
-                    DownloadProgressBar.IsIndeterminate = true;
-                    DownloadPercentText.Text = "Проверка";
-                }
-            });
-
-            DownloadProgressBar.IsIndeterminate = true;
-            DownloadPercentText.Text = "Проверка";
-            DownloadStatusText.Text = $"Проверяю файлы Minecraft {profile.GameVersion}...";
-
-            await _gameService.InstallVanillaAsync(profile, progress);
-
-            profile.IsInstalled = true;
-            profile.MaximumRamMb = _settings.MaximumRamMb;
-            await _profileService.SaveAsync(profile);
-            ProfilesGrid.Items.Refresh();
-
-            StatusText.Text = "Собираю параметры запуска...";
-            var process = await _gameService.BuildProcessAsync(
-                profile,
-                _session,
-                _settings.MaximumRamMb);
-
-            process.EnableRaisingEvents = true;
-            process.Exited += (_, _) =>
-            {
-                Dispatcher.BeginInvoke(() =>
-                {
-                    var exitCode = SafeGetExitCode(process);
-                    StatusText.Text = $"Minecraft завершил работу (код {exitCode}).";
-                    DownloadStatusText.Text = $"Последний запуск завершился с кодом {exitCode}.";
-                    AddActivity($"Minecraft завершил работу. Код: {exitCode}.");
-                    PlaySelectedButton.IsEnabled = ProfilesGrid.SelectedItem is LauncherProfile;
-                });
-            };
-
-            if (!process.Start())
-            {
-                throw new InvalidOperationException("Windows не смогла запустить игровой процесс Java.");
-            }
-
-            _gameProcess = process;
-            DownloadProgressBar.IsIndeterminate = false;
-            DownloadProgressBar.Value = 100;
-            DownloadPercentText.Text = "Готово";
-            DownloadStatusText.Text = $"Minecraft {profile.GameVersion} запущен.";
-            StatusText.Text = $"Игра запущена: {profile.Name}";
-            AddActivity($"Запущен Minecraft {profile.GameVersion}.");
-            ShowPage("Profiles");
-        }
-        catch (Exception ex)
-        {
-            ShowError("Не удалось запустить Minecraft", ex);
-        }
-        finally
-        {
-            SetBusy(false);
-            PlaySelectedButton.IsEnabled = ProfilesGrid.SelectedItem is LauncherProfile;
-        }
-    }
-
-    private static string SafeGetExitCode(Process process)
-    {
-        try
-        {
-            return process.ExitCode.ToString();
-        }
-        catch
-        {
-            return "неизвестно";
-        }
-    }
-
-    private async void SaveSettings_Click(object sender, RoutedEventArgs e)
-    {
         if (MaxRamComboBox.SelectedItem is not ComboBoxItem item ||
             !int.TryParse(item.Tag?.ToString(), out var ramMb))
         {
@@ -586,15 +396,13 @@ public partial class MainWindow : Window
 
         try
         {
+            _settings.PlayerNickname = nickname;
             _settings.MaximumRamMb = Math.Clamp(ramMb, 1024, 16384);
             await _settingsService.SaveAsync(_settings);
+            PlayerNicknameText.Text = nickname;
+            AddActivity($"Сохранён локальный никнейм: {nickname}.");
             AddActivity($"Сохранён лимит памяти: {_settings.MaximumRamMb / 1024.0:0.#} ГБ.");
             StatusText.Text = "Настройки сохранены.";
-            MessageBox.Show(
-                "Настройки сохранены. Новое значение памяти будет использоваться при следующем запуске игры.",
-                "Vector",
-                MessageBoxButton.OK,
-                MessageBoxImage.Information);
         }
         catch (Exception ex)
         {
@@ -607,10 +415,9 @@ public partial class MainWindow : Window
         _isBusy = busy;
 
         LoadVersionsButton.IsEnabled = !busy;
-        LoginButton.IsEnabled = !busy;
         CreateProfileButton.IsEnabled = !busy && VersionsGrid.SelectedItem is MinecraftVersion;
         InstallSelectedButton.IsEnabled = !busy && ProfilesGrid.SelectedItem is LauncherProfile;
-        PlaySelectedButton.IsEnabled = !busy && ProfilesGrid.SelectedItem is LauncherProfile;
+        PlaySelectedButton.IsEnabled = false;
 
         if (!string.IsNullOrWhiteSpace(message))
         {
@@ -631,7 +438,7 @@ public partial class MainWindow : Window
     private static void ShowError(string title, Exception exception)
     {
         MessageBox.Show(
-            $"{exception.Message}\n\nПодробный журнал не содержит токенов авторизации. Если ошибка повторяется, сохрани её текст для диагностики.",
+            $"{exception.Message}\n\nЕсли ошибка повторяется, сохрани её текст для диагностики.",
             title,
             MessageBoxButton.OK,
             MessageBoxImage.Error);

@@ -1,8 +1,5 @@
 using System.IO;
-using System.Diagnostics;
 using CmlLib.Core;
-using CmlLib.Core.Auth;
-using CmlLib.Core.ProcessBuilder;
 using Vector.Launcher.Models;
 
 namespace Vector.Launcher.Services;
@@ -42,34 +39,6 @@ public sealed class MinecraftGameService
         // CmlLib validates existing files and downloads missing or damaged files.
         // Its default Java resolver manages the Mojang Java runtime in the game directory.
         await launcher.InstallAsync(profile.GameVersion, cancellationToken);
-    }
-
-    public async Task<Process> BuildProcessAsync(
-        LauncherProfile profile,
-        MSession session,
-        int maximumRamMb,
-        CancellationToken cancellationToken = default)
-    {
-        ArgumentNullException.ThrowIfNull(profile);
-        ArgumentNullException.ThrowIfNull(session);
-        ValidateVanillaProfile(profile);
-
-        var launcher = CreateLauncher(profile);
-
-        var launchOptions = new MLaunchOption
-        {
-            Session = session,
-            MaximumRamMb = Math.Clamp(maximumRamMb, 1024, 16384),
-            MinimumRamMb = 512,
-            GameLauncherName = "Vector Launcher",
-            GameLauncherVersion = "0.3.0",
-            VersionType = "release"
-        };
-
-        return await launcher.BuildProcessAsync(
-            profile.GameVersion,
-            launchOptions,
-            cancellationToken);
     }
 
     private static MinecraftLauncher CreateLauncher(LauncherProfile profile)

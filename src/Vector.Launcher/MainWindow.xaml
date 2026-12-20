@@ -46,7 +46,7 @@
                         <StackPanel>
                             <TextBlock Text="VECTOR PREVIEW" FontSize="10" FontWeight="Bold"
                                        Foreground="#BDAAFF" />
-                            <TextBlock Text="Версия 0.3.0" FontSize="12" Margin="0,6,0,0" />
+                            <TextBlock Text="Версия 0.4.0" FontSize="12" Margin="0,6,0,0" />
                             <TextBlock Text="Разработка продолжается. Игровое ядро Vanilla уже подключено."
                                        FontSize="10" Foreground="{StaticResource MutedBrush}"
                                        TextWrapping="Wrap" Margin="0,4,0,0" />
@@ -130,18 +130,18 @@
                         <TextBlock x:Name="PageSubtitle" Text="Твоя игровая библиотека начинается здесь"
                                    FontSize="11" Foreground="{StaticResource MutedBrush}" Margin="0,3,0,0" />
                     </StackPanel>
-                    <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
-                        <Border Background="#182437" BorderBrush="#2A3B54" BorderThickness="1"
-                                CornerRadius="8" Padding="10,7" Margin="0,0,10,0">
-                            <StackPanel Orientation="Horizontal">
-                                <Ellipse Width="7" Height="7" Fill="{StaticResource GreenBrush}" Margin="0,0,7,0" />
-                                <TextBlock x:Name="AccountStatusText" Text="Аккаунт не подключён"
-                                           FontSize="10" Foreground="{StaticResource MutedBrush}" />
+                    <Border Grid.Column="1" Background="#182437" BorderBrush="#2A3B54" BorderThickness="1"
+                            CornerRadius="8" Padding="12,7" VerticalAlignment="Center">
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                            <Ellipse Width="7" Height="7" Fill="{StaticResource GreenBrush}" Margin="0,0,8,0" />
+                            <StackPanel>
+                                <TextBlock Text="ЛОКАЛЬНЫЙ ПРОФИЛЬ" FontSize="8"
+                                           Foreground="{StaticResource MutedBrush}" />
+                                <TextBlock x:Name="PlayerNicknameText" Text="VectorPlayer"
+                                           FontSize="11" FontWeight="SemiBold" />
                             </StackPanel>
-                        </Border>
-                        <Button x:Name="LoginButton" Content="Войти через Microsoft"
-                                Style="{StaticResource SecondaryButtonStyle}" Click="LoginButton_Click" />
-                    </StackPanel>
+                        </StackPanel>
+                    </Border>
                 </Grid>
             </Border>
 
@@ -230,7 +230,7 @@
                             <StackPanel>
                                 <TextBlock Text="УЖЕ ДОСТУПНО" FontSize="10" FontWeight="Bold"
                                            Foreground="#BDAAFF" />
-                                <TextBlock Text="Каталог официальных версий Minecraft, создание независимых профилей и установка файлов Vanilla. Для запуска используется Microsoft-аккаунт с доступом к Minecraft Java Edition."
+                                <TextBlock Text="Каталог версий, независимые профили и установка файлов Vanilla. Никнейм Vector хранится локально. Он не является авторизацией Minecraft; запуск игры пока отключён."
                                            FontSize="12" Foreground="{StaticResource MutedBrush}"
                                            TextWrapping="Wrap" Margin="0,7,0,0" />
                             </StackPanel>
@@ -416,9 +416,9 @@
                                     <ColumnDefinition Width="Auto" />
                                 </Grid.ColumnDefinitions>
                                 <StackPanel VerticalAlignment="Center">
-                                    <TextBlock x:Name="SelectedProfileText" Text="Выбери профиль, чтобы установить или запустить игру."
+                                    <TextBlock x:Name="SelectedProfileText" Text="Выбери профиль, чтобы посмотреть его параметры или установить файлы."
                                                FontWeight="SemiBold" />
-                                    <TextBlock Text="Первый запуск скачает игровые файлы и подходящую Java."
+                                    <TextBlock Text="Установка файлов доступна. Кнопка запуска станет активной после подключения поддерживаемого способа авторизации."
                                                FontSize="10" Foreground="{StaticResource MutedBrush}" Margin="0,4,0,0" />
                                 </StackPanel>
                                 <StackPanel Grid.Column="1" Orientation="Horizontal">
@@ -427,7 +427,7 @@
                                             Click="InstallSelected_Click" Margin="0,0,8,0" />
                                     <Button x:Name="PlaySelectedButton" Content="▶  Играть"
                                             Style="{StaticResource PrimaryButtonStyle}" IsEnabled="False"
-                                            Click="PlaySelected_Click" />
+                                            ToolTip="Никнейм не заменяет действительную игровую сессию." />
                                 </StackPanel>
                             </Grid>
                         </Border>
@@ -471,9 +471,9 @@
                                 BorderThickness="1" CornerRadius="14" Padding="25">
                             <StackPanel>
                                 <TextBlock Text="▦" FontSize="34" Foreground="#BDAAFF" />
-                                <TextBlock Text="Каталог сборок появится следующим этапом."
+                                <TextBlock Text="Каталог сообщества — в разработке."
                                            FontSize="18" FontWeight="SemiBold" Margin="0,14,0,0" />
-                                <TextBlock Text="Здесь будут находиться твои сборки с описаниями, списком модов, совместимыми версиями и кнопкой установки. Каждая сборка будет устанавливаться в отдельный профиль."
+                                <TextBlock Text="Планируются поиск и фильтры, карточки сборок, версии Minecraft и загрузчиков, список модов, проверка файлов, установка в отдельный профиль, а также создание и публикация собственных сборок. Для публикации будет отдельный Vector ID — не Microsoft-аккаунт."
                                            Foreground="{StaticResource MutedBrush}" FontSize="12"
                                            TextWrapping="Wrap" Margin="0,8,0,0" />
                             </StackPanel>
@@ -489,9 +489,9 @@
                                 BorderThickness="1" CornerRadius="14" Padding="25">
                             <StackPanel>
                                 <TextBlock Text="✧" FontSize="34" Foreground="#BDAAFF" />
-                                <TextBlock Text="ИИ-помощник — следующий этап."
+                                <TextBlock Text="Диагностика Vector AI — в разработке."
                                            FontSize="18" FontWeight="SemiBold" Margin="0,14,0,0" />
-                                <TextBlock Text="Планируется анализ latest.log и crash-report, объяснение вероятных причин ошибок и безопасные рекомендации по исправлению. Логи не будут отправляться без согласия пользователя."
+                                <TextBlock Text="Ассистент будет объяснять настройки лаунчера, разбирать latest.log и crash-report, находить вероятные причины сбоев и предлагать исправления. По умолчанию анализ локальный; отправка логов во внешний ИИ — только после отдельного согласия и очистки личных данных."
                                            Foreground="{StaticResource MutedBrush}" FontSize="12"
                                            TextWrapping="Wrap" Margin="0,8,0,0" />
                             </StackPanel>
@@ -506,6 +506,16 @@
                         <Border Background="{StaticResource CardBrush}" BorderBrush="{StaticResource BorderBrush}"
                                 BorderThickness="1" CornerRadius="14" Padding="21">
                             <StackPanel>
+                                <TextBlock Text="ЛОКАЛЬНЫЙ ПРОФИЛЬ" FontSize="10" FontWeight="Bold"
+                                           Foreground="#BDAAFF" />
+                                <TextBlock Text="Игровой никнейм" FontWeight="SemiBold" Margin="0,14,0,5" />
+                                <TextBox x:Name="PlayerNicknameBox" Width="240" Height="38"
+                                         HorizontalAlignment="Left" Text="VectorPlayer"
+                                         Style="{StaticResource DarkTextBoxStyle}" />
+                                <TextBlock Text="3–16 символов: латинские буквы, цифры и подчёркивание. Сохраняется только на этом компьютере."
+                                           Foreground="{StaticResource MutedBrush}" FontSize="10"
+                                           TextWrapping="Wrap" Margin="0,6,0,0" />
+                                <Separator Background="{StaticResource BorderBrush}" Margin="0,18,0,15" />
                                 <TextBlock Text="ПРОИЗВОДИТЕЛЬНОСТЬ" FontSize="10" FontWeight="Bold"
                                            Foreground="#BDAAFF" />
                                 <TextBlock Text="Максимальная оперативная память" FontWeight="SemiBold"
@@ -544,7 +554,7 @@
                 <Grid Margin="30,0">
                     <TextBlock x:Name="StatusText" Text="Vector готов к работе"
                                Foreground="#8290A8" FontSize="10" VerticalAlignment="Center" />
-                    <TextBlock Text="VECTOR • BUILD 0.3.0" Foreground="#65718A"
+                    <TextBlock Text="VECTOR • BUILD 0.4.0" Foreground="#65718A"
                                FontSize="9" VerticalAlignment="Center" HorizontalAlignment="Right" />
                 </Grid>
             </Border>
