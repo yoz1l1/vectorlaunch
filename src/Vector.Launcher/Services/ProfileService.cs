@@ -66,36 +66,44 @@ public sealed class ProfileService
             .ToArray();
     }
 
-    public async Task<LauncherProfile> CreateVanillaProfileAsync(
+    public async Task<LauncherProfile> CreateProfileAsync(
         MinecraftVersion version,
+        string loader,
+        string? loaderVersion,
         int maximumRamMb,
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(version);
 
         if (string.IsNullOrWhiteSpace(version.Id))
-        {
             throw new ArgumentException("У версии Minecraft отсутствует идентификатор.", nameof(version));
-        }
+
+        var supportedLoaders = new[] { "Vanilla", "Fabric", "Forge", "NeoForge", "Quilt" };
+        if (!supportedLoaders.Contains(loader, StringComparer.OrdinalIgnoreCase))
+            throw new NotSupportedException($"Загрузчик {loader} не поддерживается.");
 
         Directory.CreateDirectory(_instancesRoot);
 
         var safeVersionId = MakeSafeFolderName(version.Id);
+        var safeLoader = MakeSafeFolderName(loader.ToLowerInvariant());
         var profileDirectory = Path.Combine(
             _instancesRoot,
-            $"vanilla-{safeVersionId}-{Guid.NewGuid():N}");
+            $"{safeLoader}-{safeVersionId}-{Guid.NewGuid():N}");
 
-        // CmlLib uses this directory as the Minecraft root:
-        // assets/, libraries/, versions/, runtime/, etc.
         var gameDirectory = Path.Combine(profileDirectory, ".minecraft");
         Directory.CreateDirectory(gameDirectory);
+
+        var displayLoader = string.Equals(loader, "Vanilla", StringComparison.OrdinalIgnoreCase)
+            ? "Vanilla"
+            : loader;
 
         var profile = new LauncherProfile
         {
             Id = Guid.NewGuid().ToString("N"),
-            Name = $"Minecraft {version.Id}",
+            Name = $"{version.Id} · {displayLoader}",
             GameVersion = version.Id,
-            Loader = "Vanilla",
+            Loader = displayLoader,
+            LoaderVersion = loaderVersion ?? string.Empty,
             CreatedAtUtc = DateTimeOffset.UtcNow,
             DirectoryPath = profileDirectory,
             GameDirectory = gameDirectory,

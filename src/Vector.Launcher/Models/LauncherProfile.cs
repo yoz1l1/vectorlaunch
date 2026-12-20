@@ -16,6 +16,12 @@ public sealed class LauncherProfile
     [JsonPropertyName("loader")]
     public string Loader { get; set; } = "Vanilla";
 
+    [JsonPropertyName("loaderVersion")]
+    public string LoaderVersion { get; set; } = string.Empty;
+
+    [JsonPropertyName("installedVersionId")]
+    public string InstalledVersionId { get; set; } = string.Empty;
+
     [JsonPropertyName("createdAtUtc")]
     public DateTimeOffset CreatedAtUtc { get; set; } = DateTimeOffset.UtcNow;
 

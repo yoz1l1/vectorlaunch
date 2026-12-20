@@ -13,6 +13,9 @@ public sealed class LauncherSettings
     [JsonPropertyName("selectedVersionId")]
     public string SelectedVersionId { get; set; } = string.Empty;
 
+    [JsonPropertyName("selectedLoader")]
+    public string SelectedLoader { get; set; } = "Vanilla";
+
     [JsonPropertyName("gameWidth")]
     public int GameWidth { get; set; } = 1280;
 
@@ -27,4 +30,10 @@ public sealed class LauncherSettings
 
     [JsonPropertyName("backgroundDimPercent")]
     public int BackgroundDimPercent { get; set; } = 66;
+
+    [JsonPropertyName("ambientMusicEnabled")]
+    public bool AmbientMusicEnabled { get; set; } = true;
+
+    [JsonPropertyName("musicVolumePercent")]
+    public int MusicVolumePercent { get; set; } = 12;
 }
