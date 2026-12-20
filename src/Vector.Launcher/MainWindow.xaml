@@ -102,15 +102,6 @@
             <Setter Property="FontSize" Value="10" />
         </Style>
 
-        <Style x:Key="DashboardCardButtonStyle" TargetType="Button" BasedOn="{StaticResource MagneticSecondaryButtonStyle}">
-            <Setter Property="Background" Value="#C0191B29" />
-            <Setter Property="BorderBrush" Value="#403F5063" />
-            <Setter Property="Padding" Value="17" />
-            <Setter Property="MinHeight" Value="146" />
-            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
-            <Setter Property="VerticalContentAlignment" Value="Stretch" />
-        </Style>
-
         <Style x:Key="DrawerTextBoxStyle" TargetType="TextBox" BasedOn="{StaticResource DarkTextBoxStyle}">
             <Setter Property="Background" Value="#10121B" />
             <Setter Property="BorderBrush" Value="#373747" />
@@ -247,39 +238,33 @@
                 <RowDefinition Height="112" />
             </Grid.RowDefinitions>
 
-            <!-- TOP BAR -->
-            <Grid Grid.Row="0" Margin="30,14,30,0">
+            <!-- TOP BAR: tabs only -->
+            <Grid Grid.Row="0" Margin="24,14,24,0">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*" />
                     <ColumnDefinition Width="Auto" />
                 </Grid.ColumnDefinitions>
-                <Border VerticalAlignment="Center" Background="Transparent"
-                        MouseLeftButtonDown="WindowDrag_MouseLeftButtonDown">
-                    <StackPanel Orientation="Vertical" VerticalAlignment="Center">
-                        <StackPanel Orientation="Horizontal">
-                            <TextBlock Text="V" FontSize="24" FontWeight="Bold" Foreground="White" />
-                            <TextBlock Text="ECTOR" FontSize="17" FontWeight="SemiBold" Foreground="White"
-                                       VerticalAlignment="Center" Margin="3,3,0,0" />
-                        </StackPanel>
-                        <TextBlock Text="VERSION 0.9.0  ·  SINGLE EXE" FontSize="8"
-                                   FontWeight="SemiBold" Foreground="#A88BFF"
-                                   Margin="1,-1,0,0" />
-                    </StackPanel>
-                </Border>
+                <Border Grid.Column="0" Background="Transparent"
+                        MouseLeftButtonDown="WindowDrag_MouseLeftButtonDown" />
                 <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
-                    <Button x:Name="TopAiButton" Content="✧  AI" Tag="AI"
-                            Style="{StaticResource MagneticTabButtonStyle}" Click="TopNavigation_Click" Margin="0,0,6,0" />
-                    <Button x:Name="TopPacksButton" Content="▦  Сборки" Tag="Packs"
-                            Style="{StaticResource MagneticTabButtonStyle}" Click="TopNavigation_Click" Margin="0,0,6,0" />
-                    <Button x:Name="TopLookButton" Content="◐  Персонализация" Tag="Look"
-                            Style="{StaticResource MagneticTabButtonStyle}" Click="TopNavigation_Click" Margin="0,0,6,0" />
                     <Button x:Name="TopProfileButton" Tag="Profile"
-                            Style="{StaticResource MagneticTabButtonStyle}" Click="TopNavigation_Click" Margin="0,0,16,0">
+                            Style="{StaticResource MagneticTabButtonStyle}"
+                            Click="TopNavigation_Click" Margin="0,0,6,0">
                         <StackPanel Orientation="Horizontal">
                             <TextBlock Text="&#xE77B;" FontFamily="Segoe MDL2 Assets" FontSize="13" Margin="0,0,6,0" />
                             <TextBlock Text="Профиль" />
                         </StackPanel>
                     </Button>
+                    <Button x:Name="TopPacksButton" Content="Сборки" Tag="Packs"
+                            Style="{StaticResource MagneticTabButtonStyle}"
+                            Click="TopNavigation_Click" Margin="0,0,6,0" />
+                    <Button x:Name="TopAiButton" Content="AI" Tag="AI"
+                            Style="{StaticResource MagneticTabButtonStyle}"
+                            Click="TopNavigation_Click" Margin="0,0,6,0" />
+                    <Button x:Name="TopLookButton" Content="✎" Tag="Look"
+                            Style="{StaticResource MagneticIconButtonStyle}"
+                            Click="TopNavigation_Click" Margin="0,0,16,0"
+                            ToolTip="Персонализация" />
                     <Button Style="{StaticResource MagneticIconButtonStyle}" Content="—"
                             FontSize="14" Width="30" Height="30" Margin="0,0,6,0"
                             Click="MinimizeWindow_Click" ToolTip="Свернуть" />
@@ -289,129 +274,24 @@
                 </StackPanel>
             </Grid>
 
-            <!-- VECTOR DASHBOARD -->
-            <Grid Grid.Row="1" Margin="66,14,66,8">
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="1.08*" />
-                    <ColumnDefinition Width="0.92*" />
-                </Grid.ColumnDefinitions>
+            <!-- EMPTY CANVAS: wallpaper only -->
+            <Grid Grid.Row="1" />
 
-                <StackPanel Grid.Column="0" VerticalAlignment="Center" Margin="0,0,42,0">
-                    <Border Background="#301C1930" BorderBrush="#4C8B70D0" BorderThickness="1"
-                            CornerRadius="20" Padding="11,7" HorizontalAlignment="Left" Margin="0,0,0,22">
-                        <StackPanel Orientation="Horizontal">
-                            <Ellipse Width="6" Height="6" Fill="#9B83FF" VerticalAlignment="Center" Margin="0,0,8,0" />
-                            <TextBlock Text="YOUR PERSONAL GAME SPACE" FontSize="9" FontWeight="Bold"
-                                       Foreground="#D7C8FF" />
-                        </StackPanel>
-                    </Border>
-
-                    <TextBlock Text="Твой мир.&#10;Твои правила."
-                               FontSize="43" FontWeight="SemiBold" LineHeight="49"
-                               Foreground="#F6F3FC" TextWrapping="Wrap" />
-                    <TextBlock Text="Настраивай игровой профиль, собирай свою библиотеку и оформляй пространство Vector под себя."
-                               FontSize="13" Foreground="#AEB0C0" TextWrapping="Wrap"
-                               MaxWidth="470" LineHeight="20" Margin="0,17,0,22" />
-
-                    <StackPanel Orientation="Horizontal">
-                        <Button Content="Открыть профиль  ↗" Tag="Profile"
-                                Style="{StaticResource MagneticPrimaryButtonStyle}"
-                                Click="TopNavigation_Click" Height="46" MinWidth="178" />
-                        <Button Content="Мои сборки" Tag="Packs"
-                                Style="{StaticResource MagneticSecondaryButtonStyle}"
-                                Click="TopNavigation_Click" Height="46" MinWidth="130" Margin="10,0,0,0" />
-                    </StackPanel>
-
-                    <Border Background="#B9131520" BorderBrush="#303543" BorderThickness="1"
-                            CornerRadius="17" Padding="15" Margin="0,25,0,0" MaxWidth="490">
-                        <StackPanel>
-                            <TextBlock Text="СЕЙЧАС В VECTOR" FontSize="8" FontWeight="Bold"
-                                       Foreground="#A88BFF" />
-                            <TextBlock x:Name="DashboardStatusText"
-                                       Text="Загружаем локальный профиль и каталог версий…"
-                                       FontSize="10" Foreground="#D0CDDA" TextWrapping="Wrap"
-                                       Margin="0,7,0,0" />
-                            <TextBlock Text="Подготовка профилей доступна. Запуск Minecraft пока ожидает подключения игровой авторизации."
-                                       FontSize="9" Foreground="#777F91" TextWrapping="Wrap"
-                                       Margin="0,7,0,0" />
-                        </StackPanel>
-                    </Border>
-                </StackPanel>
-
-                <Grid Grid.Column="1" VerticalAlignment="Center" Margin="0,8,0,0">
-                    <Grid.RowDefinitions>
-                        <RowDefinition Height="*" />
-                        <RowDefinition Height="*" />
-                    </Grid.RowDefinitions>
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="*" />
-                        <ColumnDefinition Width="*" />
-                    </Grid.ColumnDefinitions>
-
-                    <Button Grid.Row="0" Grid.Column="0" Tag="Profile" Click="TopNavigation_Click"
-                            Style="{StaticResource DashboardCardButtonStyle}" Margin="0,0,8,8">
-                        <StackPanel VerticalAlignment="Center" HorizontalAlignment="Stretch">
-                            <TextBlock Text="01  /  PROFILE" FontSize="8" FontWeight="Bold"
-                                       Foreground="#A88BFF" TextAlignment="Left" />
-                            <TextBlock Text="Игровой профиль" FontSize="15" FontWeight="SemiBold"
-                                       Foreground="#F5F2FB" TextAlignment="Left" Margin="0,13,0,5" />
-                            <TextBlock x:Name="DashboardVersionText" Text="Версия, загрузчик и RAM"
-                                       FontSize="9" Foreground="#999FB0" TextAlignment="Left"
-                                       TextWrapping="Wrap" />
-                        </StackPanel>
-                    </Button>
-
-                    <Button Grid.Row="0" Grid.Column="1" Tag="Packs" Click="TopNavigation_Click"
-                            Style="{StaticResource DashboardCardButtonStyle}" Margin="8,0,0,8">
-                        <StackPanel VerticalAlignment="Center" HorizontalAlignment="Stretch">
-                            <TextBlock Text="02  /  LIBRARY" FontSize="8" FontWeight="Bold"
-                                       Foreground="#A88BFF" TextAlignment="Left" />
-                            <TextBlock Text="Мои сборки" FontSize="15" FontWeight="SemiBold"
-                                       Foreground="#F5F2FB" TextAlignment="Left" Margin="0,13,0,5" />
-                            <TextBlock x:Name="DashboardPacksText" Text="Локальная библиотека"
-                                       FontSize="9" Foreground="#999FB0" TextAlignment="Left"
-                                       TextWrapping="Wrap" />
-                        </StackPanel>
-                    </Button>
-
-                    <Button Grid.Row="1" Grid.Column="0" Tag="Look" Click="TopNavigation_Click"
-                            Style="{StaticResource DashboardCardButtonStyle}" Margin="0,8,8,0">
-                        <StackPanel VerticalAlignment="Center" HorizontalAlignment="Stretch">
-                            <TextBlock Text="03  /  STUDIO" FontSize="8" FontWeight="Bold"
-                                       Foreground="#A88BFF" TextAlignment="Left" />
-                            <TextBlock Text="Оформление" FontSize="15" FontWeight="SemiBold"
-                                       Foreground="#F5F2FB" TextAlignment="Left" Margin="0,13,0,5" />
-                            <TextBlock x:Name="DashboardWallpaperText" Text="Обои и визуальные эффекты"
-                                       FontSize="9" Foreground="#999FB0" TextAlignment="Left"
-                                       TextWrapping="Wrap" />
-                        </StackPanel>
-                    </Button>
-
-                    <Button Grid.Row="1" Grid.Column="1" Tag="AI" Click="TopNavigation_Click"
-                            Style="{StaticResource DashboardCardButtonStyle}" Margin="8,8,0,0">
-                        <StackPanel VerticalAlignment="Center" HorizontalAlignment="Stretch">
-                            <TextBlock Text="04  /  ASSISTANT" FontSize="8" FontWeight="Bold"
-                                       Foreground="#A88BFF" TextAlignment="Left" />
-                            <TextBlock Text="Vector AI" FontSize="15" FontWeight="SemiBold"
-                                       Foreground="#F5F2FB" TextAlignment="Left" Margin="0,13,0,5" />
-                            <TextBlock x:Name="DashboardAiText" Text="Локальный помощник Qwen"
-                                       FontSize="9" Foreground="#999FB0" TextAlignment="Left"
-                                       TextWrapping="Wrap" />
-                        </StackPanel>
-                    </Button>
-                </Grid>
-            </Grid>
-
-            <!-- BOTTOM RIGHT ACTION -->
+            <!-- VERSION ABOVE PLAY -->
             <Grid Grid.Row="2" Margin="26,0,34,25">
-                <StackPanel HorizontalAlignment="Right" VerticalAlignment="Bottom" Width="260">
-                    <TextBlock x:Name="SelectedVersionSummary" Text="Выбери версию в настройках"
-                               FontSize="10" Foreground="#BFC0CB" HorizontalAlignment="Right"
-                               Margin="0,0,3,8" />
-                    <Button x:Name="PlayButton" Content="⚙  Настроить профиль" Tag="Profile"
+                <StackPanel HorizontalAlignment="Right" VerticalAlignment="Bottom" Width="214">
+                    <ComboBox x:Name="MainVersionCombo"
+                              Style="{StaticResource DrawerComboBoxStyle}"
+                              ItemContainerStyle="{StaticResource DrawerComboBoxItemStyle}"
+                              DisplayMemberPath="Id"
+                              Height="40"
+                              Margin="0,0,0,9"
+                              ToolTip="Версия Minecraft"
+                              SelectionChanged="GameVersion_SelectionChanged" />
+                    <Button x:Name="PlayButton" Content="▶  Играть"
                             Style="{StaticResource MagneticPrimaryButtonStyle}"
-                            Width="202" Height="48" HorizontalAlignment="Right"
-                            Click="TopNavigation_Click" />
+                            Width="214" Height="48" HorizontalAlignment="Stretch"
+                            Click="Play_Click" />
                 </StackPanel>
             </Grid>
         </Grid>
@@ -420,8 +300,8 @@
         <Grid x:Name="DrawerOverlay" Visibility="Collapsed" Panel.ZIndex="20">
             <Border x:Name="DrawerBackdrop" Background="#B8000000" Opacity="0"
                     MouseLeftButtonDown="DrawerBackdrop_MouseLeftButtonDown" />
-            <Border x:Name="DrawerPanel" Width="590" MaxHeight="690" Margin="0" CacheMode="BitmapCache"
-                    HorizontalAlignment="Center" VerticalAlignment="Center"
+            <Border x:Name="DrawerPanel" Width="590" MaxHeight="690" Margin="34,24" CacheMode="BitmapCache"
+                    HorizontalAlignment="Center" VerticalAlignment="Stretch"
                     Background="#F0161824" BorderBrush="#42FFFFFF" BorderThickness="1"
                     CornerRadius="26" Opacity="0">
                 <Border.Effect>
@@ -440,7 +320,11 @@
                     </Grid.RowDefinitions>
 
                     <Grid Grid.Row="0">
-                        <StackPanel VerticalAlignment="Center">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel Grid.Column="0" VerticalAlignment="Center" Margin="0,0,12,0">
                             <TextBlock Text="VECTOR STUDIO" FontSize="9" FontWeight="Bold"
                                        Foreground="#A88BFF" />
                             <TextBlock x:Name="DrawerTitleText" Text="Профиль игрока"
@@ -453,8 +337,10 @@
 
                     <Grid x:Name="DrawerContentHost" Grid.Row="1" ClipToBounds="True">
                         <!-- PLAYER PROFILE -->
-                        <ScrollViewer x:Name="ProfilePanel" VerticalScrollBarVisibility="Auto"
-                                      HorizontalScrollBarVisibility="Disabled">
+                        <ScrollViewer x:Name="ProfilePanel" Visibility="Collapsed"
+                                      VerticalScrollBarVisibility="Auto"
+                                      HorizontalScrollBarVisibility="Disabled"
+                                      CanContentScroll="True" PanningMode="VerticalOnly">
                             <StackPanel Margin="1,8,7,12">
                                 <TextBlock Text="PLAYER PROFILE" FontSize="9" FontWeight="Bold" Foreground="#A88BFF" />
                                 <TextBlock Text="Твой игровой профиль" FontSize="23" FontWeight="SemiBold" Margin="0,5,0,4" />
@@ -540,7 +426,7 @@
 
                         <!-- PERSONALIZATION -->
                         <ScrollViewer x:Name="LookSettingsPanel" Visibility="Collapsed"
-                                      VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                                      VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" CanContentScroll="True" PanningMode="VerticalOnly">
                             <StackPanel Margin="1,8,5,10">
                                 <TextBlock Text="ПЕРСОНАЛИЗАЦИЯ" FontSize="9" FontWeight="Bold"
                                            Foreground="#A88BFF" />
@@ -687,7 +573,7 @@
 
                         <!-- LOCAL MODPACK LIBRARY -->
                         <ScrollViewer x:Name="PacksPanel" Visibility="Collapsed"
-                                      VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                                      VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" CanContentScroll="True" PanningMode="VerticalOnly">
                             <StackPanel Margin="1,8,5,10">
                                 <TextBlock Text="БИБЛИОТЕКА СБОРOК" FontSize="9" FontWeight="Bold"
                                            Foreground="#A88BFF" />
@@ -737,7 +623,7 @@
 
                         <!-- QWEN AI ASSISTANT -->
                         <ScrollViewer x:Name="AiPanel" Visibility="Collapsed"
-                                      VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                                      VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" CanContentScroll="True" PanningMode="VerticalOnly">
                             <StackPanel Margin="1,8,7,12">
                                 <TextBlock Text="VECTOR AI / LOCAL AGENT" FontSize="9" FontWeight="Bold" Foreground="#A88BFF" />
                                 <TextBlock Text="Qwen — твой помощник" FontSize="23" FontWeight="SemiBold" Margin="0,5,0,4" />

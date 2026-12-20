@@ -73,7 +73,7 @@ public sealed class MinecraftVersionService
         CancellationToken cancellationToken)
     {
         using var request = new HttpRequestMessage(HttpMethod.Get, ManifestUri);
-        request.Headers.UserAgent.ParseAdd("VectorLauncher/0.9.0");
+        request.Headers.UserAgent.ParseAdd("VectorLauncher/0.9.1");
 
         using var response = await Client.SendAsync(
             request,

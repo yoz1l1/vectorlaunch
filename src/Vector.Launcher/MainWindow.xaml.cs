@@ -55,6 +55,7 @@ public partial class MainWindow : Window
     private bool _wallpaperPreviewProcessing;
     private bool _wallpaperPreviewPending;
     private bool _wallpaperPreviewFullQualityPending;
+    private bool _isSyncingVersionSelection;
 
     public MainWindow()
     {
@@ -71,6 +72,7 @@ public partial class MainWindow : Window
         }
 
         GameVersionCombo.ItemsSource = _releaseVersions;
+        MainVersionCombo.ItemsSource = _releaseVersions;
         ModpacksItems.ItemsSource = _localModpacks;
 
         Closed += (_, _) =>
@@ -85,7 +87,6 @@ public partial class MainWindow : Window
     private async void MainWindow_Loaded(object sender, RoutedEventArgs e)
     {
         // Yield once so WPF can paint the main window before doing any startup work.
-        SelectedVersionSummary.Text = "Vector готовится к работе…";
         await System.Windows.Threading.Dispatcher.Yield(
             System.Windows.Threading.DispatcherPriority.Background);
 
@@ -101,7 +102,6 @@ public partial class MainWindow : Window
         // Local settings are loaded first. Network, media and library tasks run independently.
         await LoadSettingsAsync();
         UpdateMainSummary();
-        UpdateDashboardStatus();
         DrawerOverlay.Visibility = Visibility.Collapsed;
 
         _ = LoadVersionsAsync();
@@ -160,8 +160,7 @@ public partial class MainWindow : Window
                 : Path.GetFileName(_settings.WallpaperPath);
 
             await ApplyWallpaperAsync(_settings.WallpaperPath);
-            UpdateDashboardStatus();
-            UpdateRamLabel();
+                UpdateRamLabel();
             UpdateResolutionLabel();
             UpdateDimLabel();
             UpdateMusicVolumeLabel();
@@ -189,38 +188,36 @@ public partial class MainWindow : Window
             var selected = _releaseVersions.FirstOrDefault(v =>
                 string.Equals(v.Id, _settings.SelectedVersionId, StringComparison.OrdinalIgnoreCase));
 
+            _isSyncingVersionSelection = true;
             GameVersionCombo.SelectedItem = selected ?? _releaseVersions.FirstOrDefault();
+            MainVersionCombo.SelectedItem = GameVersionCombo.SelectedItem;
+            _isSyncingVersionSelection = false;
 
             if (GameVersionCombo.SelectedItem is MinecraftVersion selectedVersion)
             {
                 _settings.SelectedVersionId = selectedVersion.Id;
+                PlayButton.ToolTip = $"Minecraft {selectedVersion.Id}";
                 VersionDescriptionText.Text = $"{_releaseVersions.Count:N0} стабильных релизов в каталоге.";
                 UpdateMainSummary();
-                DashboardStatusText.Text = $"Каталог доступен · {_releaseVersions.Count:N0} стабильных релизов.";
             }
             else
             {
                 VersionDescriptionText.Text = "Каталог версий пуст.";
-                DashboardStatusText.Text = "Каталог Minecraft пока недоступен. Остальные разделы работают локально.";
             }
         }
         catch (HttpRequestException)
         {
             VersionDescriptionText.Text = "Не удалось загрузить версии. Проверь интернет-подключение.";
-            DashboardStatusText.Text = "Нет соединения с каталогом Minecraft. Проверь интернет.";
         }
         catch (TaskCanceledException)
         {
             VersionDescriptionText.Text = "Сервер версий не ответил вовремя.";
-            DashboardStatusText.Text = "Каталог Minecraft не ответил вовремя. Попробуй позже.";
         }
         catch (Exception ex)
         {
             VersionDescriptionText.Text = "Ошибка каталога: " + ex.Message;
-            DashboardStatusText.Text = "Ошибка каталога Minecraft. Другие инструменты доступны.";
             StartupLog.Write("Не удалось обновить каталог версий.", ex);
         }
-        UpdateDashboardStatus();
     }
 
     private async Task RefreshModpacksAsync()
@@ -236,14 +233,12 @@ public partial class MainWindow : Window
             ModpacksEmptyText.Visibility = _localModpacks.Count == 0
                 ? Visibility.Visible
                 : Visibility.Collapsed;
-            UpdateDashboardStatus();
-        }
+            }
         catch (Exception ex)
         {
             SetStatus("Не удалось обновить библиотеку сборок: " + ex.Message);
             StartupLog.Write("Не удалось обновить библиотеку сборок.", ex);
-            UpdateDashboardStatus();
-        }
+            }
     }
 
     // Top navigation opens one focused panel at a time.
@@ -276,8 +271,10 @@ public partial class MainWindow : Window
         SetDrawerPageTitle(page);
         SetTopNavigationState(page);
 
-        if (_activeDrawerPanel is not null)
-            _activeDrawerPanel.Visibility = Visibility.Collapsed;
+        ProfilePanel.Visibility = Visibility.Collapsed;
+        PacksPanel.Visibility = Visibility.Collapsed;
+        AiPanel.Visibility = Visibility.Collapsed;
+        LookSettingsPanel.Visibility = Visibility.Collapsed;
 
         _activeDrawerPage = page;
         _activeDrawerPanel = panel;
@@ -350,45 +347,27 @@ public partial class MainWindow : Window
         var previous = _activeDrawerPanel;
         var next = GetDrawerPanel(page);
 
+        // Only one ScrollViewer may be visible inside DrawerContentHost.
+        if (previous is not null)
+        {
+            previous.BeginAnimation(OpacityProperty, null);
+            previous.Visibility = Visibility.Collapsed;
+            previous.Opacity = 1;
+            GetPanelTransform(previous).BeginAnimation(TranslateTransform.YProperty, null);
+            GetPanelTransform(previous).Y = 0;
+        }
+
         _activeDrawerPage = page;
+        _activeDrawerPanel = next;
         SetDrawerPageTitle(page);
         SetTopNavigationState(page);
 
-        void ShowNextPanel()
-        {
-            if (!_isDrawerOpen || !string.Equals(_activeDrawerPage, page, StringComparison.Ordinal))
-                return;
-
-            if (previous is not null)
-                previous.Visibility = Visibility.Collapsed;
-
-            _activeDrawerPanel = next;
-            next.Visibility = Visibility.Visible;
-            next.Opacity = 0;
-            SetPanelOffset(next, 9);
-            AnimatePanelIn(next);
-        }
-
-        if (previous is null || previous.Visibility != Visibility.Visible)
-        {
-            ShowNextPanel();
-            return;
-        }
-
-        var fade = new DoubleAnimation(0, TimeSpan.FromMilliseconds(135))
-        {
-            EasingFunction = new CubicEase { EasingMode = EasingMode.EaseIn }
-        };
-
-        fade.Completed += (_, _) => ShowNextPanel();
-
-        previous.BeginAnimation(OpacityProperty, fade);
-        GetPanelTransform(previous).BeginAnimation(
-            TranslateTransform.YProperty,
-            new DoubleAnimation(-5, TimeSpan.FromMilliseconds(135))
-            {
-                EasingFunction = new CubicEase { EasingMode = EasingMode.EaseIn }
-            });
+        next.BeginAnimation(OpacityProperty, null);
+        next.Visibility = Visibility.Visible;
+        next.Opacity = 0;
+        SetPanelOffset(next, 8);
+        next.ScrollToTop();
+        AnimatePanelIn(next);
     }
 
     private FrameworkElement GetDrawerPanel(string page) => ResolveDrawerPanel(page);
@@ -507,13 +486,49 @@ public partial class MainWindow : Window
 
     private void GameVersion_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
-        if (GameVersionCombo is null || VersionDescriptionText is null)
+        if (_isSyncingVersionSelection || sender is not ComboBox source)
             return;
 
-        if (GameVersionCombo.SelectedItem is MinecraftVersion version)
+        if (source.SelectedItem is not MinecraftVersion version)
+            return;
+
+        _isSyncingVersionSelection = true;
+        try
         {
-            VersionDescriptionText.Text = $"{version.DisplayType} · {version.DisplayReleaseTime}";
-            UpdateMainSummary();
+            if (!ReferenceEquals(source, GameVersionCombo) &&
+                !Equals(GameVersionCombo.SelectedItem, version))
+            {
+                GameVersionCombo.SelectedItem = version;
+            }
+
+            if (!ReferenceEquals(source, MainVersionCombo) &&
+                !Equals(MainVersionCombo.SelectedItem, version))
+            {
+                MainVersionCombo.SelectedItem = version;
+            }
+        }
+        finally
+        {
+            _isSyncingVersionSelection = false;
+        }
+
+        _settings.SelectedVersionId = version.Id;
+        VersionDescriptionText.Text = $"{version.DisplayType} · {version.DisplayReleaseTime}";
+        PlayButton.ToolTip = $"Minecraft {version.Id}";
+        _ = SaveSelectedVersionAsync(version.Id);
+        UpdateMainSummary();
+    }
+
+    private async Task SaveSelectedVersionAsync(string versionId)
+    {
+        try
+        {
+            _settings.SelectedVersionId = versionId;
+            await _settingsService.SaveAsync(_settings);
+        }
+        catch (Exception ex)
+        {
+            StartupLog.Write("Не удалось сохранить выбранную версию Minecraft.", ex);
         }
     }
 
@@ -869,8 +884,7 @@ public partial class MainWindow : Window
             _settings.WallpaperPath = destination;
             WallpaperPathText.Text = Path.GetFileName(destination);
             AppearanceStatusText.Text = "Фон установлен. Перетащи другое изображение в окно, чтобы заменить его.";
-            UpdateDashboardStatus();
-        }
+            }
         catch (Exception ex)
         {
             AppearanceStatusText.Text = "Не удалось установить фон: " + ex.Message;
@@ -891,7 +905,6 @@ public partial class MainWindow : Window
         WallpaperPathText.Text = "Стандартный фон Vector";
         _settings.WallpaperPath = string.Empty;
         AppearanceStatusText.Text = "Возвращён стандартный фон. Нажми «Сохранить оформление».";
-        UpdateDashboardStatus();
     }
 
     private void WallpaperEffect_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
@@ -1473,49 +1486,20 @@ public partial class MainWindow : Window
 
     private void UpdateMainSummary()
     {
-        if (GameVersionCombo is null || SelectedVersionSummary is null)
-            return;
+        var version = MainVersionCombo.SelectedItem as MinecraftVersion
+            ?? GameVersionCombo.SelectedItem as MinecraftVersion;
 
-        var version = GameVersionCombo.SelectedItem as MinecraftVersion;
-        var nickname = string.IsNullOrWhiteSpace(PlayerNicknameBox.Text)
-            ? "VectorPlayer"
-            : PlayerNicknameBox.Text.Trim();
-        var loader = GetSelectedLoader();
-
-        SelectedVersionSummary.Text = version is null
-            ? $"{loader} · {nickname}"
-            : $"{version.Id} · {loader} · {nickname}";
-
-        UpdateDashboardStatus();
-    }
-
-    private void UpdateDashboardStatus()
-    {
-        if (DashboardVersionText is null)
-            return;
-
-        var version = GameVersionCombo.SelectedItem as MinecraftVersion;
-        DashboardVersionText.Text = version is null
-            ? "Выбери версию в профиле"
-            : $"{version.Id} · {GetSelectedLoader()}";
-
-        DashboardPacksText.Text = _localModpacks.Count switch
+        if (version is not null)
         {
-            0 => "Пока нет сохранённых сборок",
-            1 => "1 сборка в локальной библиотеке",
-            _ => $"{_localModpacks.Count} сборок в локальной библиотеке"
-        };
-
-        DashboardWallpaperText.Text = string.IsNullOrWhiteSpace(_settings.WallpaperPath)
-            ? "Стандартный фон Vector"
-            : Path.GetFileName(_settings.WallpaperPath);
-
-        DashboardAiText.Text = "Qwen 3.5 · запуск по запросу";
+            _settings.SelectedVersionId = version.Id;
+            PlayButton.ToolTip = $"Minecraft {version.Id}";
+        }
     }
 
     private void SetStatus(string message)
     {
-        SelectedVersionSummary.ToolTip = message;
+        MainVersionCombo.ToolTip = message;
+        PlayButton.ToolTip = message;
     }
 
     private void WindowDrag_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
