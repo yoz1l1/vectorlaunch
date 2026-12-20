@@ -338,7 +338,7 @@
                             Click="TopNavigation_Click" Margin="0,0,16,0"
                             ToolTip="Персонализация" />
                     <Button Tag="RoundWindowButton" Style="{StaticResource MagneticIconButtonStyle}" Content="—"
-                            FontSize="14" Width="32" Height="32" Margin="0,0,6,0
+                            FontSize="14" Width="32" Height="32" Margin="0,0,6,0"
                             Click="MinimizeWindow_Click" ToolTip="Свернуть" />
                     <Button Tag="RoundWindowButton" Style="{StaticResource MagneticIconButtonStyle}" Content="×"
                             FontSize="16" Width="32" Height="32"
