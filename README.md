@@ -2,56 +2,56 @@
 
 **Vector** — нативный лаунчер Minecraft для Windows с собственной библиотекой сборок и встроенным помощником Vector AI.
 
-> Проект находится на ранней стадии разработки. Сейчас в репозитории создаётся основа приложения и интерфейс. Загрузка Minecraft, авторизация и запуск игры ещё не реализованы.
+> Проект находится в активной разработке. Текущая версия умеет загружать официальный каталог версий Minecraft и создавать отдельные локальные профили. Загрузка игровых файлов и запуск игры — следующие этапы.
 
 ## Технологии
 
-- **C# / .NET 10 LTS**
-- **WPF** — нативный интерфейс Windows
-- **GitHub Actions** — автоматическая сборка Windows-приложения
+- C# / .NET 10 LTS
+- WPF — нативный интерфейс Windows
+- GitHub Actions — автоматическая автономная сборка Windows x64
 
-## Возможности в планах
+## Уже работает
+
+- Тёмная оболочка и навигация.
+- Получение официального version manifest Minecraft.
+- Фильтры Release, Snapshot, Old Beta и Old Alpha.
+- Поиск версий по ID.
+- Создание отдельного Vanilla-профиля в `%AppData%\VectorLauncher\instances`.
+- Автоматическая self-contained публикация через GitHub Actions.
+
+## В планах
 
 - Установка и запуск разных версий Minecraft Java Edition.
-- Поддержка Vanilla, Forge, Fabric и NeoForge.
-- Изолированные игровые профили.
-- Собственные сборки и установка модпаков.
-- Автоматический подбор Java и настройка памяти.
-- Диагностика логов и crash-report.
-- Vector AI — помощник по лаунчеру и проблемам игры.
-- Работа без отдельной регистрации в Vector.
+- Forge, Fabric и NeoForge.
+- Отдельные профили и модпаки.
+- Автоматический подбор Java.
+- Vector AI для анализа логов и crash-report.
 
 Для запуска официальной Minecraft Java Edition будет использоваться предусмотренная Microsoft авторизация. Vector не будет обходить проверку владения игрой.
 
-## Требования для разработки
+## Разработка
 
-- Windows 10 или Windows 11 x64.
-- .NET 10 SDK.
-- Visual Studio 2022 с workload **.NET desktop development** либо совместимая среда разработки.
-
-## Запуск
-
-Из корня репозитория:
+Для локальной сборки требуется Windows и .NET 10 SDK:
 
 ```powershell
 dotnet restore .\src\Vector.Launcher\Vector.Launcher.csproj
 dotnet run --project .\src\Vector.Launcher\Vector.Launcher.csproj
 ```
 
+Локальная IDE не обязательна: GitHub Actions собирает проект на Windows runner и публикует self-contained артефакт.
+
 ## Структура
 
 ```text
 .
-├── .github/
-│   └── workflows/       # CI и сборка Windows
-├── docs/                # Архитектура и дорожная карта
-└── src/
-    └── Vector.Launcher/ # WPF-приложение
+├── .github/workflows/       # CI и сборка Windows
+├── docs/                    # Архитектура и дорожная карта
+└── src/Vector.Launcher/
+    ├── Models/
+    ├── Services/
+    ├── App.xaml
+    └── MainWindow.xaml
 ```
-
-## Статус
-
-См. [дорожную карту](docs/ROADMAP.md) и [архитектуру](docs/ARCHITECTURE.md).
 
 ## Важное замечание
 
