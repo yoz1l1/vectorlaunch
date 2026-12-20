@@ -235,7 +235,7 @@
             <Grid.RowDefinitions>
                 <RowDefinition Height="76" />
                 <RowDefinition Height="*" />
-                <RowDefinition Height="112" />
+                <RowDefinition Height="168" />
             </Grid.RowDefinitions>
 
             <!-- TOP BAR: tabs only -->
@@ -278,19 +278,20 @@
             <Grid Grid.Row="1" />
 
             <!-- VERSION ABOVE PLAY -->
-            <Grid Grid.Row="2" Margin="26,0,34,25">
-                <StackPanel HorizontalAlignment="Right" VerticalAlignment="Bottom" Width="214">
+            <Grid Grid.Row="2" Margin="26,0,124,50">
+                <StackPanel HorizontalAlignment="Right" VerticalAlignment="Bottom" Width="252">
                     <ComboBox x:Name="MainVersionCombo"
                               Style="{StaticResource DrawerComboBoxStyle}"
                               ItemContainerStyle="{StaticResource DrawerComboBoxItemStyle}"
                               DisplayMemberPath="Id"
-                              Height="40"
-                              Margin="0,0,0,9"
+                              Height="42"
+                              Margin="0,0,0,10"
                               ToolTip="Версия Minecraft"
                               SelectionChanged="GameVersion_SelectionChanged" />
                     <Button x:Name="PlayButton" Content="▶  Играть"
                             Style="{StaticResource MagneticPrimaryButtonStyle}"
-                            Width="214" Height="48" HorizontalAlignment="Stretch"
+                            Width="252" Height="60" HorizontalAlignment="Stretch"
+                            FontSize="16" FontWeight="Bold"
                             Click="Play_Click" />
                 </StackPanel>
             </Grid>
@@ -303,17 +304,17 @@
             <Border x:Name="DrawerPanel" Width="590" MaxHeight="690" Margin="34,24" CacheMode="BitmapCache"
                     HorizontalAlignment="Center" VerticalAlignment="Stretch"
                     Background="#F0161824" BorderBrush="#42FFFFFF" BorderThickness="1"
-                    CornerRadius="26" Opacity="0">
+                    CornerRadius="26" Opacity="0" RenderTransformOrigin="0.5,0.5">
                 <Border.Effect>
                     <DropShadowEffect Color="#000000" BlurRadius="20" ShadowDepth="3" Opacity="0.38" />
                 </Border.Effect>
                 <Border.RenderTransform>
                     <TransformGroup>
-                        <ScaleTransform x:Name="DrawerScale" ScaleX="0.84" ScaleY="0.84" />
-                        <TranslateTransform x:Name="DrawerTranslate" X="0" Y="18" />
+                        <ScaleTransform x:Name="DrawerScale" ScaleX="1" ScaleY="1" />
+                        <TranslateTransform x:Name="DrawerTranslate" X="0" Y="0" />
                     </TransformGroup>
                 </Border.RenderTransform>
-                <Grid Margin="20">
+                <Grid x:Name="DrawerPanelContent" Margin="20" Opacity="0">
                     <Grid.RowDefinitions>
                         <RowDefinition Height="76" />
                         <RowDefinition Height="*" />
