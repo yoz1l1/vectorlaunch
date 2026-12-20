@@ -8,10 +8,12 @@ namespace Vector.Launcher.Services;
 public sealed class AmbientAudioService : IDisposable
 {
     private const int SampleRate = 22050;
-    private const int MusicSeconds = 24;
+    private const int MusicSeconds = 32;
+
     private readonly MediaPlayer _musicPlayer = new();
-    private readonly List<MediaPlayer> _clickPlayers = [];
     private readonly string _audioDirectory;
+    private readonly MemoryStream _clickStream;
+    private readonly SoundPlayer _clickPlayer;
     private bool _musicEnabled;
     private bool _disposed;
 
@@ -19,6 +21,13 @@ public sealed class AmbientAudioService : IDisposable
     {
         var appData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
         _audioDirectory = Path.Combine(appData, "VectorLauncher", "Audio");
+
+        // Preload the tiny click sound once. No file generation, MediaPlayer creation,
+        // or media-open wait is performed during a button press.
+        _clickStream = CreateClickSound();
+        _clickPlayer = new SoundPlayer(_clickStream);
+        _clickPlayer.Load();
+
         _musicPlayer.MediaOpened += (_, _) =>
         {
             if (_musicEnabled && !_disposed)
@@ -50,12 +59,16 @@ public sealed class AmbientAudioService : IDisposable
         }
 
         var path = await Task.Run(EnsureAmbientTrack);
+        if (_disposed || !_musicEnabled)
+            return;
+
         _musicPlayer.Open(new Uri(path, UriKind.Absolute));
     }
 
     public void SetMusicVolume(double volume)
     {
-        _musicPlayer.Volume = Math.Clamp(volume, 0, 0.3);
+        if (!_disposed)
+            _musicPlayer.Volume = Math.Clamp(volume, 0, 0.3);
     }
 
     public void PlayClick()
@@ -65,28 +78,19 @@ public sealed class AmbientAudioService : IDisposable
 
         try
         {
-            var path = EnsureClickTrack();
-            var player = new MediaPlayer { Volume = 0.22 };
-            _clickPlayers.Add(player);
-
-            player.MediaOpened += (_, _) => player.Play();
-            player.MediaEnded += (_, _) =>
-            {
-                player.Close();
-                _clickPlayers.Remove(player);
-            };
-            player.Open(new Uri(path, UriKind.Absolute));
+            _clickPlayer.Play();
         }
         catch
         {
-            // UI sound is optional. A sound failure must never interrupt a button action.
+            // Click audio is optional and must never interrupt a button action.
         }
     }
 
     private string EnsureAmbientTrack()
     {
         Directory.CreateDirectory(_audioDirectory);
-        var path = Path.Combine(_audioDirectory, "vector-ambient.wav");
+        // Versioned filename ensures the old, harsh generated track is never reused.
+        var path = Path.Combine(_audioDirectory, "vector-ambient-calm-v2.wav");
         if (File.Exists(path))
             return path;
 
@@ -94,63 +98,86 @@ public sealed class AmbientAudioService : IDisposable
         var totalSamples = SampleRate * MusicSeconds;
         WriteWaveHeader(path, totalSamples, channels);
 
+        double[][] chords =
+        [
+            [130.81, 164.81, 196.00, 261.63],
+            [146.83, 174.61, 220.00, 293.66],
+            [123.47, 164.81, 196.00, 246.94],
+            [110.00, 146.83, 196.00, 220.00]
+        ];
+
         using var stream = new FileStream(path, FileMode.Append, FileAccess.Write, FileShare.Read);
         using var writer = new BinaryWriter(stream);
 
         for (var index = 0; index < totalSamples; index++)
         {
             var time = index / (double)SampleRate;
-            var slowPulse = 0.84 + 0.10 * Math.Sin(2 * Math.PI * time / 12d);
-            var secondPulse = 0.92 + 0.05 * Math.Sin(2 * Math.PI * time / 8d);
-            var chord =
-                0.22 * Math.Sin(2 * Math.PI * 110d * time) +
-                0.13 * Math.Sin(2 * Math.PI * 165d * time) +
-                0.10 * Math.Sin(2 * Math.PI * 220d * time) +
-                0.07 * Math.Sin(2 * Math.PI * 275d * time) +
-                0.045 * Math.Sin(2 * Math.PI * 330d * time);
+            var section = (int)(time / 8d) % chords.Length;
+            var nextSection = (section + 1) % chords.Length;
+            var withinSection = time % 8d;
+            var blend = Math.Clamp((withinSection - 6.4d) / 1.6d, 0d, 1d);
+            blend = blend * blend * (3d - 2d * blend);
 
-            var sample = Math.Clamp(chord * slowPulse * secondPulse * 0.48, -0.8, 0.8);
-            var left = (short)(sample * short.MaxValue);
-            var right = (short)(sample * (0.985 + 0.015 * Math.Sin(2 * Math.PI * time / 24d)) * short.MaxValue);
-            writer.Write(left);
-            writer.Write(right);
+            var pad = 0d;
+            for (var note = 0; note < 4; note++)
+            {
+                var frequency = chords[section][note] * (1d - blend) +
+                                chords[nextSection][note] * blend;
+                var weight = note == 0 ? 0.30d : note == 1 ? 0.23d : note == 2 ? 0.18d : 0.11d;
+                var partial = Math.Sin(2d * Math.PI * frequency * time);
+                partial += 0.16d * Math.Sin(2d * Math.PI * frequency * 2d * time + 0.18d);
+                pad += partial * weight;
+            }
+
+            var low = Math.Sin(2d * Math.PI * 65.41d * time) * 0.12d;
+            var breath = 0.90d + 0.10d * Math.Sin(2d * Math.PI * time / 15d);
+            var fadeIn = Math.Clamp(time / 4d, 0d, 1d);
+            var fadeOut = Math.Clamp((MusicSeconds - time) / 4d, 0d, 1d);
+            var edgeFade = Math.Min(fadeIn, fadeOut);
+            edgeFade = edgeFade * edgeFade * (3d - 2d * edgeFade);
+            var sample = Math.Clamp((pad + low) * breath * edgeFade * 0.34d, -0.75d, 0.75d);
+
+            var stereo = 0.985d + 0.015d * Math.Sin(2d * Math.PI * time / MusicSeconds);
+            writer.Write((short)(sample * short.MaxValue));
+            writer.Write((short)(sample * stereo * short.MaxValue));
         }
 
         return path;
     }
 
-    private string EnsureClickTrack()
+    private static MemoryStream CreateClickSound()
     {
-        Directory.CreateDirectory(_audioDirectory);
-        var path = Path.Combine(_audioDirectory, "vector-click.wav");
-        if (File.Exists(path))
-            return path;
-
-        const int durationMs = 115;
+        const int durationMs = 62;
         var sampleCount = SampleRate * durationMs / 1000;
-        WriteWaveHeader(path, sampleCount, 1);
-
-        using var stream = new FileStream(path, FileMode.Append, FileAccess.Write, FileShare.Read);
-        using var writer = new BinaryWriter(stream);
-
-        for (var index = 0; index < sampleCount; index++)
+        var stream = new MemoryStream();
+        using (var writer = new BinaryWriter(stream, Encoding.ASCII, leaveOpen: true))
         {
-            var time = index / (double)SampleRate;
-            var envelope = Math.Exp(-time * 27d) * Math.Sin(Math.PI * Math.Min(1, time / (durationMs / 1000d)));
-            var tone = Math.Sin(2 * Math.PI * 740 * time) * 0.6 +
-                       Math.Sin(2 * Math.PI * 1110 * time) * 0.4;
-            writer.Write((short)(Math.Clamp(tone * envelope * 0.20, -1, 1) * short.MaxValue));
+            WriteWaveHeader(writer, sampleCount, 1);
+            for (var index = 0; index < sampleCount; index++)
+            {
+                var time = index / (double)SampleRate;
+                var envelope = Math.Exp(-time * 58d);
+                var tone = Math.Sin(2d * Math.PI * 1580d * time) * 0.72d +
+                           Math.Sin(2d * Math.PI * 2260d * time) * 0.28d;
+                var sample = Math.Clamp(tone * envelope * 0.12d, -1d, 1d);
+                writer.Write((short)(sample * short.MaxValue));
+            }
         }
 
-        return path;
+        stream.Position = 0;
+        return stream;
     }
 
     private static void WriteWaveHeader(string path, int sampleCount, int channels)
     {
-        var dataLength = sampleCount * channels * sizeof(short);
         using var stream = new FileStream(path, FileMode.Create, FileAccess.Write, FileShare.Read);
-        using var writer = new BinaryWriter(stream);
+        using var writer = new BinaryWriter(stream, Encoding.ASCII, leaveOpen: true);
+        WriteWaveHeader(writer, sampleCount, channels);
+    }
 
+    private static void WriteWaveHeader(BinaryWriter writer, int sampleCount, int channels)
+    {
+        var dataLength = sampleCount * channels * sizeof(short);
         writer.Write(Encoding.ASCII.GetBytes("RIFF"));
         writer.Write(36 + dataLength);
         writer.Write(Encoding.ASCII.GetBytes("WAVE"));
@@ -175,12 +202,8 @@ public sealed class AmbientAudioService : IDisposable
         _musicEnabled = false;
         _musicPlayer.Stop();
         _musicPlayer.Close();
-
-        foreach (var player in _clickPlayers)
-        {
-            player.Stop();
-            player.Close();
-        }
-        _clickPlayers.Clear();
+        _clickPlayer.Stop();
+        _clickPlayer.Dispose();
+        _clickStream.Dispose();
     }
 }

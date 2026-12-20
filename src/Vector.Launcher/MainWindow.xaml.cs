@@ -8,6 +8,7 @@ using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
 using System.Windows.Media.Imaging;
+using System.Windows.Threading;
 using Microsoft.Win32;
 using Vector.Launcher.Models;
 using Vector.Launcher.Services;
@@ -48,6 +49,11 @@ public partial class MainWindow : Window
     private string _activeDrawerPage = "Profile";
     private FrameworkElement? _activeDrawerPanel;
     private TimeSpan _lastRenderingTime;
+    private BitmapSource? _wallpaperOriginalBitmap;
+    private DispatcherTimer? _wallpaperPreviewTimer;
+    private int _wallpaperPreviewVersion;
+    private bool _wallpaperPreviewProcessing;
+    private bool _wallpaperPreviewPending;
 
     public MainWindow()
     {
@@ -121,7 +127,14 @@ public partial class MainWindow : Window
 
             PlayerNicknameBox.Text = _settings.PlayerNickname;
             RamSlider.Value = Math.Clamp(_settings.MaximumRamMb, 1024, 16384);
-            BackgroundDimSlider.Value = Math.Clamp(_settings.BackgroundDimPercent, 25, 90);
+            BackgroundDimSlider.Value = Math.Clamp(_settings.BackgroundDimPercent, 10, 90);
+            WallpaperDepthSlider.Value = Math.Clamp(_settings.WallpaperDepthPercent, 0, 100);
+            WallpaperClaritySlider.Value = Math.Clamp(_settings.WallpaperClarityPercent, 0, 100);
+            WallpaperContrastSlider.Value = Math.Clamp(_settings.WallpaperContrastPercent, 50, 160);
+            WallpaperWarmthSlider.Value = Math.Clamp(_settings.WallpaperWarmthPercent, -50, 50);
+            WallpaperVignetteSlider.Value = Math.Clamp(_settings.WallpaperVignettePercent, 0, 100);
+            WallpaperSaturationSlider.Value = Math.Clamp(_settings.WallpaperSaturationPercent, 0, 160);
+            UpdateWallpaperEffectLabels();
             FullscreenCheckBox.IsChecked = _settings.IsFullscreen;
 
             SelectResolution(_settings.GameWidth, _settings.GameHeight);
@@ -228,10 +241,10 @@ public partial class MainWindow : Window
             return;
         }
 
-        OpenDrawer(page);
+        OpenDrawer(page, button);
     }
 
-    private void OpenDrawer(string page)
+    private void OpenDrawer(string page, Button sourceButton)
     {
         _isDrawerOpen = true;
         DrawerOverlay.Visibility = Visibility.Visible;
@@ -249,35 +262,58 @@ public partial class MainWindow : Window
         panel.Opacity = 0;
         SetPanelOffset(panel, 8);
 
-        DrawerBackdrop.Opacity = 0;
         DrawerPanel.Opacity = 0;
-
+        DrawerBackdrop.Opacity = 0;
+        DrawerScale.BeginAnimation(ScaleTransform.ScaleXProperty, null);
+        DrawerScale.BeginAnimation(ScaleTransform.ScaleYProperty, null);
         DrawerTranslate.BeginAnimation(TranslateTransform.XProperty, null);
-        DrawerTranslate.X = DrawerPanel.ActualWidth > 0
-            ? DrawerPanel.ActualWidth + 24
-            : 534;
+        DrawerTranslate.BeginAnimation(TranslateTransform.YProperty, null);
+        DrawerScale.ScaleX = 0.84;
+        DrawerScale.ScaleY = 0.84;
+        DrawerTranslate.X = 0;
+        DrawerTranslate.Y = 18;
 
-        var ease = new CubicEase { EasingMode = EasingMode.EaseOut };
+        DrawerPanel.UpdateLayout();
+        var panelWidth = Math.Max(1, DrawerPanel.ActualWidth);
+        var panelHeight = Math.Max(1, DrawerPanel.ActualHeight);
+        try
+        {
+            var point = sourceButton.TranslatePoint(
+                new Point(sourceButton.ActualWidth / 2d, sourceButton.ActualHeight / 2d),
+                DrawerPanel);
+            DrawerPanel.RenderTransformOrigin = new Point(
+                Math.Clamp(point.X / panelWidth, 0d, 1d),
+                Math.Clamp(point.Y / panelHeight, 0d, 1d));
+        }
+        catch
+        {
+            DrawerPanel.RenderTransformOrigin = new Point(0.5, 0.5);
+        }
 
+        var spring = new BackEase { EasingMode = EasingMode.EaseOut, Amplitude = 0.12 };
+        DrawerScale.BeginAnimation(
+            ScaleTransform.ScaleXProperty,
+            new DoubleAnimation(0.84, 1, TimeSpan.FromMilliseconds(410)) { EasingFunction = spring });
+        DrawerScale.BeginAnimation(
+            ScaleTransform.ScaleYProperty,
+            new DoubleAnimation(0.84, 1, TimeSpan.FromMilliseconds(410)) { EasingFunction = spring });
         DrawerTranslate.BeginAnimation(
-            TranslateTransform.XProperty,
-            new DoubleAnimation(0, TimeSpan.FromMilliseconds(470))
+            TranslateTransform.YProperty,
+            new DoubleAnimation(18, 0, TimeSpan.FromMilliseconds(410))
             {
-                EasingFunction = ease
+                EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
             });
-
         DrawerPanel.BeginAnimation(
             OpacityProperty,
-            new DoubleAnimation(1, TimeSpan.FromMilliseconds(310))
+            new DoubleAnimation(1, TimeSpan.FromMilliseconds(260))
             {
-                EasingFunction = ease
+                EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
             });
-
         DrawerBackdrop.BeginAnimation(
             OpacityProperty,
-            new DoubleAnimation(0.76, TimeSpan.FromMilliseconds(390))
+            new DoubleAnimation(0.76, TimeSpan.FromMilliseconds(330))
             {
-                EasingFunction = ease
+                EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
             });
 
         AnimatePanelIn(panel);
@@ -418,33 +454,30 @@ public partial class MainWindow : Window
             return;
 
         _isDrawerOpen = false;
-        var width = DrawerPanel.ActualWidth > 0 ? DrawerPanel.ActualWidth + 28 : 538;
         var ease = new CubicEase { EasingMode = EasingMode.EaseIn };
-
-        var slide = new DoubleAnimation(width, TimeSpan.FromMilliseconds(395))
+        var close = new DoubleAnimation(0.94, TimeSpan.FromMilliseconds(190))
         {
             EasingFunction = ease
         };
-
-        slide.Completed += (_, _) =>
+        close.Completed += (_, _) =>
         {
             if (!_isDrawerOpen)
                 DrawerOverlay.Visibility = Visibility.Collapsed;
         };
 
-        DrawerTranslate.BeginAnimation(TranslateTransform.XProperty, slide);
+        DrawerScale.BeginAnimation(ScaleTransform.ScaleXProperty, close);
+        DrawerScale.BeginAnimation(
+            ScaleTransform.ScaleYProperty,
+            new DoubleAnimation(0.94, TimeSpan.FromMilliseconds(190)) { EasingFunction = ease });
+        DrawerTranslate.BeginAnimation(
+            TranslateTransform.YProperty,
+            new DoubleAnimation(-7, TimeSpan.FromMilliseconds(190)) { EasingFunction = ease });
         DrawerPanel.BeginAnimation(
             OpacityProperty,
-            new DoubleAnimation(0, TimeSpan.FromMilliseconds(280))
-            {
-                EasingFunction = ease
-            });
+            new DoubleAnimation(0, TimeSpan.FromMilliseconds(170)) { EasingFunction = ease });
         DrawerBackdrop.BeginAnimation(
             OpacityProperty,
-            new DoubleAnimation(0, TimeSpan.FromMilliseconds(320))
-            {
-                EasingFunction = ease
-            });
+            new DoubleAnimation(0, TimeSpan.FromMilliseconds(210)) { EasingFunction = ease });
 
         SetTopNavigationState(string.Empty);
     }
@@ -742,7 +775,7 @@ public partial class MainWindow : Window
         var dialog = new OpenFileDialog
         {
             Title = "Выбери фон Vector",
-            Filter = "Изображения PNG/JPG/BMP|*.png;*.jpg;*.jpeg;*.bmp",
+            Filter = "Изображения|*.png;*.jpg;*.jpeg;*.bmp;*.gif;*.tif;*.tiff",
             CheckFileExists = true,
             Multiselect = false
         };
@@ -757,8 +790,8 @@ public partial class MainWindow : Window
             Directory.CreateDirectory(wallpaperDirectory);
 
             var extension = Path.GetExtension(dialog.FileName).ToLowerInvariant();
-            if (extension is not (".png" or ".jpg" or ".jpeg" or ".bmp"))
-                throw new InvalidDataException("Выбери PNG, JPG или BMP.");
+            if (extension is not (".png" or ".jpg" or ".jpeg" or ".bmp" or ".gif" or ".tif" or ".tiff"))
+                throw new InvalidDataException("Формат изображения не поддерживается.");
 
             var destination = Path.Combine(
                 wallpaperDirectory,
@@ -782,6 +815,10 @@ public partial class MainWindow : Window
 
     private void ResetWallpaper_Click(object sender, RoutedEventArgs e)
     {
+        _wallpaperPreviewTimer?.Stop();
+        Interlocked.Increment(ref _wallpaperPreviewVersion);
+        _wallpaperOriginalBitmap = null;
+        _wallpaperPreviewPending = false;
         WallpaperImage.BeginAnimation(OpacityProperty, null);
         WallpaperImage.Source = null;
         WallpaperImage.Opacity = 0;
@@ -790,10 +827,75 @@ public partial class MainWindow : Window
         AppearanceStatusText.Text = "Возвращён стандартный фон. Нажми «Сохранить оформление».";
     }
 
+    private void WallpaperEffect_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
+    {
+        if (_isApplyingSettings || WallpaperDepthValueText is null)
+            return;
+
+        UpdateWallpaperEffectLabels();
+        Interlocked.Increment(ref _wallpaperPreviewVersion);
+        _wallpaperPreviewPending = true;
+
+        _wallpaperPreviewTimer ??= new DispatcherTimer
+        {
+            Interval = TimeSpan.FromMilliseconds(110)
+        };
+        _wallpaperPreviewTimer.Tick -= WallpaperPreviewTimer_Tick;
+        _wallpaperPreviewTimer.Tick += WallpaperPreviewTimer_Tick;
+
+        if (!_wallpaperPreviewTimer.IsEnabled && !_wallpaperPreviewProcessing)
+            _wallpaperPreviewTimer.Start();
+    }
+
+    private void UpdateWallpaperEffectLabels()
+    {
+        WallpaperDepthValueText.Text = $"{WallpaperDepthSlider.Value:0}%";
+        WallpaperClarityValueText.Text = $"{WallpaperClaritySlider.Value:0}%";
+        WallpaperContrastValueText.Text = $"{WallpaperContrastSlider.Value:0}%";
+        WallpaperWarmthValueText.Text = $"{WallpaperWarmthSlider.Value:+0;-0;0}";
+        WallpaperVignetteValueText.Text = $"{WallpaperVignetteSlider.Value:0}%";
+        WallpaperSaturationValueText.Text = $"{WallpaperSaturationSlider.Value:0}%";
+    }
+
+    private void ResetWallpaperEffects_Click(object sender, RoutedEventArgs e)
+    {
+        _isApplyingSettings = true;
+        WallpaperDepthSlider.Value = 24;
+        WallpaperClaritySlider.Value = 28;
+        WallpaperContrastSlider.Value = 100;
+        WallpaperWarmthSlider.Value = 0;
+        WallpaperVignetteSlider.Value = 30;
+        WallpaperSaturationSlider.Value = 100;
+        _isApplyingSettings = false;
+
+        UpdateWallpaperEffectLabels();
+        Interlocked.Increment(ref _wallpaperPreviewVersion);
+        _wallpaperPreviewPending = true;
+        if (_wallpaperOriginalBitmap is not null)
+        {
+            _wallpaperPreviewTimer ??= new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(50) };
+            _wallpaperPreviewTimer.Tick -= WallpaperPreviewTimer_Tick;
+            _wallpaperPreviewTimer.Tick += WallpaperPreviewTimer_Tick;
+            _wallpaperPreviewTimer.Start();
+        }
+    }
+
+    private async void WallpaperPreviewTimer_Tick(object? sender, EventArgs e)
+    {
+        _wallpaperPreviewTimer?.Stop();
+        await RenderWallpaperPreviewAsync();
+    }
+
     private async Task ApplyWallpaperAsync(string? path)
     {
+        _wallpaperPreviewTimer?.Stop();
+        _wallpaperPreviewPending = false;
+        Interlocked.Increment(ref _wallpaperPreviewVersion);
+
         if (string.IsNullOrWhiteSpace(path) || !File.Exists(path))
         {
+            _wallpaperOriginalBitmap = null;
+            WallpaperImage.BeginAnimation(OpacityProperty, null);
             WallpaperImage.Source = null;
             WallpaperImage.Opacity = 0;
             return;
@@ -801,8 +903,6 @@ public partial class MainWindow : Window
 
         try
         {
-            // Decode and freeze the bitmap on a worker thread. Large wallpaper files
-            // must not stall the WPF dispatcher during startup.
             var bitmap = await Task.Run(() =>
             {
                 using var stream = File.OpenRead(path);
@@ -810,26 +910,27 @@ public partial class MainWindow : Window
                 image.BeginInit();
                 image.CacheOption = BitmapCacheOption.OnLoad;
                 image.CreateOptions = BitmapCreateOptions.IgnoreImageCache;
-                image.DecodePixelWidth = 1920;
+                image.DecodePixelWidth = 1600;
                 image.StreamSource = stream;
                 image.EndInit();
                 image.Freeze();
-                return image;
+                return (BitmapSource)image;
             });
 
+            _wallpaperOriginalBitmap = bitmap;
+            await RenderWallpaperPreviewAsync();
+
+            if (WallpaperImage.Source is null)
+                throw new InvalidDataException("WPF не смог отобразить выбранное изображение.");
+
             WallpaperImage.BeginAnimation(OpacityProperty, null);
-            WallpaperImage.Source = bitmap;
-            WallpaperImage.Opacity = 0;
-            WallpaperImage.BeginAnimation(
-                OpacityProperty,
-                new DoubleAnimation(1, TimeSpan.FromMilliseconds(450))
-                {
-                    EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
-                });
+            WallpaperImage.Opacity = 1;
         }
         catch (Exception ex)
         {
+            _wallpaperOriginalBitmap = null;
             StartupLog.Write($"Не удалось загрузить фон: {path}", ex);
+            WallpaperImage.BeginAnimation(OpacityProperty, null);
             WallpaperImage.Source = null;
             WallpaperImage.Opacity = 0;
 
@@ -837,6 +938,127 @@ public partial class MainWindow : Window
                 AppearanceStatusText.Text = "Не удалось открыть изображение: " + ex.Message;
         }
     }
+
+    private async Task RenderWallpaperPreviewAsync()
+    {
+        if (_wallpaperOriginalBitmap is null)
+            return;
+
+        if (_wallpaperPreviewProcessing)
+        {
+            _wallpaperPreviewPending = true;
+            return;
+        }
+
+        _wallpaperPreviewProcessing = true;
+        _wallpaperPreviewPending = false;
+        var version = Volatile.Read(ref _wallpaperPreviewVersion);
+        var source = _wallpaperOriginalBitmap;
+        var effects = new WallpaperEffects(
+            WallpaperDepthSlider.Value,
+            WallpaperClaritySlider.Value,
+            WallpaperContrastSlider.Value,
+            WallpaperWarmthSlider.Value,
+            WallpaperVignetteSlider.Value,
+            WallpaperSaturationSlider.Value);
+
+        try
+        {
+            var preview = await Task.Run(() => ProcessWallpaper(source, effects));
+            if (version == Volatile.Read(ref _wallpaperPreviewVersion))
+            {
+                WallpaperImage.BeginAnimation(OpacityProperty, null);
+                WallpaperImage.Source = preview;
+                WallpaperImage.Opacity = 1;
+            }
+        }
+        catch (Exception ex)
+        {
+            StartupLog.Write("Не удалось обработать эффекты фонового изображения.", ex);
+            if (AppearanceStatusText is not null)
+                AppearanceStatusText.Text = "Не удалось обработать изображение: " + ex.Message;
+        }
+        finally
+        {
+            _wallpaperPreviewProcessing = false;
+            if (_wallpaperPreviewPending && _wallpaperPreviewTimer is not null)
+                _wallpaperPreviewTimer.Start();
+        }
+    }
+
+    private static BitmapSource ProcessWallpaper(BitmapSource source, WallpaperEffects effects)
+    {
+        BitmapSource input = source;
+        if (input.Format != PixelFormats.Bgra32)
+        {
+            var converted = new FormatConvertedBitmap(input, PixelFormats.Bgra32, null, 0);
+            converted.Freeze();
+            input = converted;
+        }
+
+        var width = input.PixelWidth;
+        var height = input.PixelHeight;
+        var stride = checked(width * 4);
+        var pixels = new byte[checked(stride * height)];
+        input.CopyPixels(pixels, stride, 0);
+
+        var contrast = effects.Contrast / 100d;
+        var clarity = effects.Clarity / 100d;
+        var saturation = effects.Saturation / 100d;
+        var warmth = effects.Warmth / 50d * 0.10d;
+        var depth = effects.Depth / 100d * 0.16d;
+        var vignette = effects.Vignette / 100d * 0.58d;
+        var centerX = (width - 1) / 2d;
+        var centerY = (height - 1) / 2d;
+        var inverseX = width > 1 ? 1d / centerX : 0;
+        var inverseY = height > 1 ? 1d / centerY : 0;
+
+        for (var y = 0; y < height; y++)
+        {
+            var ny = (y - centerY) * inverseY;
+            for (var x = 0; x < width; x++)
+            {
+                var index = y * stride + x * 4;
+                var nx = (x - centerX) * inverseX;
+                var radius = Math.Clamp((nx * nx + ny * ny) * 0.5d, 0, 1.2d);
+                var lightFalloff = 1d + depth * Math.Exp(-radius * 3.2d);
+                var edgeShade = 1d - vignette * Math.Pow(radius, 1.45d);
+                var factor = lightFalloff * edgeShade;
+
+                var blue = pixels[index] / 255d;
+                var green = pixels[index + 1] / 255d;
+                var red = pixels[index + 2] / 255d;
+                var luminance = 0.2126d * red + 0.7152d * green + 0.0722d * blue;
+
+                red = luminance + (red - luminance) * saturation;
+                green = luminance + (green - luminance) * saturation;
+                blue = luminance + (blue - luminance) * saturation;
+
+                var contrastFactor = contrast + clarity * 0.22d;
+                red = ((red - 0.5d) * contrastFactor + 0.5d + warmth) * factor;
+                green = ((green - 0.5d) * contrastFactor + 0.5d + warmth * 0.10d) * factor;
+                blue = ((blue - 0.5d) * contrastFactor + 0.5d - warmth) * factor;
+
+                pixels[index] = (byte)Math.Clamp((int)Math.Round(blue * 255d), 0, 255);
+                pixels[index + 1] = (byte)Math.Clamp((int)Math.Round(green * 255d), 0, 255);
+                pixels[index + 2] = (byte)Math.Clamp((int)Math.Round(red * 255d), 0, 255);
+            }
+        }
+
+        var result = BitmapSource.Create(
+            width, height, input.DpiX, input.DpiY,
+            PixelFormats.Bgra32, null, pixels, stride);
+        result.Freeze();
+        return result;
+    }
+
+    private readonly record struct WallpaperEffects(
+        double Depth,
+        double Clarity,
+        double Contrast,
+        double Warmth,
+        double Vignette,
+        double Saturation);
 
     private async void SaveAppearance_Click(object sender, RoutedEventArgs e)
     {
@@ -847,6 +1069,12 @@ public partial class MainWindow : Window
                 : _settings.WallpaperPath;
 
             _settings.BackgroundDimPercent = (int)Math.Round(BackgroundDimSlider.Value);
+            _settings.WallpaperDepthPercent = (int)Math.Round(WallpaperDepthSlider.Value);
+            _settings.WallpaperClarityPercent = (int)Math.Round(WallpaperClaritySlider.Value);
+            _settings.WallpaperContrastPercent = (int)Math.Round(WallpaperContrastSlider.Value);
+            _settings.WallpaperWarmthPercent = (int)Math.Round(WallpaperWarmthSlider.Value);
+            _settings.WallpaperVignettePercent = (int)Math.Round(WallpaperVignetteSlider.Value);
+            _settings.WallpaperSaturationPercent = (int)Math.Round(WallpaperSaturationSlider.Value);
             _settings.AmbientMusicEnabled = AmbientMusicCheckBox.IsChecked == true;
             _settings.MusicVolumePercent = (int)Math.Round(MusicVolumeSlider.Value);
 
@@ -1091,68 +1319,66 @@ public partial class MainWindow : Window
 
     private void CloseWindow_Click(object sender, RoutedEventArgs e) => Close();
 
-    // Lightweight spring animation: only moving buttons are updated per frame.
+    // All buttons share one lightweight magnetic motion controller.
     private sealed class MagneticButtonState
     {
         public required ScaleTransform Scale { get; init; }
-        public required SkewTransform Skew { get; init; }
         public required TranslateTransform Translation { get; init; }
-
         public double TargetScaleX { get; set; } = 1;
         public double TargetScaleY { get; set; } = 1;
-        public double TargetSkewX { get; set; }
-        public double TargetSkewY { get; set; }
         public double TargetX { get; set; }
         public double TargetY { get; set; }
-
-        public double VelocityScaleX { get; set; }
-        public double VelocityScaleY { get; set; }
-        public double VelocitySkewX { get; set; }
-        public double VelocitySkewY { get; set; }
-        public double VelocityX { get; set; }
-        public double VelocityY { get; set; }
-
         public bool IsHovered { get; set; }
         public bool IsPressed { get; set; }
     }
 
+    private void MagneticButton_Loaded(object sender, RoutedEventArgs e)
+    {
+        if (sender is Button button)
+            AttachMagneticButton(button);
+    }
+
     private void AttachMagneticEffects(DependencyObject parent)
     {
+        if (parent is Button button)
+            AttachMagneticButton(button);
+
         var count = VisualTreeHelper.GetChildrenCount(parent);
         for (var index = 0; index < count; index++)
+            AttachMagneticEffects(VisualTreeHelper.GetChild(parent, index));
+    }
+
+    private void AttachMagneticButton(Button button)
+    {
+        if (_magneticStates.ContainsKey(button))
+            return;
+
+        var scale = new ScaleTransform(1, 1);
+        var translation = new TranslateTransform();
+        var group = new TransformGroup();
+        group.Children.Add(scale);
+        group.Children.Add(translation);
+
+        button.RenderTransformOrigin = new Point(0.5, 0.5);
+        button.RenderTransform = group;
+
+        var state = new MagneticButtonState
         {
-            var child = VisualTreeHelper.GetChild(parent, index);
-            if (child is Button button && !_magneticStates.ContainsKey(button))
-            {
-                var scale = new ScaleTransform(1, 1);
-                var skew = new SkewTransform(0, 0);
-                var translation = new TranslateTransform(0, 0);
-                var group = new TransformGroup();
-                group.Children.Add(scale);
-                group.Children.Add(skew);
-                group.Children.Add(translation);
+            Scale = scale,
+            Translation = translation
+        };
+        _magneticStates.Add(button, state);
 
-                button.RenderTransformOrigin = new Point(0.5, 0.5);
-                button.RenderTransform = group;
-
-                var state = new MagneticButtonState
-                {
-                    Scale = scale,
-                    Skew = skew,
-                    Translation = translation
-                };
-                _magneticStates.Add(button, state);
-
-                button.MouseEnter += MagneticButton_MouseEnter;
-                button.MouseMove += MagneticButton_MouseMove;
-                button.MouseLeave += MagneticButton_MouseLeave;
-                button.PreviewMouseLeftButtonDown += MagneticButton_MouseDown;
-                button.PreviewMouseLeftButtonUp += MagneticButton_MouseUp;
-                button.Click += (_, _) => _audioService?.PlayClick();
-            }
-
-            AttachMagneticEffects(child);
-        }
+        button.MouseEnter += MagneticButton_MouseEnter;
+        button.MouseMove += MagneticButton_MouseMove;
+        button.MouseLeave += MagneticButton_MouseLeave;
+        button.PreviewMouseLeftButtonDown += MagneticButton_MouseDown;
+        button.PreviewMouseLeftButtonUp += MagneticButton_MouseUp;
+        button.PreviewKeyDown += (_, e) =>
+        {
+            if (e.Key is Key.Enter or Key.Space)
+                _audioService?.PlayClick();
+        };
     }
 
     private void MagneticButton_MouseEnter(object sender, MouseEventArgs e)
@@ -1162,7 +1388,7 @@ public partial class MainWindow : Window
 
         state.IsHovered = true;
         state.IsPressed = false;
-        state.TargetScaleX = 1.055;
+        state.TargetScaleX = 1.022;
         state.TargetScaleY = 1.018;
         _movingMagneticStates.Add(state);
         StartMagneticRenderLoop();
@@ -1180,16 +1406,13 @@ public partial class MainWindow : Window
         var nx = Math.Clamp((point.X / button.ActualWidth - 0.5) * 2, -1, 1);
         var ny = Math.Clamp((point.Y / button.ActualHeight - 0.5) * 2, -1, 1);
 
-        // Smaller controls move less; wide pill buttons get a stronger magnetic pull.
-        var travelX = Math.Clamp(button.ActualWidth * 0.055, 3.5, 9.5);
-        var travelY = Math.Clamp(button.ActualHeight * 0.12, 2.5, 6.5);
+        var travelX = Math.Clamp(button.ActualWidth * 0.026, 1.5, 4.2);
+        var travelY = Math.Clamp(button.ActualHeight * 0.075, 1.2, 3.0);
 
         state.TargetX = nx * travelX;
         state.TargetY = ny * travelY;
-        state.TargetScaleX = state.IsPressed ? 0.975 : 1.045 + Math.Abs(nx) * 0.028;
-        state.TargetScaleY = state.IsPressed ? 0.965 : 1.012 + Math.Abs(ny) * 0.018;
-        state.TargetSkewX = ny * 2.2;
-        state.TargetSkewY = -nx * 2.2;
+        state.TargetScaleX = state.IsPressed ? 0.988 : 1.018 + Math.Abs(nx) * 0.006;
+        state.TargetScaleY = state.IsPressed ? 0.988 : 1.016 + Math.Abs(ny) * 0.006;
 
         _movingMagneticStates.Add(state);
         StartMagneticRenderLoop();
@@ -1209,12 +1432,16 @@ public partial class MainWindow : Window
 
     private void MagneticButton_MouseDown(object sender, MouseButtonEventArgs e)
     {
+        _audioService?.PlayClick();
+
         if (sender is not Button button || !_magneticStates.TryGetValue(button, out var state))
             return;
 
         state.IsPressed = true;
-        state.TargetScaleX = 0.975;
-        state.TargetScaleY = 0.965;
+        state.TargetScaleX = 0.988;
+        state.TargetScaleY = 0.986;
+        state.TargetX *= 0.55;
+        state.TargetY *= 0.55;
         _movingMagneticStates.Add(state);
         StartMagneticRenderLoop();
     }
@@ -1227,7 +1454,7 @@ public partial class MainWindow : Window
         state.IsPressed = false;
         if (state.IsHovered)
         {
-            state.TargetScaleX = 1.055;
+            state.TargetScaleX = 1.022;
             state.TargetScaleY = 1.018;
         }
         else
@@ -1243,8 +1470,6 @@ public partial class MainWindow : Window
     {
         state.TargetScaleX = 1;
         state.TargetScaleY = 1;
-        state.TargetSkewX = 0;
-        state.TargetSkewY = 0;
         state.TargetX = 0;
         state.TargetY = 0;
     }
@@ -1268,79 +1493,30 @@ public partial class MainWindow : Window
         var delta = _lastRenderingTime == TimeSpan.Zero
             ? 1d / 60d
             : Math.Clamp((renderingTime - _lastRenderingTime).TotalSeconds, 1d / 240d, 1d / 30d);
-
         _lastRenderingTime = renderingTime;
+
+        var smoothing = 1d - Math.Exp(-delta * 17d);
         var settled = new List<MagneticButtonState>();
 
-        // Only actively moving buttons are processed. Idle controls use no frame loop.
         foreach (var state in _movingMagneticStates)
         {
-            var scaleX = state.Scale.ScaleX;
-            var velocityScaleX = state.VelocityScaleX;
-            SpringStep(ref scaleX, ref velocityScaleX, state.TargetScaleX, delta);
-            state.Scale.ScaleX = scaleX;
-            state.VelocityScaleX = velocityScaleX;
-
-            var scaleY = state.Scale.ScaleY;
-            var velocityScaleY = state.VelocityScaleY;
-            SpringStep(ref scaleY, ref velocityScaleY, state.TargetScaleY, delta);
-            state.Scale.ScaleY = scaleY;
-            state.VelocityScaleY = velocityScaleY;
-
-            var skewX = state.Skew.AngleX;
-            var velocitySkewX = state.VelocitySkewX;
-            SpringStep(ref skewX, ref velocitySkewX, state.TargetSkewX, delta);
-            state.Skew.AngleX = skewX;
-            state.VelocitySkewX = velocitySkewX;
-
-            var skewY = state.Skew.AngleY;
-            var velocitySkewY = state.VelocitySkewY;
-            SpringStep(ref skewY, ref velocitySkewY, state.TargetSkewY, delta);
-            state.Skew.AngleY = skewY;
-            state.VelocitySkewY = velocitySkewY;
-
-            var translateX = state.Translation.X;
-            var velocityX = state.VelocityX;
-            SpringStep(ref translateX, ref velocityX, state.TargetX, delta);
-            state.Translation.X = translateX;
-            state.VelocityX = velocityX;
-
-            var translateY = state.Translation.Y;
-            var velocityY = state.VelocityY;
-            SpringStep(ref translateY, ref velocityY, state.TargetY, delta);
-            state.Translation.Y = translateY;
-            state.VelocityY = velocityY;
+            state.Scale.ScaleX += (state.TargetScaleX - state.Scale.ScaleX) * smoothing;
+            state.Scale.ScaleY += (state.TargetScaleY - state.Scale.ScaleY) * smoothing;
+            state.Translation.X += (state.TargetX - state.Translation.X) * smoothing;
+            state.Translation.Y += (state.TargetY - state.Translation.Y) * smoothing;
 
             var distance =
                 Math.Abs(state.Scale.ScaleX - state.TargetScaleX) +
                 Math.Abs(state.Scale.ScaleY - state.TargetScaleY) +
-                Math.Abs(state.Skew.AngleX - state.TargetSkewX) +
-                Math.Abs(state.Skew.AngleY - state.TargetSkewY) +
                 Math.Abs(state.Translation.X - state.TargetX) +
                 Math.Abs(state.Translation.Y - state.TargetY);
 
-            var speed =
-                Math.Abs(state.VelocityScaleX) +
-                Math.Abs(state.VelocityScaleY) +
-                Math.Abs(state.VelocitySkewX) +
-                Math.Abs(state.VelocitySkewY) +
-                Math.Abs(state.VelocityX) +
-                Math.Abs(state.VelocityY);
-
-            if (distance < 0.012 && speed < 0.08)
+            if (distance < 0.006)
             {
                 state.Scale.ScaleX = state.TargetScaleX;
                 state.Scale.ScaleY = state.TargetScaleY;
-                state.Skew.AngleX = state.TargetSkewX;
-                state.Skew.AngleY = state.TargetSkewY;
                 state.Translation.X = state.TargetX;
                 state.Translation.Y = state.TargetY;
-                state.VelocityScaleX = 0;
-                state.VelocityScaleY = 0;
-                state.VelocitySkewX = 0;
-                state.VelocitySkewY = 0;
-                state.VelocityX = 0;
-                state.VelocityY = 0;
                 settled.Add(state);
             }
         }
@@ -1353,16 +1529,6 @@ public partial class MainWindow : Window
             CompositionTarget.Rendering -= MagneticRender;
             _renderSubscribed = false;
         }
-    }
-
-    private static void SpringStep(ref double value, ref double velocity, double target, double delta)
-    {
-        // Critically damped spring: fast response, soft return, no abrupt snap.
-        const double stiffness = 280;
-        const double damping = 32;
-        var acceleration = (target - value) * stiffness - velocity * damping;
-        velocity += acceleration * delta;
-        value += velocity * delta;
     }
 
     private static void ShowError(string title, Exception exception)

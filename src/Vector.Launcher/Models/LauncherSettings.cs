@@ -29,7 +29,25 @@ public sealed class LauncherSettings
     public string WallpaperPath { get; set; } = string.Empty;
 
     [JsonPropertyName("backgroundDimPercent")]
-    public int BackgroundDimPercent { get; set; } = 66;
+    public int BackgroundDimPercent { get; set; } = 42;
+
+    [JsonPropertyName("wallpaperDepthPercent")]
+    public int WallpaperDepthPercent { get; set; } = 24;
+
+    [JsonPropertyName("wallpaperClarityPercent")]
+    public int WallpaperClarityPercent { get; set; } = 28;
+
+    [JsonPropertyName("wallpaperContrastPercent")]
+    public int WallpaperContrastPercent { get; set; } = 100;
+
+    [JsonPropertyName("wallpaperWarmthPercent")]
+    public int WallpaperWarmthPercent { get; set; } = 0;
+
+    [JsonPropertyName("wallpaperVignettePercent")]
+    public int WallpaperVignettePercent { get; set; } = 30;
+
+    [JsonPropertyName("wallpaperSaturationPercent")]
+    public int WallpaperSaturationPercent { get; set; } = 100;
 
     [JsonPropertyName("ambientMusicEnabled")]
     public bool AmbientMusicEnabled { get; set; } = true;

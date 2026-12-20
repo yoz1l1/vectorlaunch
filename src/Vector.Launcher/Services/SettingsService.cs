@@ -39,7 +39,13 @@ public sealed class SettingsService
             }
 
             settings.MaximumRamMb = Math.Clamp(settings.MaximumRamMb, 1024, 16384);
-            settings.BackgroundDimPercent = Math.Clamp(settings.BackgroundDimPercent, 25, 90);
+            settings.BackgroundDimPercent = Math.Clamp(settings.BackgroundDimPercent, 10, 90);
+            settings.WallpaperDepthPercent = Math.Clamp(settings.WallpaperDepthPercent, 0, 100);
+            settings.WallpaperClarityPercent = Math.Clamp(settings.WallpaperClarityPercent, 0, 100);
+            settings.WallpaperContrastPercent = Math.Clamp(settings.WallpaperContrastPercent, 50, 160);
+            settings.WallpaperWarmthPercent = Math.Clamp(settings.WallpaperWarmthPercent, -50, 50);
+            settings.WallpaperVignettePercent = Math.Clamp(settings.WallpaperVignettePercent, 0, 100);
+            settings.WallpaperSaturationPercent = Math.Clamp(settings.WallpaperSaturationPercent, 0, 160);
             settings.MusicVolumePercent = Math.Clamp(settings.MusicVolumePercent, 0, 30);
             settings.SelectedLoader = settings.SelectedLoader is "Vanilla" or "Fabric" or "Forge" or "NeoForge" or "Quilt"
                 ? settings.SelectedLoader

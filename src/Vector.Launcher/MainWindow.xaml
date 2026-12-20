@@ -27,10 +27,14 @@
             <Setter Property="Background" Value="#171923" />
             <Setter Property="BorderBrush" Value="#343441" />
             <Setter Property="BorderThickness" Value="1" />
-            <Setter Property="Padding" Value="14,9" />
+            <Setter Property="Padding" Value="12,8" />
+            <Setter Property="MinHeight" Value="38" />
+            <Setter Property="HorizontalContentAlignment" Value="Center" />
+            <Setter Property="VerticalContentAlignment" Value="Center" />
             <Setter Property="FontSize" Value="11" />
             <Setter Property="FontWeight" Value="SemiBold" />
             <Setter Property="Cursor" Value="Hand" />
+            <EventSetter Event="Loaded" Handler="MagneticButton_Loaded" />
             <Setter Property="RenderTransformOrigin" Value="0.5,0.5" />
             <Setter Property="Template">
                 <Setter.Value>
@@ -43,7 +47,9 @@
                                 Padding="{TemplateBinding Padding}">
                             <ContentPresenter HorizontalAlignment="Center"
                                               VerticalAlignment="Center"
-                                              RecognizesAccessKey="True" />
+                                              RecognizesAccessKey="True"
+                                              TextBlock.TextWrapping="Wrap"
+                                              TextBlock.TextAlignment="Center" />
                         </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
@@ -187,7 +193,7 @@
         <!-- Default atmospheric background. Users may replace it in Personalization. -->
         <Image x:Name="WallpaperImage" Stretch="UniformToFill" Opacity="0" CacheMode="BitmapCache" />
         <Grid IsHitTestVisible="False" CacheMode="BitmapCache">
-            <Rectangle Fill="#6008090E" />
+            <Rectangle Fill="#1808090E" />
             <Ellipse Width="920" Height="720" HorizontalAlignment="Right" VerticalAlignment="Top"
                      Margin="0,-340,-160,0">
                 <Ellipse.Fill>
@@ -214,7 +220,7 @@
                     </RadialGradientBrush>
                 </Ellipse.Fill>
             </Ellipse>
-            <Rectangle x:Name="WallpaperShade" Fill="#A0060810" Opacity="0.66" />
+            <Rectangle x:Name="WallpaperShade" Fill="#70060810" Opacity="0.42" />
             <Rectangle Fill="{x:Null}" Stroke="#20FFFFFF" StrokeThickness="1" Margin="8" RadiusX="20" RadiusY="20" />
         </Grid>
 
@@ -239,7 +245,7 @@
                             <TextBlock Text="ECTOR" FontSize="17" FontWeight="SemiBold" Foreground="White"
                                        VerticalAlignment="Center" Margin="3,3,0,0" />
                         </StackPanel>
-                        <TextBlock Text="VERSION 0.8.5  ·  SINGLE EXE" FontSize="8"
+                        <TextBlock Text="VERSION 0.8.6  ·  SINGLE EXE" FontSize="8"
                                    FontWeight="SemiBold" Foreground="#A88BFF"
                                    Margin="1,-1,0,0" />
                     </StackPanel>
@@ -293,15 +299,18 @@
         <Grid x:Name="DrawerOverlay" Visibility="Collapsed" Panel.ZIndex="20">
             <Border x:Name="DrawerBackdrop" Background="#B8000000" Opacity="0"
                     MouseLeftButtonDown="DrawerBackdrop_MouseLeftButtonDown" />
-            <Border x:Name="DrawerPanel" Width="510" Margin="0,12,12,12" CacheMode="BitmapCache"
-                    HorizontalAlignment="Right" VerticalAlignment="Stretch"
-                    Background="#F0161824" BorderBrush="#3AFFFFFF" BorderThickness="1"
-                    CornerRadius="22" Opacity="0">
+            <Border x:Name="DrawerPanel" Width="590" MaxHeight="690" Margin="0" CacheMode="BitmapCache"
+                    HorizontalAlignment="Center" VerticalAlignment="Center"
+                    Background="#F0161824" BorderBrush="#42FFFFFF" BorderThickness="1"
+                    CornerRadius="26" Opacity="0">
                 <Border.Effect>
                     <DropShadowEffect Color="#000000" BlurRadius="20" ShadowDepth="3" Opacity="0.38" />
                 </Border.Effect>
                 <Border.RenderTransform>
-                    <TranslateTransform x:Name="DrawerTranslate" X="500" />
+                    <TransformGroup>
+                        <ScaleTransform x:Name="DrawerScale" ScaleX="0.84" ScaleY="0.84" />
+                        <TranslateTransform x:Name="DrawerTranslate" X="0" Y="18" />
+                    </TransformGroup>
                 </Border.RenderTransform>
                 <Grid Margin="20">
                     <Grid.RowDefinitions>
@@ -424,24 +433,94 @@
                                     <TextBlock x:Name="WallpaperPathText" Text="Стандартный фон Vector"
                                                FontSize="10" Foreground="#D4D0DF" TextTrimming="CharacterEllipsis" />
                                 </Border>
-                                <StackPanel Orientation="Horizontal">
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
                                     <Button Content="Выбрать изображение" Style="{StaticResource MagneticSecondaryButtonStyle}"
-                                            Click="BrowseWallpaper_Click" Margin="0,0,8,0" />
-                                    <Button Content="Сбросить" Style="{StaticResource MagneticSecondaryButtonStyle}"
-                                            Click="ResetWallpaper_Click" />
-                                </StackPanel>
+                                            Click="BrowseWallpaper_Click" Margin="0,0,8,0" Height="42" />
+                                    <Button Grid.Column="1" Content="Сбросить" Style="{StaticResource MagneticSecondaryButtonStyle}"
+                                            Click="ResetWallpaper_Click" Height="42" MinWidth="94" />
+                                </Grid>
 
-                                <Grid Margin="0,22,0,5">
+                                <Grid Margin="0,18,0,5">
                                     <TextBlock Text="ЗАТЕМНЕНИЕ ФОНА" FontSize="9" FontWeight="Bold"
                                                Foreground="#A5A2B0" />
-                                    <TextBlock x:Name="DimValueText" Text="66%" FontSize="11"
+                                    <TextBlock x:Name="DimValueText" Text="42%" FontSize="11"
                                                Foreground="#D9CFFF" HorizontalAlignment="Right" />
                                 </Grid>
                                 <Slider x:Name="BackgroundDimSlider" Style="{StaticResource AccentSliderStyle}"
-                                        Minimum="25" Maximum="90" Value="66" TickFrequency="1"
+                                        Minimum="10" Maximum="90" Value="42" TickFrequency="1"
                                         ValueChanged="BackgroundDimSlider_ValueChanged" />
-                                <TextBlock Text="Чем выше значение, тем темнее фон и контрастнее элементы интерфейса."
+                                <TextBlock Text="Сделай изображение темнее или светлее, не меняя оригинальный файл."
                                            FontSize="10" Foreground="#82889A" TextWrapping="Wrap" Margin="0,3,0,0" />
+
+                                <Border Background="#171923" BorderBrush="#393747" BorderThickness="1"
+                                        CornerRadius="13" Padding="13" Margin="0,14,0,0">
+                                    <StackPanel>
+                                        <TextBlock Text="НАСТРОЙКА ИЗОБРАЖЕНИЯ" FontSize="9" FontWeight="Bold"
+                                                   Foreground="#A88BFF" Margin="0,0,0,10" />
+
+                                        <Grid Margin="0,0,0,2">
+                                            <TextBlock Text="ГЛУБИНА СВЕТА" FontSize="9" FontWeight="Bold" Foreground="#A5A2B0" />
+                                            <TextBlock x:Name="WallpaperDepthValueText" Text="24%" FontSize="10"
+                                                       Foreground="#D9CFFF" HorizontalAlignment="Right" />
+                                        </Grid>
+                                        <Slider x:Name="WallpaperDepthSlider" Style="{StaticResource AccentSliderStyle}"
+                                                Minimum="0" Maximum="100" Value="24"
+                                                ValueChanged="WallpaperEffect_ValueChanged" />
+
+                                        <Grid Margin="0,9,0,2">
+                                            <TextBlock Text="ОБЪЁМ И ЧЁТКОСТЬ" FontSize="9" FontWeight="Bold" Foreground="#A5A2B0" />
+                                            <TextBlock x:Name="WallpaperClarityValueText" Text="28%" FontSize="10"
+                                                       Foreground="#D9CFFF" HorizontalAlignment="Right" />
+                                        </Grid>
+                                        <Slider x:Name="WallpaperClaritySlider" Style="{StaticResource AccentSliderStyle}"
+                                                Minimum="0" Maximum="100" Value="28"
+                                                ValueChanged="WallpaperEffect_ValueChanged" />
+
+                                        <Grid Margin="0,9,0,2">
+                                            <TextBlock Text="КОНТРАСТ" FontSize="9" FontWeight="Bold" Foreground="#A5A2B0" />
+                                            <TextBlock x:Name="WallpaperContrastValueText" Text="100%" FontSize="10"
+                                                       Foreground="#D9CFFF" HorizontalAlignment="Right" />
+                                        </Grid>
+                                        <Slider x:Name="WallpaperContrastSlider" Style="{StaticResource AccentSliderStyle}"
+                                                Minimum="50" Maximum="160" Value="100"
+                                                ValueChanged="WallpaperEffect_ValueChanged" />
+
+                                        <Grid Margin="0,9,0,2">
+                                            <TextBlock Text="ТЕПЛОТА / ХОЛОД" FontSize="9" FontWeight="Bold" Foreground="#A5A2B0" />
+                                            <TextBlock x:Name="WallpaperWarmthValueText" Text="0" FontSize="10"
+                                                       Foreground="#D9CFFF" HorizontalAlignment="Right" />
+                                        </Grid>
+                                        <Slider x:Name="WallpaperWarmthSlider" Style="{StaticResource AccentSliderStyle}"
+                                                Minimum="-50" Maximum="50" Value="0"
+                                                ValueChanged="WallpaperEffect_ValueChanged" />
+
+                                        <Grid Margin="0,9,0,2">
+                                            <TextBlock Text="ВИНЬЕТКА" FontSize="9" FontWeight="Bold" Foreground="#A5A2B0" />
+                                            <TextBlock x:Name="WallpaperVignetteValueText" Text="30%" FontSize="10"
+                                                       Foreground="#D9CFFF" HorizontalAlignment="Right" />
+                                        </Grid>
+                                        <Slider x:Name="WallpaperVignetteSlider" Style="{StaticResource AccentSliderStyle}"
+                                                Minimum="0" Maximum="100" Value="30"
+                                                ValueChanged="WallpaperEffect_ValueChanged" />
+
+                                        <Grid Margin="0,9,0,2">
+                                            <TextBlock Text="НАСЫЩЕННОСТЬ" FontSize="9" FontWeight="Bold" Foreground="#A5A2B0" />
+                                            <TextBlock x:Name="WallpaperSaturationValueText" Text="100%" FontSize="10"
+                                                       Foreground="#D9CFFF" HorizontalAlignment="Right" />
+                                        </Grid>
+                                        <Slider x:Name="WallpaperSaturationSlider" Style="{StaticResource AccentSliderStyle}"
+                                                Minimum="0" Maximum="160" Value="100"
+                                                ValueChanged="WallpaperEffect_ValueChanged" />
+
+                                        <Button Content="Сбросить эффекты" Style="{StaticResource MagneticSecondaryButtonStyle}"
+                                                HorizontalAlignment="Stretch" Margin="0,12,0,0" Height="40"
+                                                Click="ResetWallpaperEffects_Click" />
+                                    </StackPanel>
+                                </Border>
                                 <Border Background="#171923" BorderBrush="#393747" BorderThickness="1" CornerRadius="13"
                                         Padding="13" Margin="0,20,0,0">
                                     <StackPanel>
