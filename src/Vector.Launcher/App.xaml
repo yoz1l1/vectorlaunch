@@ -4,11 +4,11 @@
              StartupUri="MainWindow.xaml"
              ShutdownMode="OnMainWindowClose">
     <Application.Resources>
-        <Color x:Key="BackgroundColor">#0A0D14</Color>
-        <Color x:Key="SidebarColor">#101521</Color>
+        <Color x:Key="BackgroundColor">#090C13</Color>
+        <Color x:Key="SidebarColor">#0D111B</Color>
         <Color x:Key="PanelColor">#131A28</Color>
-        <Color x:Key="CardColor">#171F30</Color>
-        <Color x:Key="AccentColor">#8B68F8</Color>
+        <Color x:Key="CardColor">#151E2E</Color>
+        <Color x:Key="AccentColor">#8C6AF2</Color>
         <Color x:Key="AccentHoverColor">#A184FF</Color>
         <Color x:Key="TextColor">#F5F6FB</Color>
         <Color x:Key="MutedColor">#9AA5BA</Color>
@@ -25,6 +25,41 @@
         <SolidColorBrush x:Key="MutedBrush" Color="{StaticResource MutedColor}" />
         <SolidColorBrush x:Key="BorderBrush" Color="{StaticResource BorderColor}" />
         <SolidColorBrush x:Key="GreenBrush" Color="{StaticResource GreenColor}" />
+
+        <Style x:Key="RailButtonStyle" TargetType="Button">
+            <Setter Property="Width" Value="48" />
+            <Setter Property="Height" Value="48" />
+            <Setter Property="Margin" Value="0,3" />
+            <Setter Property="Foreground" Value="#9AA5B9" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="RailBorder" Background="{TemplateBinding Background}" CornerRadius="14">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="RailBorder" Property="Background" Value="#222A3C" />
+                                <Setter Property="Foreground" Value="#F4F0FF" />
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="RailBorder" Property="Background" Value="#45366F" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="SectionCardStyle" TargetType="Border">
+            <Setter Property="Background" Value="{StaticResource CardBrush}" />
+            <Setter Property="BorderBrush" Value="{StaticResource BorderBrush}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="CornerRadius" Value="14" />
+        </Style>
 
         <Style x:Key="NavButtonStyle" TargetType="Button">
             <Setter Property="Foreground" Value="{StaticResource MutedBrush}" />
