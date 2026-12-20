@@ -48,6 +48,8 @@ public partial class MainWindow : Window
     private bool _renderSubscribed;
     private string _activeDrawerPage = "Profile";
     private FrameworkElement? _activeDrawerPanel;
+    private Button? _drawerSourceButton;
+    private double _drawerSourceButtonOpacity = 1;
     private double _drawerOriginScaleX = 0.12;
     private double _drawerOriginScaleY = 0.06;
     private double _drawerOriginOffsetX;
@@ -271,6 +273,13 @@ public partial class MainWindow : Window
         _isDrawerOpen = true;
         DrawerOverlay.Visibility = Visibility.Visible;
 
+        // A bitmap snapshot lets the clicked tab itself become the first frame of the panel.
+        RestoreDrawerSourceButton();
+        var tabSnapshot = CaptureButtonSnapshot(sourceButton);
+        _drawerSourceButton = sourceButton;
+        _drawerSourceButtonOpacity = sourceButton.Opacity;
+        sourceButton.Opacity = 0;
+
         var panel = GetDrawerPanel(page);
         SetDrawerPageTitle(page);
         SetTopNavigationState(page);
@@ -286,20 +295,28 @@ public partial class MainWindow : Window
         panel.Opacity = 0;
         SetPanelOffset(panel, 8);
 
-        // Start from the exact position and dimensions of the clicked navigation tab.
+        // Cancel any interrupted transition before measuring the panel.
         DrawerScale.BeginAnimation(ScaleTransform.ScaleXProperty, null);
         DrawerScale.BeginAnimation(ScaleTransform.ScaleYProperty, null);
         DrawerTranslate.BeginAnimation(TranslateTransform.XProperty, null);
         DrawerTranslate.BeginAnimation(TranslateTransform.YProperty, null);
+        DrawerWobbleRotate.BeginAnimation(RotateTransform.AngleProperty, null);
+        DrawerWobbleTranslate.BeginAnimation(TranslateTransform.YProperty, null);
         DrawerPanelContent.BeginAnimation(OpacityProperty, null);
+        DrawerMorphImage.BeginAnimation(OpacityProperty, null);
         DrawerPanel.BeginAnimation(OpacityProperty, null);
+
         DrawerPanel.RenderTransformOrigin = new Point(0.5, 0.5);
         DrawerScale.ScaleX = 1;
         DrawerScale.ScaleY = 1;
         DrawerTranslate.X = 0;
         DrawerTranslate.Y = 0;
+        DrawerWobbleRotate.Angle = 0;
+        DrawerWobbleTranslate.Y = 0;
         DrawerPanel.Opacity = 1;
         DrawerPanelContent.Opacity = 0;
+        DrawerMorphImage.Source = tabSnapshot;
+        DrawerMorphImage.Opacity = 1;
         DrawerBackdrop.Opacity = 0;
 
         DrawerOverlay.UpdateLayout();
@@ -324,47 +341,46 @@ public partial class MainWindow : Window
         DrawerTranslate.X = _drawerOriginOffsetX;
         DrawerTranslate.Y = _drawerOriginOffsetY;
 
-        var duration = TimeSpan.FromMilliseconds(690);
+        var duration = TimeSpan.FromMilliseconds(535);
+        var easing = new CubicEase { EasingMode = EasingMode.EaseInOut };
+
+        // Move and expand the snapshot-covered tab into the full panel.
         DrawerScale.BeginAnimation(
             ScaleTransform.ScaleXProperty,
-            new DoubleAnimation(_drawerOriginScaleX, 1, duration)
-            {
-                EasingFunction = new CubicEase { EasingMode = EasingMode.EaseInOut }
-            });
+            CreateDropScaleAnimation(_drawerOriginScaleX, 1.014, 1, duration));
         DrawerScale.BeginAnimation(
             ScaleTransform.ScaleYProperty,
-            new DoubleAnimation(_drawerOriginScaleY, 1, duration)
-            {
-                EasingFunction = new CubicEase { EasingMode = EasingMode.EaseInOut }
-            });
+            CreateDropScaleAnimation(_drawerOriginScaleY, 0.988, 1, duration));
         DrawerTranslate.BeginAnimation(
             TranslateTransform.XProperty,
-            new DoubleAnimation(_drawerOriginOffsetX, 0, duration)
-            {
-                EasingFunction = new CubicEase { EasingMode = EasingMode.EaseInOut }
-            });
+            new DoubleAnimation(_drawerOriginOffsetX, 0, duration) { EasingFunction = easing });
         DrawerTranslate.BeginAnimation(
             TranslateTransform.YProperty,
-            new DoubleAnimation(_drawerOriginOffsetY, 0, duration)
-            {
-                EasingFunction = new CubicEase { EasingMode = EasingMode.EaseInOut }
-            });
+            new DoubleAnimation(_drawerOriginOffsetY, 0, duration) { EasingFunction = easing });
         DrawerBackdrop.BeginAnimation(
             OpacityProperty,
-            new DoubleAnimation(0, 0.76, duration)
+            new DoubleAnimation(0, 0.76, TimeSpan.FromMilliseconds(430))
             {
-                EasingFunction = new CubicEase { EasingMode = EasingMode.EaseInOut }
-            });
-
-        // Reveal the menu only after its surface has started expanding.
-        DrawerPanelContent.BeginAnimation(
-            OpacityProperty,
-            new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(410))
-            {
-                BeginTime = TimeSpan.FromMilliseconds(190),
                 EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
             });
 
+        // The captured tab texture dissolves as the real menu controls come into view.
+        DrawerMorphImage.BeginAnimation(
+            OpacityProperty,
+            new DoubleAnimation(1, 0, TimeSpan.FromMilliseconds(310))
+            {
+                BeginTime = TimeSpan.FromMilliseconds(125),
+                EasingFunction = new CubicEase { EasingMode = EasingMode.EaseIn }
+            });
+        DrawerPanelContent.BeginAnimation(
+            OpacityProperty,
+            new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(330))
+            {
+                BeginTime = TimeSpan.FromMilliseconds(150),
+                EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
+            });
+
+        PlayDrawerWobble(isClosing: false);
         AnimatePanelIn(panel);
     }
 
@@ -480,18 +496,159 @@ public partial class MainWindow : Window
             CloseDrawer();
     }
 
+    private static BitmapSource CaptureButtonSnapshot(Button button)
+    {
+        if (button.ActualWidth <= 0 || button.ActualHeight <= 0)
+            throw new InvalidOperationException("The selected navigation tab has no renderable size.");
+
+        var dpi = VisualTreeHelper.GetDpi(button);
+        var pixelWidth = Math.Max(1, (int)Math.Ceiling(button.ActualWidth * dpi.DpiScaleX));
+        var pixelHeight = Math.Max(1, (int)Math.Ceiling(button.ActualHeight * dpi.DpiScaleY));
+        var bitmap = new RenderTargetBitmap(
+            pixelWidth,
+            pixelHeight,
+            dpi.PixelsPerInchX,
+            dpi.PixelsPerInchY,
+            PixelFormats.Pbgra32);
+        bitmap.Render(button);
+        bitmap.Freeze();
+        return bitmap;
+    }
+
+    private void RestoreDrawerSourceButton()
+    {
+        if (_drawerSourceButton is null)
+            return;
+
+        _drawerSourceButton.Opacity = _drawerSourceButtonOpacity;
+        _drawerSourceButton = null;
+    }
+
+    private static DoubleAnimationUsingKeyFrames CreateDropScaleAnimation(
+        double from,
+        double overshoot,
+        double to,
+        TimeSpan duration)
+    {
+        var animation = new DoubleAnimationUsingKeyFrames
+        {
+            Duration = duration,
+            FillBehavior = FillBehavior.HoldEnd
+        };
+        animation.KeyFrames.Add(new EasingDoubleKeyFrame(
+            overshoot,
+            KeyTime.FromTimeSpan(TimeSpan.FromMilliseconds(duration.TotalMilliseconds - 70)))
+        {
+            EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
+        });
+        animation.KeyFrames.Add(new EasingDoubleKeyFrame(
+            to,
+            KeyTime.FromTimeSpan(duration))
+        {
+            EasingFunction = new CubicEase { EasingMode = EasingMode.EaseInOut }
+        });
+        return animation;
+    }
+
+    private static DoubleAnimationUsingKeyFrames CreateDampedWobble(
+        TimeSpan duration,
+        params (double Value, int AtMilliseconds)[] keyframes)
+    {
+        var animation = new DoubleAnimationUsingKeyFrames
+        {
+            Duration = duration,
+            FillBehavior = FillBehavior.Stop
+        };
+
+        foreach (var frame in keyframes)
+        {
+            animation.KeyFrames.Add(new EasingDoubleKeyFrame(
+                frame.Value,
+                KeyTime.FromTimeSpan(TimeSpan.FromMilliseconds(frame.AtMilliseconds)))
+            {
+                EasingFunction = new SineEase { EasingMode = EasingMode.EaseOut }
+            });
+        }
+
+        return animation;
+    }
+
+    private void PlayDrawerWobble(bool isClosing)
+    {
+        DrawerWobbleRotate.BeginAnimation(RotateTransform.AngleProperty, null);
+        DrawerWobbleTranslate.BeginAnimation(TranslateTransform.YProperty, null);
+        DrawerWobbleRotate.Angle = 0;
+        DrawerWobbleTranslate.Y = 0;
+
+        if (isClosing)
+        {
+            var duration = TimeSpan.FromMilliseconds(415);
+            DrawerWobbleRotate.BeginAnimation(
+                RotateTransform.AngleProperty,
+                CreateDampedWobble(
+                    duration,
+                    (-0.68, 70),
+                    (0.43, 155),
+                    (-0.25, 255),
+                    (0.11, 350),
+                    (0, 415)));
+            DrawerWobbleTranslate.BeginAnimation(
+                TranslateTransform.YProperty,
+                CreateDampedWobble(
+                    duration,
+                    (1.7, 70),
+                    (-0.95, 155),
+                    (0.48, 255),
+                    (-0.16, 350),
+                    (0, 415)));
+        }
+        else
+        {
+            var duration = TimeSpan.FromMilliseconds(470);
+            var rotation = CreateDampedWobble(
+                duration,
+                (0.72, 75),
+                (-0.49, 165),
+                (0.29, 270),
+                (-0.13, 375),
+                (0, 470));
+            rotation.BeginTime = TimeSpan.FromMilliseconds(235);
+            DrawerWobbleRotate.BeginAnimation(RotateTransform.AngleProperty, rotation);
+
+            var vertical = CreateDampedWobble(
+                duration,
+                (1.9, 75),
+                (-1.05, 165),
+                (0.58, 270),
+                (-0.18, 375),
+                (0, 470));
+            vertical.BeginTime = TimeSpan.FromMilliseconds(235);
+            DrawerWobbleTranslate.BeginAnimation(TranslateTransform.YProperty, vertical);
+        }
+    }
+
     private void CloseDrawer()
     {
         if (!_isDrawerOpen)
             return;
 
         _isDrawerOpen = false;
-        var duration = TimeSpan.FromMilliseconds(690);
+        var duration = TimeSpan.FromMilliseconds(525);
 
-        // Fade the menu contents first; the surface then folds back into the tab.
+        // Bring the tab's own captured appearance back before the panel reaches tab size.
+        DrawerMorphImage.BeginAnimation(OpacityProperty, null);
+        DrawerMorphImage.Opacity = 0;
+        DrawerMorphImage.BeginAnimation(
+            OpacityProperty,
+            new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(150))
+            {
+                BeginTime = TimeSpan.FromMilliseconds(20),
+                EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
+            });
+
         DrawerPanelContent.BeginAnimation(
             OpacityProperty,
-            new DoubleAnimation(DrawerPanelContent.Opacity, 0, TimeSpan.FromMilliseconds(165))
+            new DoubleAnimation(DrawerPanelContent.Opacity, 0, TimeSpan.FromMilliseconds(125))
             {
                 EasingFunction = new CubicEase { EasingMode = EasingMode.EaseIn }
             });
@@ -508,16 +665,24 @@ public partial class MainWindow : Window
             DrawerOverlay.Visibility = Visibility.Collapsed;
             _activeDrawerPanel = null;
             DrawerPanelContent.BeginAnimation(OpacityProperty, null);
+            DrawerMorphImage.BeginAnimation(OpacityProperty, null);
             DrawerPanelContent.Opacity = 0;
+            DrawerMorphImage.Opacity = 0;
+            DrawerMorphImage.Source = null;
 
             DrawerScale.BeginAnimation(ScaleTransform.ScaleXProperty, null);
             DrawerScale.BeginAnimation(ScaleTransform.ScaleYProperty, null);
             DrawerTranslate.BeginAnimation(TranslateTransform.XProperty, null);
             DrawerTranslate.BeginAnimation(TranslateTransform.YProperty, null);
+            DrawerWobbleRotate.BeginAnimation(RotateTransform.AngleProperty, null);
+            DrawerWobbleTranslate.BeginAnimation(TranslateTransform.YProperty, null);
             DrawerScale.ScaleX = 1;
             DrawerScale.ScaleY = 1;
             DrawerTranslate.X = 0;
             DrawerTranslate.Y = 0;
+            DrawerWobbleRotate.Angle = 0;
+            DrawerWobbleTranslate.Y = 0;
+            RestoreDrawerSourceButton();
         };
 
         DrawerScale.BeginAnimation(ScaleTransform.ScaleXProperty, closeScaleX);
@@ -541,11 +706,12 @@ public partial class MainWindow : Window
             });
         DrawerBackdrop.BeginAnimation(
             OpacityProperty,
-            new DoubleAnimation(DrawerBackdrop.Opacity, 0, duration)
+            new DoubleAnimation(DrawerBackdrop.Opacity, 0, TimeSpan.FromMilliseconds(470))
             {
                 EasingFunction = new CubicEase { EasingMode = EasingMode.EaseInOut }
             });
 
+        PlayDrawerWobble(isClosing: true);
         SetTopNavigationState(string.Empty);
     }
 

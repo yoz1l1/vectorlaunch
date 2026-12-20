@@ -311,10 +311,15 @@
                 <Border.RenderTransform>
                     <TransformGroup>
                         <ScaleTransform x:Name="DrawerScale" ScaleX="1" ScaleY="1" />
+                        <RotateTransform x:Name="DrawerWobbleRotate" Angle="0" />
+                        <TranslateTransform x:Name="DrawerWobbleTranslate" X="0" Y="0" />
                         <TranslateTransform x:Name="DrawerTranslate" X="0" Y="0" />
                     </TransformGroup>
                 </Border.RenderTransform>
-                <Grid x:Name="DrawerPanelContent" Margin="20" Opacity="0">
+                <Grid ClipToBounds="True">
+                    <Image x:Name="DrawerMorphImage" Stretch="Fill" Opacity="0"
+                           IsHitTestVisible="False" />
+                    <Grid x:Name="DrawerPanelContent" Margin="20" Opacity="0">
                     <Grid.RowDefinitions>
                         <RowDefinition Height="76" />
                         <RowDefinition Height="*" />
@@ -682,6 +687,7 @@
                                 </Border>
                             </StackPanel>
                         </ScrollViewer>
+                    </Grid>
                     </Grid>
                 </Grid>
             </Border>
