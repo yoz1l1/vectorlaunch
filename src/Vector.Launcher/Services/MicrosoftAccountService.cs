@@ -1,3 +1,4 @@
+using System.IO;
 using CmlLib.Core.Auth;
 using CmlLib.Core.Auth.Microsoft;
 
