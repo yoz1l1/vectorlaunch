@@ -8,6 +8,7 @@ using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
 using System.Windows.Media.Imaging;
+using System.Windows.Shapes;
 using System.Windows.Threading;
 using Microsoft.Win32;
 using Vector.Launcher.Models;
@@ -53,10 +54,22 @@ public partial class MainWindow : Window
     private ContentPresenter? _drawerSourcePresenter;
     private double _drawerSourceButtonOpacity = 1;
     private double _drawerSourcePresenterOpacity = 1;
-    private double _drawerOriginScaleX = 0.12;
-    private double _drawerOriginScaleY = 0.06;
-    private double _drawerOriginOffsetX;
-    private double _drawerOriginOffsetY;
+    private bool _drawerMorphRenderingSubscribed;
+    private bool _drawerMorphClosing;
+    private bool _drawerMorphBlendStarted;
+    private TimeSpan _drawerMorphStartTime;
+    private TimeSpan _drawerMorphDuration;
+    private Point _drawerSourceCenter;
+    private Point _drawerTargetCenter;
+    private Size _drawerSourceSize;
+    private Size _drawerTargetSize;
+    private Point _drawerMorphFromCenter;
+    private Point _drawerMorphToCenter;
+    private Size _drawerMorphFromSize;
+    private Size _drawerMorphToSize;
+    private double _drawerLiquidRotation;
+    private double _drawerMorphFromRotation;
+    private double _drawerMorphToRotation;
     private TimeSpan _lastRenderingTime;
     private BitmapSource? _wallpaperOriginalBitmap;
     private DispatcherTimer? _wallpaperPreviewTimer;
@@ -88,6 +101,9 @@ public partial class MainWindow : Window
         {
             if (_renderSubscribed)
                 CompositionTarget.Rendering -= MagneticRender;
+
+            if (_drawerMorphRenderingSubscribed)
+                CompositionTarget.Rendering -= DrawerLiquidMorph_Rendering;
 
             _audioService?.Dispose();
         };
@@ -307,16 +323,16 @@ public partial class MainWindow : Window
 
         if (presenter is null)
         {
-            StartupLog.Write("Не удалось найти визуальный слой текста вкладки; переход будет запущен без предварительного затухания.");
+            StartupLog.Write("Не удалось найти визуальный слой текста вкладки; открываю меню без отдельного затухания подписи.");
             BeginDrawerMorph(sourceButton);
             return;
         }
 
-        // First remove only the label/icon. The tab's colored shell remains in place.
+        // Hide the label first while the tab itself stays completely still.
         var fadeLabel = new DoubleAnimation(
             presenter.Opacity,
             0,
-            TimeSpan.FromMilliseconds(85))
+            TimeSpan.FromMilliseconds(90))
         {
             EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
         };
@@ -337,112 +353,109 @@ public partial class MainWindow : Window
         if (!_isDrawerOpen)
             return;
 
-        // Snapshot the now-empty tab shell. It becomes the first frame of the liquid surface.
-        var tabSnapshot = CaptureButtonSnapshot(sourceButton);
-        sourceButton.Opacity = 0;
-
-        DrawerScale.BeginAnimation(ScaleTransform.ScaleXProperty, null);
-        DrawerScale.BeginAnimation(ScaleTransform.ScaleYProperty, null);
-        DrawerTravel.BeginAnimation(TranslateTransform.XProperty, null);
-        DrawerTravel.BeginAnimation(TranslateTransform.YProperty, null);
-        DrawerWobbleRotate.BeginAnimation(RotateTransform.AngleProperty, null);
-        DrawerWobbleTranslate.BeginAnimation(TranslateTransform.YProperty, null);
-        DrawerPanelContent.BeginAnimation(OpacityProperty, null);
-        DrawerMorphImage.BeginAnimation(OpacityProperty, null);
-
-        DrawerPanelContent.Opacity = 0;
-        DrawerMorphImage.Source = tabSnapshot;
-        DrawerMorphImage.Opacity = 1;
-        DrawerBackdrop.Opacity = 0;
-
         DrawerOverlay.UpdateLayout();
         DrawerCanvas.UpdateLayout();
 
-        // The panel's untransformed center is placed at the exact center of the overlay.
-        var panelWidth = Math.Min(590, Math.Max(1, DrawerOverlay.ActualWidth - 68));
-        var panelHeight = Math.Min(690, Math.Max(1, DrawerOverlay.ActualHeight - 48));
-        DrawerMotionHost.Width = panelWidth;
-        DrawerMotionHost.Height = panelHeight;
-        DrawerMotionHost.Opacity = 1;
-        Canvas.SetLeft(DrawerMotionHost, (DrawerOverlay.ActualWidth - panelWidth) / 2d);
-        Canvas.SetTop(DrawerMotionHost, (DrawerOverlay.ActualHeight - panelHeight) / 2d);
-        DrawerMotionHost.UpdateLayout();
-        DrawerPanel.UpdateLayout();
+        // Measure the tab and the canvas in the same root space, including button transforms.
+        var sourceBoundsInRoot = sourceButton
+            .TransformToAncestor(MainRoot)
+            .TransformBounds(new Rect(0, 0, sourceButton.ActualWidth, sourceButton.ActualHeight));
+        var canvasOriginInRoot = DrawerCanvas
+            .TransformToAncestor(MainRoot)
+            .Transform(new Point(0, 0));
 
-        var sourceCenter = sourceButton.TranslatePoint(
-            new Point(sourceButton.ActualWidth / 2d, sourceButton.ActualHeight / 2d),
-            DrawerCanvas);
-        var targetCenter = new Point(
-            DrawerOverlay.ActualWidth / 2d,
-            DrawerOverlay.ActualHeight / 2d);
+        var sourceBounds = new Rect(
+            sourceBoundsInRoot.X - canvasOriginInRoot.X,
+            sourceBoundsInRoot.Y - canvasOriginInRoot.Y,
+            sourceBoundsInRoot.Width,
+            sourceBoundsInRoot.Height);
 
-        // Travel and scale are deliberately separate: scaling can never bend the route upward.
-        _drawerOriginOffsetX = sourceCenter.X - targetCenter.X;
-        _drawerOriginOffsetY = sourceCenter.Y - targetCenter.Y;
-        _drawerOriginScaleX = Math.Clamp(sourceButton.ActualWidth / panelWidth, 0.04, 1);
-        _drawerOriginScaleY = Math.Clamp(sourceButton.ActualHeight / panelHeight, 0.04, 1);
+        _drawerSourceCenter = new Point(
+            sourceBounds.Left + sourceBounds.Width / 2d,
+            sourceBounds.Top + sourceBounds.Height / 2d);
+        _drawerSourceSize = new Size(
+            Math.Max(1, sourceBounds.Width),
+            Math.Max(1, sourceBounds.Height));
 
-        DrawerScale.ScaleX = _drawerOriginScaleX;
-        DrawerScale.ScaleY = _drawerOriginScaleY;
-        DrawerTravel.X = _drawerOriginOffsetX;
-        DrawerTravel.Y = _drawerOriginOffsetY;
-        DrawerWobbleRotate.Angle = 0;
-        DrawerWobbleTranslate.Y = 0;
+        _drawerTargetSize = new Size(
+            Math.Min(590, Math.Max(1, DrawerCanvas.ActualWidth - 68)),
+            Math.Min(690, Math.Max(1, DrawerCanvas.ActualHeight - 48)));
+        _drawerTargetCenter = new Point(
+            DrawerCanvas.ActualWidth / 2d,
+            DrawerCanvas.ActualHeight / 2d);
+
+        DrawerMotionHost.Width = _drawerTargetSize.Width;
+        DrawerMotionHost.Height = _drawerTargetSize.Height;
+        Canvas.SetLeft(DrawerMotionHost, _drawerTargetCenter.X - _drawerTargetSize.Width / 2d);
+        Canvas.SetTop(DrawerMotionHost, _drawerTargetCenter.Y - _drawerTargetSize.Height / 2d);
+        DrawerMotionHost.Opacity = 0;
+        DrawerMotionHost.IsHitTestVisible = false;
+        DrawerPanelContent.BeginAnimation(OpacityProperty, null);
+        DrawerPanelContent.Opacity = 0;
+
+        DrawerLiquidShape.BeginAnimation(OpacityProperty, null);
+        DrawerLiquidShape.Width = _drawerSourceSize.Width;
+        DrawerLiquidShape.Height = _drawerSourceSize.Height;
+        Canvas.SetLeft(DrawerLiquidShape, _drawerSourceCenter.X - _drawerSourceSize.Width / 2d);
+        Canvas.SetTop(DrawerLiquidShape, _drawerSourceCenter.Y - _drawerSourceSize.Height / 2d);
+        DrawerLiquidShape.Data = CreateLiquidMorphGeometry(0);
+
+        var directionX = _drawerTargetCenter.X - _drawerSourceCenter.X;
+        var directionY = _drawerTargetCenter.Y - _drawerSourceCenter.Y;
+        _drawerLiquidRotation = Math.Atan2(directionY, directionX) * 180d / Math.PI + 90d;
+        DrawerLiquidRotate.Angle = _drawerLiquidRotation;
+
+        var sourceColor = sourceButton.Background is SolidColorBrush sourceBrush
+            ? sourceBrush.Color
+            : Color.FromRgb(21, 23, 32);
+        var liquidFill = new SolidColorBrush(sourceColor);
+        liquidFill.BeginAnimation(
+            SolidColorBrush.ColorProperty,
+            new ColorAnimation(
+                sourceColor,
+                Color.FromArgb(240, 22, 24, 36),
+                TimeSpan.FromMilliseconds(260))
+            {
+                EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
+            });
+        DrawerLiquidShape.Fill = liquidFill;
+
+        var sourceStroke = sourceButton.BorderBrush is SolidColorBrush borderBrush
+            ? borderBrush.Color
+            : Color.FromArgb(66, 255, 255, 255);
+        var liquidStroke = new SolidColorBrush(sourceStroke);
+        liquidStroke.BeginAnimation(
+            SolidColorBrush.ColorProperty,
+            new ColorAnimation(
+                sourceStroke,
+                Color.FromArgb(66, 255, 255, 255),
+                TimeSpan.FromMilliseconds(300))
+            {
+                EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
+            });
+        DrawerLiquidShape.Stroke = liquidStroke;
+        DrawerLiquidShape.Opacity = 1;
+
+        // Hide the original control only after the liquid shell is in its first frame.
+        sourceButton.Opacity = 0;
+        DrawerBackdrop.Opacity = 0;
         DrawerBackdrop.IsHitTestVisible = true;
-
-        var duration = TimeSpan.FromMilliseconds(470);
-        var easing = new CubicEase { EasingMode = EasingMode.EaseInOut };
-
-        // Expand like a drop: stretch, briefly overshoot, then settle.
-        var scaleX = CreateDropScaleAnimation(
-            _drawerOriginScaleX, 1.035, 1, duration);
-        scaleX.Completed += (_, _) =>
-        {
-            if (_isDrawerOpen)
-                _isDrawerAnimating = false;
-        };
-        DrawerScale.BeginAnimation(ScaleTransform.ScaleXProperty, scaleX);
-        DrawerScale.BeginAnimation(
-            ScaleTransform.ScaleYProperty,
-            CreateDropScaleAnimation(_drawerOriginScaleY, 1.018, 1, duration));
-
-        DrawerTravel.BeginAnimation(
-            TranslateTransform.XProperty,
-            new DoubleAnimation(_drawerOriginOffsetX, 0, duration)
-            {
-                EasingFunction = easing
-            });
-        DrawerTravel.BeginAnimation(
-            TranslateTransform.YProperty,
-            new DoubleAnimation(_drawerOriginOffsetY, 0, duration)
-            {
-                EasingFunction = easing
-            });
         DrawerBackdrop.BeginAnimation(
             OpacityProperty,
-            new DoubleAnimation(0, 0.76, TimeSpan.FromMilliseconds(390))
+            new DoubleAnimation(0, 0.76, TimeSpan.FromMilliseconds(380))
             {
                 EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
             });
 
-        // Fade the snapshot only after the morph has visibly started.
-        DrawerMorphImage.BeginAnimation(
-            OpacityProperty,
-            new DoubleAnimation(1, 0, TimeSpan.FromMilliseconds(250))
-            {
-                BeginTime = TimeSpan.FromMilliseconds(115),
-                EasingFunction = new CubicEase { EasingMode = EasingMode.EaseIn }
-            });
-        DrawerPanelContent.BeginAnimation(
-            OpacityProperty,
-            new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(270))
-            {
-                BeginTime = TimeSpan.FromMilliseconds(135),
-                EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
-            });
-
-        PlayDrawerWobble(isClosing: false);
-        AnimatePanelIn(_activeDrawerPanel!);
+        StartDrawerLiquidAnimation(
+            closing: false,
+            fromCenter: _drawerSourceCenter,
+            toCenter: _drawerTargetCenter,
+            fromSize: _drawerSourceSize,
+            toSize: _drawerTargetSize,
+            fromRotation: _drawerLiquidRotation,
+            toRotation: 0,
+            duration: TimeSpan.FromMilliseconds(455));
     }
 
     private void SwitchDrawerPage(string page)
@@ -557,24 +570,87 @@ public partial class MainWindow : Window
             CloseDrawer();
     }
 
-    private static BitmapSource CaptureButtonSnapshot(Button button)
-    {
-        if (button.ActualWidth <= 0 || button.ActualHeight <= 0)
-            throw new InvalidOperationException("The selected navigation tab has no renderable size.");
+    private static readonly Point[] LiquidDropControlPoints =
+    [
+        new Point(0.5, 0),
+        new Point(0.58, 0.01),
+        new Point(0.65, 0.04),
+        new Point(0.68, 0.08),
+        new Point(0.77, 0.12),
+        new Point(0.85, 0.18),
+        new Point(0.88, 0.22),
+        new Point(0.98, 0.34),
+        new Point(1, 0.42),
+        new Point(0.98, 0.5),
+        new Point(0.96, 0.58),
+        new Point(0.95, 0.7),
+        new Point(0.88, 0.78),
+        new Point(0.85, 0.82),
+        new Point(0.77, 0.88),
+        new Point(0.68, 0.92),
+        new Point(0.61, 0.98),
+        new Point(0.56, 1),
+        new Point(0.5, 1),
+        new Point(0.44, 1),
+        new Point(0.39, 0.98),
+        new Point(0.32, 0.92),
+        new Point(0.23, 0.88),
+        new Point(0.15, 0.82),
+        new Point(0.12, 0.78),
+        new Point(0.05, 0.7),
+        new Point(0, 0.58),
+        new Point(0.02, 0.5),
+        new Point(0, 0.42),
+        new Point(0.04, 0.34),
+        new Point(0.12, 0.22),
+        new Point(0.15, 0.18),
+        new Point(0.23, 0.12),
+        new Point(0.32, 0.08),
+        new Point(0.35, 0.04),
+        new Point(0.42, 0.01),
+        new Point(0.5, 0)
+    ];
 
-        var dpi = VisualTreeHelper.GetDpi(button);
-        var pixelWidth = Math.Max(1, (int)Math.Ceiling(button.ActualWidth * dpi.DpiScaleX));
-        var pixelHeight = Math.Max(1, (int)Math.Ceiling(button.ActualHeight * dpi.DpiScaleY));
-        var bitmap = new RenderTargetBitmap(
-            pixelWidth,
-            pixelHeight,
-            dpi.PixelsPerInchX,
-            dpi.PixelsPerInchY,
-            PixelFormats.Pbgra32);
-        bitmap.Render(button);
-        bitmap.Freeze();
-        return bitmap;
-    }
+    private static readonly Point[] LiquidPanelControlPoints =
+    [
+        new Point(0.5, 0),
+        new Point(0.65, 0),
+        new Point(0.8, 0),
+        new Point(0.95, 0),
+        new Point(0.977614, 0),
+        new Point(1, 0.022386),
+        new Point(1, 0.05),
+        new Point(1, 0.18),
+        new Point(1, 0.32),
+        new Point(1, 0.5),
+        new Point(1, 0.68),
+        new Point(1, 0.82),
+        new Point(1, 0.95),
+        new Point(1, 0.977614),
+        new Point(0.977614, 1),
+        new Point(0.95, 1),
+        new Point(0.8, 1),
+        new Point(0.65, 1),
+        new Point(0.5, 1),
+        new Point(0.35, 1),
+        new Point(0.2, 1),
+        new Point(0.05, 1),
+        new Point(0.022386, 1),
+        new Point(0, 0.977614),
+        new Point(0, 0.95),
+        new Point(0, 0.82),
+        new Point(0, 0.68),
+        new Point(0, 0.5),
+        new Point(0, 0.32),
+        new Point(0, 0.18),
+        new Point(0, 0.05),
+        new Point(0, 0.022386),
+        new Point(0.022386, 0),
+        new Point(0.05, 0),
+        new Point(0.2, 0),
+        new Point(0.35, 0),
+        new Point(0.5, 0)
+    ];
 
     private void RestoreDrawerSourceButton()
     {
@@ -592,110 +668,212 @@ public partial class MainWindow : Window
         }
     }
 
-    private static DoubleAnimationUsingKeyFrames CreateDropScaleAnimation(
-        double from,
-        double overshoot,
-        double to,
-        TimeSpan duration)
+    private static Geometry CreateLiquidMorphGeometry(double progress)
     {
-        var animation = new DoubleAnimationUsingKeyFrames
-        {
-            Duration = duration,
-            FillBehavior = FillBehavior.HoldEnd
-        };
-        animation.KeyFrames.Add(new LinearDoubleKeyFrame(
-            from,
-            KeyTime.FromTimeSpan(TimeSpan.Zero)));
-        animation.KeyFrames.Add(new EasingDoubleKeyFrame(
-            overshoot,
-            KeyTime.FromTimeSpan(TimeSpan.FromMilliseconds(duration.TotalMilliseconds - 65)))
-        {
-            EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
-        });
-        animation.KeyFrames.Add(new EasingDoubleKeyFrame(
-            to,
-            KeyTime.FromTimeSpan(duration))
-        {
-            EasingFunction = new CubicEase { EasingMode = EasingMode.EaseInOut }
-        });
-        return animation;
-    }
+        progress = Math.Clamp(progress, 0, 1);
+        var points = new Point[LiquidDropControlPoints.Length];
 
-    private static DoubleAnimationUsingKeyFrames CreateDampedWobble(
-        TimeSpan duration,
-        params (double Value, int AtMilliseconds)[] keyframes)
-    {
-        var animation = new DoubleAnimationUsingKeyFrames
+        for (var index = 0; index < points.Length; index++)
         {
-            Duration = duration,
-            FillBehavior = FillBehavior.Stop
-        };
-
-        foreach (var frame in keyframes)
-        {
-            animation.KeyFrames.Add(new EasingDoubleKeyFrame(
-                frame.Value,
-                KeyTime.FromTimeSpan(TimeSpan.FromMilliseconds(frame.AtMilliseconds)))
-            {
-                EasingFunction = new SineEase { EasingMode = EasingMode.EaseOut }
-            });
+            var from = LiquidDropControlPoints[index];
+            var to = LiquidPanelControlPoints[index];
+            points[index] = new Point(
+                from.X + (to.X - from.X) * progress,
+                from.Y + (to.Y - from.Y) * progress);
         }
 
-        return animation;
+        var figure = new PathFigure
+        {
+            StartPoint = points[0],
+            IsClosed = true,
+            IsFilled = true
+        };
+
+        for (var index = 1; index < points.Length; index += 3)
+        {
+            figure.Segments.Add(new BezierSegment(
+                points[index],
+                points[index + 1],
+                points[index + 2],
+                true));
+        }
+
+        var geometry = new PathGeometry();
+        geometry.Figures.Add(figure);
+        return geometry;
     }
 
-    private void PlayDrawerWobble(bool isClosing)
+    private void StartDrawerLiquidAnimation(
+        bool closing,
+        Point fromCenter,
+        Point toCenter,
+        Size fromSize,
+        Size toSize,
+        double fromRotation,
+        double toRotation,
+        TimeSpan duration)
     {
-        DrawerWobbleRotate.BeginAnimation(RotateTransform.AngleProperty, null);
-        DrawerWobbleTranslate.BeginAnimation(TranslateTransform.YProperty, null);
-        DrawerWobbleRotate.Angle = 0;
-        DrawerWobbleTranslate.Y = 0;
+        if (_drawerMorphRenderingSubscribed)
+            CompositionTarget.Rendering -= DrawerLiquidMorph_Rendering;
 
-        var duration = TimeSpan.FromMilliseconds(350);
-        if (isClosing)
+        _drawerMorphClosing = closing;
+        _drawerMorphBlendStarted = false;
+        _drawerMorphStartTime = TimeSpan.Zero;
+        _drawerMorphDuration = duration;
+        _drawerMorphFromCenter = fromCenter;
+        _drawerMorphToCenter = toCenter;
+        _drawerMorphFromSize = fromSize;
+        _drawerMorphToSize = toSize;
+        _drawerMorphFromRotation = fromRotation;
+        _drawerMorphToRotation = toRotation;
+
+        CompositionTarget.Rendering += DrawerLiquidMorph_Rendering;
+        _drawerMorphRenderingSubscribed = true;
+    }
+
+    private void DrawerLiquidMorph_Rendering(object? sender, EventArgs e)
+    {
+        if (e is not RenderingEventArgs args)
+            return;
+
+        if (_drawerMorphStartTime == TimeSpan.Zero)
+            _drawerMorphStartTime = args.RenderingTime;
+
+        var elapsed = args.RenderingTime - _drawerMorphStartTime;
+        var progress = Math.Clamp(
+            elapsed.TotalMilliseconds / Math.Max(1, _drawerMorphDuration.TotalMilliseconds),
+            0d,
+            1d);
+
+        // A single interpolation parameter controls both axes: the centre cannot arc or jump.
+        var eased = _drawerMorphClosing
+            ? progress * progress * (3d - 2d * progress)
+            : 1d - Math.Pow(1d - progress, 2.55d);
+
+        var center = new Point(
+            Lerp(_drawerMorphFromCenter.X, _drawerMorphToCenter.X, eased),
+            Lerp(_drawerMorphFromCenter.Y, _drawerMorphToCenter.Y, eased));
+
+        // Briefly swell the shape like a drop, then let it settle into a menu.
+        var swell = Math.Sin(Math.PI * progress) * Math.Exp(-2.0 * progress);
+        var width = Lerp(_drawerMorphFromSize.Width, _drawerMorphToSize.Width, eased) *
+                    (1d + 0.055d * swell);
+        var height = Lerp(_drawerMorphFromSize.Height, _drawerMorphToSize.Height, eased) *
+                     (1d + 0.115d * swell);
+
+        DrawerLiquidShape.Width = Math.Max(1, width);
+        DrawerLiquidShape.Height = Math.Max(1, height);
+        Canvas.SetLeft(DrawerLiquidShape, center.X - width / 2d);
+        Canvas.SetTop(DrawerLiquidShape, center.Y - height / 2d);
+
+        var shapeProgress = _drawerMorphClosing ? 1d - eased : eased;
+        DrawerLiquidShape.Data = CreateLiquidMorphGeometry(shapeProgress);
+        DrawerLiquidRotate.Angle = Lerp(
+            _drawerMorphFromRotation,
+            _drawerMorphToRotation,
+            eased);
+
+        if (!_drawerMorphClosing && !_drawerMorphBlendStarted && progress >= 0.76d)
+            BeginDrawerPanelBlend(opening: true);
+
+        if (progress < 1d)
+            return;
+
+        CompositionTarget.Rendering -= DrawerLiquidMorph_Rendering;
+        _drawerMorphRenderingSubscribed = false;
+
+        DrawerLiquidShape.BeginAnimation(UIElement.OpacityProperty, null);
+        DrawerLiquidShape.Opacity = 0;
+        DrawerLiquidShape.Width = _drawerTargetSize.Width;
+        DrawerLiquidShape.Height = _drawerTargetSize.Height;
+        Canvas.SetLeft(
+            DrawerLiquidShape,
+            _drawerTargetCenter.X - _drawerTargetSize.Width / 2d);
+        Canvas.SetTop(
+            DrawerLiquidShape,
+            _drawerTargetCenter.Y - _drawerTargetSize.Height / 2d);
+        DrawerLiquidShape.Data = CreateLiquidMorphGeometry(1);
+        DrawerLiquidRotate.Angle = 0;
+
+        if (_drawerMorphClosing)
         {
-            DrawerWobbleRotate.BeginAnimation(
-                RotateTransform.AngleProperty,
-                CreateDampedWobble(
-                    duration,
-                    (-0.62, 55),
-                    (0.36, 125),
-                    (-0.19, 215),
-                    (0.07, 295),
-                    (0, 350)));
-            DrawerWobbleTranslate.BeginAnimation(
-                TranslateTransform.YProperty,
-                CreateDampedWobble(
-                    duration,
-                    (1.45, 55),
-                    (-0.78, 125),
-                    (0.36, 215),
-                    (-0.12, 295),
-                    (0, 350)));
+            DrawerOverlay.Visibility = Visibility.Collapsed;
+            DrawerBackdrop.IsHitTestVisible = false;
+            DrawerMotionHost.IsHitTestVisible = false;
+            DrawerMotionHost.BeginAnimation(UIElement.OpacityProperty, null);
+            DrawerPanelContent.BeginAnimation(OpacityProperty, null);
+            DrawerMotionHost.Opacity = 0;
+            DrawerPanelContent.Opacity = 0;
+            RestoreDrawerSourceButton();
+            _activeDrawerPanel = null;
         }
         else
         {
-            var rotation = CreateDampedWobble(
-                duration,
-                (0.58, 55),
-                (-0.34, 125),
-                (0.18, 215),
-                (-0.06, 295),
-                (0, 350));
-            rotation.BeginTime = TimeSpan.FromMilliseconds(65);
-            DrawerWobbleRotate.BeginAnimation(RotateTransform.AngleProperty, rotation);
+            DrawerMotionHost.BeginAnimation(UIElement.OpacityProperty, null);
+            DrawerPanelContent.BeginAnimation(OpacityProperty, null);
+            DrawerMotionHost.Opacity = 1;
+            DrawerPanelContent.Opacity = 1;
+            DrawerMotionHost.IsHitTestVisible = true;
+        }
 
-            var vertical = CreateDampedWobble(
-                duration,
-                (1.35, 55),
-                (-0.72, 125),
-                (0.32, 215),
-                (-0.10, 295),
-                (0, 350));
-            vertical.BeginTime = TimeSpan.FromMilliseconds(65);
-            DrawerWobbleTranslate.BeginAnimation(TranslateTransform.YProperty, vertical);
+        _isDrawerAnimating = false;
+    }
+
+    private void BeginDrawerPanelBlend(bool opening)
+    {
+        if (_drawerMorphBlendStarted)
+            return;
+
+        _drawerMorphBlendStarted = true;
+        if (opening)
+        {
+            DrawerMotionHost.IsHitTestVisible = true;
+            DrawerMotionHost.BeginAnimation(
+                UIElement.OpacityProperty,
+                new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(145))
+                {
+                    EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
+                });
+            DrawerPanelContent.BeginAnimation(
+                OpacityProperty,
+                new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(175))
+                {
+                    BeginTime = TimeSpan.FromMilliseconds(25),
+                    EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
+                });
+            DrawerLiquidShape.BeginAnimation(
+                UIElement.OpacityProperty,
+                new DoubleAnimation(1, 0, TimeSpan.FromMilliseconds(155))
+                {
+                    EasingFunction = new CubicEase { EasingMode = EasingMode.EaseIn }
+                });
+        }
+        else
+        {
+            DrawerMotionHost.IsHitTestVisible = false;
+            DrawerMotionHost.BeginAnimation(
+                UIElement.OpacityProperty,
+                new DoubleAnimation(DrawerMotionHost.Opacity, 0, TimeSpan.FromMilliseconds(105))
+                {
+                    EasingFunction = new CubicEase { EasingMode = EasingMode.EaseIn }
+                });
+            DrawerPanelContent.BeginAnimation(
+                OpacityProperty,
+                new DoubleAnimation(DrawerPanelContent.Opacity, 0, TimeSpan.FromMilliseconds(95))
+                {
+                    EasingFunction = new CubicEase { EasingMode = EasingMode.EaseIn }
+                });
+            DrawerLiquidShape.BeginAnimation(
+                UIElement.OpacityProperty,
+                new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(115))
+                {
+                    EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
+                });
         }
     }
+
+    private static double Lerp(double from, double to, double progress) =>
+        from + (to - from) * progress;
 
     private void CloseDrawer()
     {
@@ -704,86 +882,40 @@ public partial class MainWindow : Window
 
         _isDrawerOpen = false;
         _isDrawerAnimating = true;
-        var duration = TimeSpan.FromMilliseconds(455);
+        DrawerBackdrop.IsHitTestVisible = false;
 
-        // Bring the blank source-tab shell back before the panel pinches down.
-        DrawerMorphImage.BeginAnimation(OpacityProperty, null);
-        DrawerMorphImage.BeginAnimation(
+        // Reverse the same liquid morph from the panel centre back to the exact tab centre.
+        DrawerLiquidShape.BeginAnimation(UIElement.OpacityProperty, null);
+        DrawerLiquidShape.Width = _drawerTargetSize.Width;
+        DrawerLiquidShape.Height = _drawerTargetSize.Height;
+        Canvas.SetLeft(
+            DrawerLiquidShape,
+            _drawerTargetCenter.X - _drawerTargetSize.Width / 2d);
+        Canvas.SetTop(
+            DrawerLiquidShape,
+            _drawerTargetCenter.Y - _drawerTargetSize.Height / 2d);
+        DrawerLiquidShape.Data = CreateLiquidMorphGeometry(1);
+        DrawerLiquidShape.Opacity = 0;
+
+        DrawerBackdrop.BeginAnimation(
             OpacityProperty,
-            new DoubleAnimation(DrawerMorphImage.Opacity, 1, TimeSpan.FromMilliseconds(105))
-            {
-                EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
-            });
-        DrawerPanelContent.BeginAnimation(
-            OpacityProperty,
-            new DoubleAnimation(DrawerPanelContent.Opacity, 0, TimeSpan.FromMilliseconds(115))
+            new DoubleAnimation(DrawerBackdrop.Opacity, 0, TimeSpan.FromMilliseconds(370))
             {
                 EasingFunction = new CubicEase { EasingMode = EasingMode.EaseIn }
             });
 
-        var closeScaleX = CreateDropScaleAnimation(
-            DrawerScale.ScaleX, Math.Max(_drawerOriginScaleX * 0.96, 0.02), _drawerOriginScaleX, duration);
-        closeScaleX.Completed += (_, _) =>
-        {
-            if (_isDrawerOpen)
-                return;
+        _drawerMorphBlendStarted = false;
+        BeginDrawerPanelBlend(opening: false);
+        StartDrawerLiquidAnimation(
+            closing: true,
+            fromCenter: _drawerTargetCenter,
+            toCenter: _drawerSourceCenter,
+            fromSize: _drawerTargetSize,
+            toSize: _drawerSourceSize,
+            fromRotation: 0,
+            toRotation: _drawerLiquidRotation,
+            duration: TimeSpan.FromMilliseconds(410));
 
-            DrawerOverlay.Visibility = Visibility.Collapsed;
-            DrawerBackdrop.IsHitTestVisible = false;
-            _activeDrawerPanel = null;
-            DrawerPanelContent.BeginAnimation(OpacityProperty, null);
-            DrawerMorphImage.BeginAnimation(OpacityProperty, null);
-            DrawerPanelContent.Opacity = 0;
-            DrawerMorphImage.Opacity = 0;
-            DrawerMorphImage.Source = null;
-
-            DrawerScale.BeginAnimation(ScaleTransform.ScaleXProperty, null);
-            DrawerScale.BeginAnimation(ScaleTransform.ScaleYProperty, null);
-            DrawerTravel.BeginAnimation(TranslateTransform.XProperty, null);
-            DrawerTravel.BeginAnimation(TranslateTransform.YProperty, null);
-            DrawerWobbleRotate.BeginAnimation(RotateTransform.AngleProperty, null);
-            DrawerWobbleTranslate.BeginAnimation(TranslateTransform.YProperty, null);
-            DrawerScale.ScaleX = 1;
-            DrawerScale.ScaleY = 1;
-            DrawerTravel.X = 0;
-            DrawerTravel.Y = 0;
-            DrawerWobbleRotate.Angle = 0;
-            DrawerWobbleTranslate.Y = 0;
-            DrawerMotionHost.Width = 590;
-            DrawerMotionHost.Height = 690;
-            DrawerMotionHost.Opacity = 0;
-            Canvas.SetLeft(DrawerMotionHost, 0);
-            Canvas.SetTop(DrawerMotionHost, 0);
-            RestoreDrawerSourceButton();
-            _isDrawerAnimating = false;
-        };
-
-        DrawerScale.BeginAnimation(ScaleTransform.ScaleXProperty, closeScaleX);
-        DrawerScale.BeginAnimation(
-            ScaleTransform.ScaleYProperty,
-            CreateDropScaleAnimation(
-                DrawerScale.ScaleY, _drawerOriginScaleY * 1.045, _drawerOriginScaleY, duration));
-
-        DrawerTravel.BeginAnimation(
-            TranslateTransform.XProperty,
-            new DoubleAnimation(DrawerTravel.X, _drawerOriginOffsetX, duration)
-            {
-                EasingFunction = new CubicEase { EasingMode = EasingMode.EaseInOut }
-            });
-        DrawerTravel.BeginAnimation(
-            TranslateTransform.YProperty,
-            new DoubleAnimation(DrawerTravel.Y, _drawerOriginOffsetY, duration)
-            {
-                EasingFunction = new CubicEase { EasingMode = EasingMode.EaseInOut }
-            });
-        DrawerBackdrop.BeginAnimation(
-            OpacityProperty,
-            new DoubleAnimation(DrawerBackdrop.Opacity, 0, TimeSpan.FromMilliseconds(430))
-            {
-                EasingFunction = new CubicEase { EasingMode = EasingMode.EaseInOut }
-            });
-
-        PlayDrawerWobble(isClosing: true);
         SetTopNavigationState(string.Empty);
     }
 
