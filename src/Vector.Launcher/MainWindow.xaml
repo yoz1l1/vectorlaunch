@@ -12,7 +12,7 @@
         WindowStartupLocation="CenterScreen"
         Background="#080808"
         Foreground="{StaticResource TextBrush}"
-        FontFamily="Trebuchet MS"
+        FontFamily="pack://application:,,,/Vector.Launcher;component/Fonts/#Pixelify Sans"
         FontWeight="SemiBold"
         FontStyle="Normal"
         UseLayoutRounding="True"
@@ -62,6 +62,9 @@
                                     </ContentPresenter.Resources>
                                 </ContentPresenter>
                             </Border>
+                            <Border x:Name="ButtonInnerOutline" Margin="4"
+                                    BorderBrush="#171717" BorderThickness="1"
+                                    CornerRadius="17" Opacity="0" IsHitTestVisible="False" />
                             <Border x:Name="ButtonBottomGlow"
                                     Height="15" Margin="7,0,7,1"
                                     VerticalAlignment="Bottom"
@@ -81,6 +84,9 @@
                             </Border>
                         </Grid>
                         <ControlTemplate.Triggers>
+                            <Trigger Property="Tag" Value="PlayOutline">
+                                <Setter TargetName="ButtonInnerOutline" Property="Opacity" Value="1" />
+                            </Trigger>
                             <Trigger Property="IsMouseOver" Value="True">
                                 <Setter TargetName="ButtonShell" Property="BorderBrush" Value="#B0B0B0" />
                                 <Setter TargetName="ButtonShell" Property="Background" Value="#242424" />
@@ -137,8 +143,9 @@
             <Setter Property="Foreground" Value="#111111" />
             <Setter Property="Background" Value="#F0F0F0" />
             <Setter Property="BorderBrush" Value="#FFFFFF" />
+            <Setter Property="BorderThickness" Value="2" />
             <Setter Property="Padding" Value="24,14" />
-            <Setter Property="FontSize" Value="13" />
+            <Setter Property="FontSize" Value="18" />
         </Style>
 
         <Style x:Key="MagneticSecondaryButtonStyle" TargetType="Button" BasedOn="{StaticResource MagneticButtonBaseStyle}">
@@ -154,7 +161,7 @@
             <Setter Property="Background" Value="#171717" />
             <Setter Property="BorderBrush" Value="#2E2E2E" />
             <Setter Property="Padding" Value="10,9" />
-            <Setter Property="FontSize" Value="10" />
+            <Setter Property="FontSize" Value="12" />
         </Style>
 
         <Style x:Key="DrawerTextBoxStyle" TargetType="TextBox" BasedOn="{StaticResource DarkTextBoxStyle}">
@@ -310,21 +317,31 @@
                             <TextBlock Text="Профиль" />
                         </StackPanel>
                     </Button>
-                    <Button x:Name="TopPacksButton" Content="Сборки" Tag="Packs"
+                    <Button x:Name="TopPacksButton" Tag="Packs"
                             Style="{StaticResource MagneticTabButtonStyle}"
-                            Click="TopNavigation_Click" Margin="0,0,6,0" />
-                    <Button x:Name="TopAiButton" Content="AI" Tag="AI"
+                            Click="TopNavigation_Click" Margin="0,0,6,0">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="&#xE8B7;" FontFamily="Segoe MDL2 Assets" FontSize="13" Margin="0,0,6,0" />
+                            <TextBlock Text="Сборки" />
+                        </StackPanel>
+                    </Button>
+                    <Button x:Name="TopAiButton" Tag="AI"
                             Style="{StaticResource MagneticTabButtonStyle}"
-                            Click="TopNavigation_Click" Margin="0,0,6,0" />
+                            Click="TopNavigation_Click" Margin="0,0,6,0">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="&#xE8D4;" FontFamily="Segoe MDL2 Assets" FontSize="13" Margin="0,0,6,0" />
+                            <TextBlock Text="AI" />
+                        </StackPanel>
+                    </Button>
                     <Button x:Name="TopLookButton" Content="✎" Tag="Look"
                             Style="{StaticResource MagneticIconButtonStyle}"
                             Click="TopNavigation_Click" Margin="0,0,16,0"
                             ToolTip="Персонализация" />
-                    <Button Style="{StaticResource MagneticIconButtonStyle}" Content="—"
-                            FontSize="14" Width="30" Height="30" Margin="0,0,6,0"
+                    <Button Tag="RoundWindowButton" Style="{StaticResource MagneticIconButtonStyle}" Content="—"
+                            FontSize="14" Width="32" Height="32" Margin="0,0,6,0
                             Click="MinimizeWindow_Click" ToolTip="Свернуть" />
-                    <Button Style="{StaticResource MagneticIconButtonStyle}" Content="×"
-                            FontSize="16" Width="30" Height="30"
+                    <Button Tag="RoundWindowButton" Style="{StaticResource MagneticIconButtonStyle}" Content="×"
+                            FontSize="16" Width="32" Height="32"
                             Click="CloseWindow_Click" ToolTip="Закрыть" />
                 </StackPanel>
             </Grid>
@@ -343,10 +360,10 @@
                               Margin="0,0,0,10"
                               ToolTip="Версия Minecraft"
                               SelectionChanged="GameVersion_SelectionChanged" />
-                    <Button x:Name="PlayButton" Content="▶  Играть"
+                    <Button x:Name="PlayButton" Tag="PlayOutline" Content="▶  Играть"
                             Style="{StaticResource MagneticPrimaryButtonStyle}"
                             Width="252" Height="60" HorizontalAlignment="Stretch"
-                            FontSize="16" FontWeight="Bold"
+                            FontSize="18" FontWeight="Bold"
                             Click="Play_Click" />
                 </StackPanel>
             </Grid>
@@ -759,18 +776,18 @@
         <Canvas x:Name="CursorGlowCanvas" Panel.ZIndex="30"
                 IsHitTestVisible="False" Opacity="0" ClipToBounds="False"
                 HorizontalAlignment="Stretch" VerticalAlignment="Stretch">
-            <Ellipse x:Name="CursorGlowCore" Width="30" Height="22"
-                     Opacity="0.72" RenderTransformOrigin="0.5,0.5">
+            <Ellipse x:Name="CursorGlowCore" Width="40" Height="30"
+                     Opacity="0.78" RenderTransformOrigin="0.5,0.5">
                 <Ellipse.Fill>
                     <RadialGradientBrush>
-                        <GradientStop Color="#24FFFFFF" Offset="0" />
-                        <GradientStop Color="#12FFFFFF" Offset="0.48" />
+                        <GradientStop Color="#32FFFFFF" Offset="0" />
+                        <GradientStop Color="#1BFFFFFF" Offset="0.48" />
                         <GradientStop Color="#00FFFFFF" Offset="1" />
                     </RadialGradientBrush>
                 </Ellipse.Fill>
                 <Ellipse.Effect>
-                    <DropShadowEffect Color="#FFFFFF" BlurRadius="16"
-                                      ShadowDepth="0" Opacity="0.18" />
+                    <DropShadowEffect Color="#FFFFFF" BlurRadius="21"
+                                      ShadowDepth="0" Opacity="0.22" />
                 </Ellipse.Effect>
                 <Ellipse.RenderTransform>
                     <TransformGroup>

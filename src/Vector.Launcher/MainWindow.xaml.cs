@@ -364,33 +364,37 @@ public partial class MainWindow : Window
         if (!_isDrawerOpen)
             return;
 
+        // Reset hover magnetism so the morph begins at the tab resting centre.
+        if (_magneticStates.TryGetValue(sourceButton, out var magneticState))
+        {
+            magneticState.IsHovered = false;
+            magneticState.IsPressed = false;
+            magneticState.Scale.ScaleX = 1;
+            magneticState.Scale.ScaleY = 1;
+            magneticState.Translation.X = 0;
+            magneticState.Translation.Y = 0;
+            magneticState.TargetScaleX = 1;
+            magneticState.TargetScaleY = 1;
+            magneticState.TargetX = 0;
+            magneticState.TargetY = 0;
+            _movingMagneticStates.Remove(magneticState);
+        }
+
         DrawerOverlay.UpdateLayout();
         DrawerCanvas.UpdateLayout();
+        sourceButton.UpdateLayout();
 
-        // Measure the tab and the canvas in the same root space, including button transforms.
-        var sourceBoundsInRoot = sourceButton
-            .TransformToAncestor(MainRoot)
-            .TransformBounds(new Rect(0, 0, sourceButton.ActualWidth, sourceButton.ActualHeight));
-        var canvasOriginInRoot = DrawerCanvas
-            .TransformToAncestor(MainRoot)
-            .Transform(new Point(0, 0));
-
-        var sourceBounds = new Rect(
-            sourceBoundsInRoot.X - canvasOriginInRoot.X,
-            sourceBoundsInRoot.Y - canvasOriginInRoot.Y,
-            sourceBoundsInRoot.Width,
-            sourceBoundsInRoot.Height);
-
-        _drawerSourceCenter = new Point(
-            sourceBounds.Left + sourceBounds.Width / 2d,
-            sourceBounds.Top + sourceBounds.Height / 2d);
+        // Translate both points into the same Canvas coordinate system.
+        _drawerSourceCenter = sourceButton.TranslatePoint(
+            new Point(sourceButton.ActualWidth / 2d, sourceButton.ActualHeight / 2d),
+            DrawerCanvas);
         _drawerSourceSize = new Size(
-            Math.Max(1, sourceBounds.Width),
-            Math.Max(1, sourceBounds.Height));
-        // Squeeze the tab into a narrow, upright droplet before it flows to the centre.
+            Math.Max(1, sourceButton.ActualWidth),
+            Math.Max(1, sourceButton.ActualHeight));
+        // A clearly upright drop, narrow at the pointed top and round at the base.
         _drawerLiquidDropSize = new Size(
-            Math.Max(1, _drawerSourceSize.Width * 0.62d),
-            Math.Max(1, _drawerSourceSize.Height * 1.28d));
+            Math.Max(1, _drawerSourceSize.Width * 0.70d),
+            Math.Max(1, _drawerSourceSize.Height * 1.55d));
 
         _drawerTargetSize = new Size(
             Math.Min(590, Math.Max(1, DrawerCanvas.ActualWidth - 68)),
@@ -586,32 +590,29 @@ public partial class MainWindow : Window
     private static readonly Point[] LiquidDropControlPoints =
     [
         new Point(0.5, 0),
-        new Point(0.57, 0.05),
-        new Point(0.68, 0.12),
-        new Point(0.76, 0.20),
-        new Point(0.84, 0.28),
-        new Point(0.90, 0.39),
-        new Point(0.94, 0.49),
-        new Point(0.98, 0.61),
-        new Point(0.93, 0.75),
-        new Point(0.82, 0.86),
-        new Point(0.73, 0.95),
-        new Point(0.61, 1),
+        new Point(0.64, 0.03),
+        new Point(0.79, 0.15),
+        new Point(0.88, 0.29),
+        new Point(0.96, 0.41),
+        new Point(1, 0.54),
+        new Point(0.98, 0.67),
+        new Point(0.95, 0.82),
+        new Point(0.81, 0.94),
+        new Point(0.65, 0.99),
+        new Point(0.59, 1),
+        new Point(0.54, 1),
         new Point(0.5, 1),
-        new Point(0.39, 1),
-        new Point(0.27, 0.95),
-        new Point(0.18, 0.86),
-        new Point(0.07, 0.75),
-        new Point(0.02, 0.61),
-        new Point(0.06, 0.49),
-        new Point(0.10, 0.39),
-        new Point(0.16, 0.28),
-        new Point(0.24, 0.20),
-        new Point(0.28, 0.16),
-        new Point(0.3275, 0.1225),
-        new Point(0.37375, 0.08875),
-        new Point(0.42, 0.055),
-        new Point(0.465, 0.025),
+        new Point(0.46, 1),
+        new Point(0.41, 1),
+        new Point(0.35, 0.99),
+        new Point(0.19, 0.94),
+        new Point(0.05, 0.82),
+        new Point(0.02, 0.67),
+        new Point(0, 0.54),
+        new Point(0.04, 0.41),
+        new Point(0.12, 0.29),
+        new Point(0.21, 0.15),
+        new Point(0.36, 0.03),
         new Point(0.5, 0)
     ];
 
@@ -624,23 +625,20 @@ public partial class MainWindow : Window
         new Point(0.973, 0),
         new Point(1, 0.027),
         new Point(1, 0.06),
-        new Point(1, 0.30),
-        new Point(1, 0.70),
+        new Point(1, 0.35),
+        new Point(1, 0.65),
         new Point(1, 0.94),
         new Point(1, 0.973),
         new Point(0.973, 1),
         new Point(0.94, 1),
-        new Point(0.84, 1),
-        new Point(0.68, 1),
-        new Point(0.5, 1),
-        new Point(0.32, 1),
-        new Point(0.16, 1),
+        new Point(0.65, 1),
+        new Point(0.35, 1),
         new Point(0.06, 1),
         new Point(0.027, 1),
         new Point(0, 0.973),
         new Point(0, 0.94),
-        new Point(0, 0.70),
-        new Point(0, 0.30),
+        new Point(0, 0.65),
+        new Point(0, 0.35),
         new Point(0, 0.06),
         new Point(0, 0.027),
         new Point(0.027, 0),
@@ -745,9 +743,10 @@ public partial class MainWindow : Window
         var eased = progress * progress * (3d - 2d * progress);
         var growth = 1d - Math.Pow(1d - progress, 2.35d);
 
+        // The centroid follows an un-eased straight line, never lifting or arcing on the way in.
         var center = new Point(
-            Lerp(_drawerMorphFromCenter.X, _drawerMorphToCenter.X, eased),
-            Lerp(_drawerMorphFromCenter.Y, _drawerMorphToCenter.Y, eased));
+            Lerp(_drawerMorphFromCenter.X, _drawerMorphToCenter.X, progress),
+            Lerp(_drawerMorphFromCenter.Y, _drawerMorphToCenter.Y, progress));
 
         // Briefly swell the shape like a drop, then let it settle into a menu.
         var swell = Math.Sin(Math.PI * progress) * Math.Exp(-1.45d * progress);
@@ -1967,7 +1966,7 @@ public partial class MainWindow : Window
         _cursorGlowLastPosition = position;
         _cursorGlowHasLastPosition = true;
         _cursorGlowTarget = position;
-        _cursorGlowTargetOpacity = 0.54;
+        _cursorGlowTargetOpacity = 0.62;
         _cursorGlowNeedsRendering = true;
 
         if (!_cursorGlowInitialized)
@@ -2028,7 +2027,7 @@ public partial class MainWindow : Window
 
     private void UpdateCursorGlowVisuals()
     {
-        CursorGlowCanvas.Opacity = Math.Clamp(_cursorGlowOpacity, 0d, 0.58d);
+        CursorGlowCanvas.Opacity = Math.Clamp(_cursorGlowOpacity, 0d, 0.66d);
         Canvas.SetLeft(CursorGlowCore, _cursorGlowTarget.X - CursorGlowCore.Width / 2d);
         Canvas.SetTop(CursorGlowCore, _cursorGlowTarget.Y - CursorGlowCore.Height / 2d);
 
@@ -2106,8 +2105,14 @@ public partial class MainWindow : Window
 
         state.IsHovered = true;
         state.IsPressed = false;
-        state.TargetScaleX = 1.028;
-        state.TargetScaleY = 1.023;
+        var roundWindowButton = string.Equals(button.Tag?.ToString(), "RoundWindowButton", StringComparison.Ordinal);
+        state.TargetScaleX = roundWindowButton ? 1.04 : 1.028;
+        state.TargetScaleY = roundWindowButton ? state.TargetScaleX : 1.023;
+        if (roundWindowButton)
+        {
+            state.TargetX = 0;
+            state.TargetY = 0;
+        }
         _movingMagneticStates.Add(state);
         StartMagneticRenderLoop();
     }
@@ -2124,13 +2129,25 @@ public partial class MainWindow : Window
         var nx = Math.Clamp((point.X / button.ActualWidth - 0.5) * 2, -1, 1);
         var ny = Math.Clamp((point.Y / button.ActualHeight - 0.5) * 2, -1, 1);
 
-        var travelX = Math.Clamp(button.ActualWidth * 0.045, 2.2, 7.5);
-        var travelY = Math.Clamp(button.ActualHeight * 0.12, 1.8, 4.8);
-
-        state.TargetX = nx * travelX;
-        state.TargetY = ny * travelY;
-        state.TargetScaleX = state.IsPressed ? 0.988 : 1.026 + Math.Abs(nx) * 0.010;
-        state.TargetScaleY = state.IsPressed ? 0.988 : 1.022 + Math.Abs(ny) * 0.008;
+        if (string.Equals(button.Tag?.ToString(), "RoundWindowButton", StringComparison.Ordinal))
+        {
+            var uniformScale = state.IsPressed
+                ? 0.988
+                : 1.04 + Math.Min(Math.Sqrt(nx * nx + ny * ny) * 0.006, 0.012);
+            state.TargetScaleX = uniformScale;
+            state.TargetScaleY = uniformScale;
+            state.TargetX = 0;
+            state.TargetY = 0;
+        }
+        else
+        {
+            var travelX = Math.Clamp(button.ActualWidth * 0.045, 2.2, 7.5);
+            var travelY = Math.Clamp(button.ActualHeight * 0.12, 1.8, 4.8);
+            state.TargetX = nx * travelX;
+            state.TargetY = ny * travelY;
+            state.TargetScaleX = state.IsPressed ? 0.988 : 1.026 + Math.Abs(nx) * 0.010;
+            state.TargetScaleY = state.IsPressed ? 0.988 : 1.022 + Math.Abs(ny) * 0.008;
+        }
 
         _movingMagneticStates.Add(state);
         StartMagneticRenderLoop();
@@ -2156,10 +2173,19 @@ public partial class MainWindow : Window
             return;
 
         state.IsPressed = true;
+        var roundWindowButton = string.Equals(button.Tag?.ToString(), "RoundWindowButton", StringComparison.Ordinal);
         state.TargetScaleX = 0.988;
-        state.TargetScaleY = 0.986;
-        state.TargetX *= 0.55;
-        state.TargetY *= 0.55;
+        state.TargetScaleY = roundWindowButton ? 0.988 : 0.986;
+        if (roundWindowButton)
+        {
+            state.TargetX = 0;
+            state.TargetY = 0;
+        }
+        else
+        {
+            state.TargetX *= 0.55;
+            state.TargetY *= 0.55;
+        }
         _movingMagneticStates.Add(state);
         StartMagneticRenderLoop();
     }
@@ -2172,8 +2198,9 @@ public partial class MainWindow : Window
         state.IsPressed = false;
         if (state.IsHovered)
         {
-            state.TargetScaleX = 1.028;
-            state.TargetScaleY = 1.023;
+            var roundWindowButton = string.Equals(button.Tag?.ToString(), "RoundWindowButton", StringComparison.Ordinal);
+            state.TargetScaleX = roundWindowButton ? 1.04 : 1.028;
+            state.TargetScaleY = roundWindowButton ? state.TargetScaleX : 1.023;
         }
         else
         {
