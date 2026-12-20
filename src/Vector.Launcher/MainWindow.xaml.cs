@@ -77,6 +77,14 @@ public partial class MainWindow : Window
     private bool _wallpaperPreviewPending;
     private bool _wallpaperPreviewFullQualityPending;
     private bool _isSyncingVersionSelection;
+    private bool _cursorGlowNeedsRendering;
+    private bool _cursorGlowInitialized;
+    private Point _cursorGlowTarget;
+    private Point _cursorGlowCorePosition;
+    private Point _cursorGlowNearPosition;
+    private Point _cursorGlowFarPosition;
+    private double _cursorGlowOpacity;
+    private double _cursorGlowTargetOpacity;
 
     public MainWindow()
     {
@@ -1947,6 +1955,117 @@ public partial class MainWindow : Window
 
     private void CloseWindow_Click(object sender, RoutedEventArgs e) => Close();
 
+    private void MainRoot_PreviewMouseMove(object sender, MouseEventArgs e)
+    {
+        if (CursorGlowCanvas.ActualWidth <= 0 || CursorGlowCanvas.ActualHeight <= 0)
+            return;
+
+        var position = e.GetPosition(CursorGlowCanvas);
+        if (!double.IsFinite(position.X) || !double.IsFinite(position.Y))
+            return;
+
+        _cursorGlowTarget = position;
+        _cursorGlowTargetOpacity = 0.82;
+        _cursorGlowNeedsRendering = true;
+
+        if (!_cursorGlowInitialized)
+        {
+            _cursorGlowInitialized = true;
+            _cursorGlowCorePosition = position;
+            _cursorGlowNearPosition = position;
+            _cursorGlowFarPosition = position;
+            UpdateCursorGlowVisuals();
+        }
+
+        StartMagneticRenderLoop();
+    }
+
+    private void MainRoot_PreviewMouseLeave(object sender, MouseEventArgs e)
+    {
+        _cursorGlowTargetOpacity = 0;
+        if (_cursorGlowInitialized)
+        {
+            _cursorGlowNeedsRendering = true;
+            StartMagneticRenderLoop();
+        }
+    }
+
+    private void UpdateCursorGlow(double deltaSeconds)
+    {
+        if (!_cursorGlowInitialized)
+            return;
+
+        var coreSmoothing = 1d - Math.Exp(-deltaSeconds * 22d);
+        var nearSmoothing = 1d - Math.Exp(-deltaSeconds * 11d);
+        var farSmoothing = 1d - Math.Exp(-deltaSeconds * 6.2d);
+        var fadeSmoothing = 1d - Math.Exp(-deltaSeconds * 7.5d);
+
+        _cursorGlowCorePosition = LerpPoint(
+            _cursorGlowCorePosition, _cursorGlowTarget, coreSmoothing);
+        _cursorGlowNearPosition = LerpPoint(
+            _cursorGlowNearPosition, _cursorGlowTarget, nearSmoothing);
+        _cursorGlowFarPosition = LerpPoint(
+            _cursorGlowFarPosition, _cursorGlowTarget, farSmoothing);
+        _cursorGlowOpacity +=
+            (_cursorGlowTargetOpacity - _cursorGlowOpacity) * fadeSmoothing;
+
+        UpdateCursorGlowVisuals();
+
+        var positionSettled =
+            PointDistance(_cursorGlowCorePosition, _cursorGlowTarget) < 0.45 &&
+            PointDistance(_cursorGlowNearPosition, _cursorGlowTarget) < 0.8 &&
+            PointDistance(_cursorGlowFarPosition, _cursorGlowTarget) < 1.2;
+        var opacitySettled = Math.Abs(_cursorGlowOpacity - _cursorGlowTargetOpacity) < 0.006;
+
+        if (positionSettled && opacitySettled)
+        {
+            _cursorGlowCorePosition = _cursorGlowTarget;
+            _cursorGlowNearPosition = _cursorGlowTarget;
+            _cursorGlowFarPosition = _cursorGlowTarget;
+            _cursorGlowOpacity = _cursorGlowTargetOpacity;
+            UpdateCursorGlowVisuals();
+            _cursorGlowNeedsRendering = false;
+        }
+    }
+
+    private void UpdateCursorGlowVisuals()
+    {
+        CursorGlowCanvas.Opacity = Math.Clamp(_cursorGlowOpacity, 0, 0.82);
+
+        Canvas.SetLeft(
+            CursorGlowTrailFar,
+            _cursorGlowFarPosition.X - CursorGlowTrailFar.Width / 2d);
+        Canvas.SetTop(
+            CursorGlowTrailFar,
+            _cursorGlowFarPosition.Y - CursorGlowTrailFar.Height / 2d);
+
+        Canvas.SetLeft(
+            CursorGlowTrailNear,
+            _cursorGlowNearPosition.X - CursorGlowTrailNear.Width / 2d);
+        Canvas.SetTop(
+            CursorGlowTrailNear,
+            _cursorGlowNearPosition.Y - CursorGlowTrailNear.Height / 2d);
+
+        Canvas.SetLeft(
+            CursorGlowCore,
+            _cursorGlowCorePosition.X - CursorGlowCore.Width / 2d);
+        Canvas.SetTop(
+            CursorGlowCore,
+            _cursorGlowCorePosition.Y - CursorGlowCore.Height / 2d);
+    }
+
+    private static Point LerpPoint(Point from, Point to, double amount) =>
+        new(
+            from.X + (to.X - from.X) * amount,
+            from.Y + (to.Y - from.Y) * amount);
+
+    private static double PointDistance(Point from, Point to)
+    {
+        var dx = from.X - to.X;
+        var dy = from.Y - to.Y;
+        return Math.Sqrt(dx * dx + dy * dy);
+    }
+
     // All buttons share one lightweight magnetic motion controller.
     private sealed class MagneticButtonState
     {
@@ -2104,7 +2223,8 @@ public partial class MainWindow : Window
 
     private void StartMagneticRenderLoop()
     {
-        if (_renderSubscribed || _movingMagneticStates.Count == 0)
+        if (_renderSubscribed ||
+            (_movingMagneticStates.Count == 0 && !_cursorGlowNeedsRendering))
             return;
 
         _lastRenderingTime = TimeSpan.Zero;
@@ -2122,6 +2242,8 @@ public partial class MainWindow : Window
             ? 1d / 60d
             : Math.Clamp((renderingTime - _lastRenderingTime).TotalSeconds, 1d / 240d, 1d / 30d);
         _lastRenderingTime = renderingTime;
+
+        UpdateCursorGlow(delta);
 
         var smoothing = 1d - Math.Exp(-delta * 17d);
         var settled = new List<MagneticButtonState>();
@@ -2152,7 +2274,7 @@ public partial class MainWindow : Window
         foreach (var state in settled)
             _movingMagneticStates.Remove(state);
 
-        if (_movingMagneticStates.Count == 0)
+        if (_movingMagneticStates.Count == 0 && !_cursorGlowNeedsRendering)
         {
             CompositionTarget.Rendering -= MagneticRender;
             _renderSubscribed = false;
