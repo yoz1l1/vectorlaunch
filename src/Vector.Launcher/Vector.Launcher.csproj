@@ -9,7 +9,11 @@
     <RootNamespace>Vector.Launcher</RootNamespace>
     <AssemblyName>Vector.Launcher</AssemblyName>
     <ApplicationManifest>app.manifest</ApplicationManifest>
-    <Version>0.8.2</Version>
+    <Version>0.8.3</Version>
+    <PublishSingleFile>true</PublishSingleFile>
+    <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
+    <DebugType>none</DebugType>
+    <DebugSymbols>false</DebugSymbols>
     <Authors>Vector Project</Authors>
     <Description>Vector Launcher — a Minecraft Java Edition launcher for Windows.</Description>
   </PropertyGroup>

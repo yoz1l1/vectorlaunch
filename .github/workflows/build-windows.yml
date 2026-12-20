@@ -12,7 +12,7 @@ permissions:
 
 jobs:
   build:
-    name: Build (Windows x64)
+    name: Build (Windows x64, single EXE)
     runs-on: windows-latest
 
     steps:
@@ -30,13 +30,36 @@ jobs:
       - name: Build
         run: dotnet build src/Vector.Launcher/Vector.Launcher.csproj --configuration Release --no-restore
 
-      - name: Publish
-        run: dotnet publish src/Vector.Launcher/Vector.Launcher.csproj --configuration Release --runtime win-x64 --self-contained true --output artifacts/VectorLauncher-0.8.2-win-x64
+      - name: Publish self-contained single-file app
+        run: dotnet publish src/Vector.Launcher/Vector.Launcher.csproj --configuration Release --runtime win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:DebugType=None -p:DebugSymbols=false --output publish/VectorLauncher-0.8.3-win-x64
 
-      - name: Upload Windows build
+      - name: Stage exactly one executable
+        shell: pwsh
+        run: |
+          $publishDir = "publish/VectorLauncher-0.8.3-win-x64"
+          $exe = Join-Path $publishDir "Vector.Launcher.exe"
+          if (!(Test-Path $exe)) {
+            Write-Error "Single-file executable was not produced: $exe"
+            Get-ChildItem $publishDir -Recurse | Format-Table FullName, Length
+            exit 1
+          }
+
+          $stageDir = "artifacts/VectorLauncher-0.8.3-win-x64"
+          New-Item -ItemType Directory -Force $stageDir | Out-Null
+          Copy-Item $exe (Join-Path $stageDir "Vector.Launcher.exe") -Force
+
+          $stagedFiles = @(Get-ChildItem $stageDir -File)
+          if ($stagedFiles.Count -ne 1) {
+            Write-Error "Expected exactly one file in the release artifact, found $($stagedFiles.Count)."
+            exit 1
+          }
+
+          Write-Host "Release contains one file: $($stagedFiles[0].Name), $($stagedFiles[0].Length) bytes"
+
+      - name: Upload single EXE
         uses: actions/upload-artifact@v4
         with:
-          name: VectorLauncher-0.8.2-win-x64
-          path: artifacts/VectorLauncher-0.8.2-win-x64/
+          name: VectorLauncher-0.8.3-ONE-FILE-win-x64
+          path: artifacts/VectorLauncher-0.8.3-win-x64/Vector.Launcher.exe
           if-no-files-found: error
           retention-days: 30
