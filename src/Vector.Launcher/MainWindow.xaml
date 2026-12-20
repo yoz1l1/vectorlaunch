@@ -37,7 +37,7 @@
                                        VerticalAlignment="Center" />
                         </Border>
                         <StackPanel Margin="11,0,0,0" VerticalAlignment="Center">
-                            <TextBlock Text="VECTOR" FontSize="19" FontWeight="Bold" LetterSpacing="2" />
+                            <TextBlock Text="VECTOR" FontSize="19" FontWeight="Bold" />
                             <TextBlock Text="MINECRAFT LAUNCHER" FontSize="8" Foreground="{StaticResource MutedTextBrush}" />
                         </StackPanel>
                     </StackPanel>
