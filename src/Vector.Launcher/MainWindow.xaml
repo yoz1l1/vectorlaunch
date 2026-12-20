@@ -13,6 +13,8 @@
         Background="#07080D"
         Foreground="{StaticResource TextBrush}"
         FontFamily="Segoe UI"
+        UseLayoutRounding="True"
+        SnapsToDevicePixels="True"
         Loaded="MainWindow_Loaded">
     <shell:WindowChrome.WindowChrome>
         <shell:WindowChrome CaptionHeight="0" ResizeBorderThickness="7" CornerRadius="16"
@@ -47,11 +49,6 @@
                             <Trigger Property="IsMouseOver" Value="True">
                                 <Setter TargetName="ButtonShell" Property="BorderBrush" Value="#9272E8" />
                                 <Setter TargetName="ButtonShell" Property="Background" Value="#242234" />
-                                <Setter TargetName="ButtonShell" Property="Effect">
-                                    <Setter.Value>
-                                        <DropShadowEffect Color="#A36DFF" BlurRadius="17" ShadowDepth="0" Opacity="0.32" />
-                                    </Setter.Value>
-                                </Setter>
                             </Trigger>
                             <Trigger Property="IsPressed" Value="True">
                                 <Setter TargetName="ButtonShell" Property="Background" Value="#302747" />
@@ -167,9 +164,6 @@
                                                 <Border x:Name="ThumbCore" Width="16" Height="16"
                                                         Background="#F8F5FF" BorderBrush="#9C7AF0"
                                                         BorderThickness="3" CornerRadius="9">
-                                                    <Border.Effect>
-                                                        <DropShadowEffect Color="#A57BFF" BlurRadius="10" ShadowDepth="0" Opacity="0.55" />
-                                                    </Border.Effect>
                                                 </Border>
                                                 <ControlTemplate.Triggers>
                                                     <Trigger Property="IsMouseOver" Value="True">
@@ -191,20 +185,34 @@
 
     <Grid x:Name="MainRoot" ClipToBounds="True">
         <!-- Default atmospheric background. Users may replace it in Personalization. -->
-        <Image x:Name="WallpaperImage" Stretch="UniformToFill" Opacity="0" />
-        <Grid IsHitTestVisible="False">
+        <Image x:Name="WallpaperImage" Stretch="UniformToFill" Opacity="0" CacheMode="BitmapCache" />
+        <Grid IsHitTestVisible="False" CacheMode="BitmapCache">
             <Rectangle Fill="#6008090E" />
             <Ellipse Width="920" Height="720" HorizontalAlignment="Right" VerticalAlignment="Top"
-                     Margin="0,-340,-160,0" Fill="#3B58367E">
-                <Ellipse.Effect><BlurEffect Radius="115" /></Ellipse.Effect>
+                     Margin="0,-340,-160,0">
+                <Ellipse.Fill>
+                    <RadialGradientBrush>
+                        <GradientStop Color="#425C4D91" Offset="0" />
+                        <GradientStop Color="#005C4D91" Offset="1" />
+                    </RadialGradientBrush>
+                </Ellipse.Fill>
             </Ellipse>
             <Ellipse Width="760" Height="620" HorizontalAlignment="Left" VerticalAlignment="Bottom"
-                     Margin="-360,0,0,-330" Fill="#283B286A">
-                <Ellipse.Effect><BlurEffect Radius="100" /></Ellipse.Effect>
+                     Margin="-360,0,0,-330">
+                <Ellipse.Fill>
+                    <RadialGradientBrush>
+                        <GradientStop Color="#2E584F91" Offset="0" />
+                        <GradientStop Color="#00584F91" Offset="1" />
+                    </RadialGradientBrush>
+                </Ellipse.Fill>
             </Ellipse>
-            <Ellipse Width="500" Height="500" HorizontalAlignment="Center" VerticalAlignment="Center"
-                     Fill="#142D244D">
-                <Ellipse.Effect><BlurEffect Radius="115" /></Ellipse.Effect>
+            <Ellipse Width="500" Height="500" HorizontalAlignment="Center" VerticalAlignment="Center">
+                <Ellipse.Fill>
+                    <RadialGradientBrush>
+                        <GradientStop Color="#242D244D" Offset="0" />
+                        <GradientStop Color="#002D244D" Offset="1" />
+                    </RadialGradientBrush>
+                </Ellipse.Fill>
             </Ellipse>
             <Rectangle x:Name="WallpaperShade" Fill="#A0060810" Opacity="0.66" />
             <Rectangle Fill="{x:Null}" Stroke="#20FFFFFF" StrokeThickness="1" Margin="8" RadiusX="20" RadiusY="20" />
@@ -285,12 +293,12 @@
         <Grid x:Name="DrawerOverlay" Visibility="Collapsed" Panel.ZIndex="20">
             <Border x:Name="DrawerBackdrop" Background="#B8000000" Opacity="0"
                     MouseLeftButtonDown="DrawerBackdrop_MouseLeftButtonDown" />
-            <Border x:Name="DrawerPanel" Width="510" Margin="0,12,12,12"
+            <Border x:Name="DrawerPanel" Width="510" Margin="0,12,12,12" CacheMode="BitmapCache"
                     HorizontalAlignment="Right" VerticalAlignment="Stretch"
                     Background="#F0161824" BorderBrush="#3AFFFFFF" BorderThickness="1"
                     CornerRadius="22" Opacity="0">
                 <Border.Effect>
-                    <DropShadowEffect Color="#000000" BlurRadius="35" ShadowDepth="4" Opacity="0.55" />
+                    <DropShadowEffect Color="#000000" BlurRadius="20" ShadowDepth="3" Opacity="0.38" />
                 </Border.Effect>
                 <Border.RenderTransform>
                     <TranslateTransform x:Name="DrawerTranslate" X="500" />

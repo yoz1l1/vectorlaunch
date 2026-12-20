@@ -29,6 +29,7 @@ public partial class MainWindow : Window
     private readonly ObservableCollection<MinecraftVersion> _releaseVersions = [];
     private readonly ObservableCollection<LocalModpack> _localModpacks = [];
     private readonly Dictionary<Button, MagneticButtonState> _magneticStates = [];
+    private readonly HashSet<MagneticButtonState> _movingMagneticStates = [];
 
     private readonly MinecraftVersionService _versionService = new();
     private readonly ProfileService _profileService = new();
@@ -1029,7 +1030,7 @@ public partial class MainWindow : Window
 
     private void CloseWindow_Click(object sender, RoutedEventArgs e) => Close();
 
-    // A render-driven spring avoids starting a new animation on every MouseMove.
+    // Lightweight spring animation: only moving buttons are updated per frame.
     private sealed class MagneticButtonState
     {
         public required ScaleTransform Scale { get; init; }
@@ -1042,6 +1043,14 @@ public partial class MainWindow : Window
         public double TargetSkewY { get; set; }
         public double TargetX { get; set; }
         public double TargetY { get; set; }
+
+        public double VelocityScaleX { get; set; }
+        public double VelocityScaleY { get; set; }
+        public double VelocitySkewX { get; set; }
+        public double VelocitySkewY { get; set; }
+        public double VelocityX { get; set; }
+        public double VelocityY { get; set; }
+
         public bool IsHovered { get; set; }
         public bool IsPressed { get; set; }
     }
@@ -1049,18 +1058,15 @@ public partial class MainWindow : Window
     private void AttachMagneticEffects(DependencyObject parent)
     {
         var count = VisualTreeHelper.GetChildrenCount(parent);
-
         for (var index = 0; index < count; index++)
         {
             var child = VisualTreeHelper.GetChild(parent, index);
-
             if (child is Button button && !_magneticStates.ContainsKey(button))
             {
                 var scale = new ScaleTransform(1, 1);
                 var skew = new SkewTransform(0, 0);
                 var translation = new TranslateTransform(0, 0);
                 var group = new TransformGroup();
-
                 group.Children.Add(scale);
                 group.Children.Add(skew);
                 group.Children.Add(translation);
@@ -1074,7 +1080,6 @@ public partial class MainWindow : Window
                     Skew = skew,
                     Translation = translation
                 };
-
                 _magneticStates.Add(button, state);
 
                 button.MouseEnter += MagneticButton_MouseEnter;
@@ -1095,8 +1100,10 @@ public partial class MainWindow : Window
             return;
 
         state.IsHovered = true;
-        state.TargetScaleX = 1.035;
-        state.TargetScaleY = 1.035;
+        state.IsPressed = false;
+        state.TargetScaleX = 1.055;
+        state.TargetScaleY = 1.018;
+        _movingMagneticStates.Add(state);
         StartMagneticRenderLoop();
     }
 
@@ -1112,13 +1119,18 @@ public partial class MainWindow : Window
         var nx = Math.Clamp((point.X / button.ActualWidth - 0.5) * 2, -1, 1);
         var ny = Math.Clamp((point.Y / button.ActualHeight - 0.5) * 2, -1, 1);
 
-        state.TargetX = nx * 6.0;
-        state.TargetY = ny * 4.5;
-        state.TargetScaleX = state.IsPressed ? 0.975 : 1.025 + Math.Abs(nx) * 0.024;
-        state.TargetScaleY = state.IsPressed ? 0.975 : 1.025 + Math.Abs(ny) * 0.018;
-        state.TargetSkewX = ny * 1.7;
-        state.TargetSkewY = -nx * 1.7;
+        // Smaller controls move less; wide pill buttons get a stronger magnetic pull.
+        var travelX = Math.Clamp(button.ActualWidth * 0.055, 3.5, 9.5);
+        var travelY = Math.Clamp(button.ActualHeight * 0.12, 2.5, 6.5);
 
+        state.TargetX = nx * travelX;
+        state.TargetY = ny * travelY;
+        state.TargetScaleX = state.IsPressed ? 0.975 : 1.045 + Math.Abs(nx) * 0.028;
+        state.TargetScaleY = state.IsPressed ? 0.965 : 1.012 + Math.Abs(ny) * 0.018;
+        state.TargetSkewX = ny * 2.2;
+        state.TargetSkewY = -nx * 2.2;
+
+        _movingMagneticStates.Add(state);
         StartMagneticRenderLoop();
     }
 
@@ -1130,6 +1142,7 @@ public partial class MainWindow : Window
         state.IsHovered = false;
         state.IsPressed = false;
         ResetMagneticTarget(state);
+        _movingMagneticStates.Add(state);
         StartMagneticRenderLoop();
     }
 
@@ -1140,7 +1153,8 @@ public partial class MainWindow : Window
 
         state.IsPressed = true;
         state.TargetScaleX = 0.975;
-        state.TargetScaleY = 0.975;
+        state.TargetScaleY = 0.965;
+        _movingMagneticStates.Add(state);
         StartMagneticRenderLoop();
     }
 
@@ -1150,17 +1164,17 @@ public partial class MainWindow : Window
             return;
 
         state.IsPressed = false;
-
         if (state.IsHovered)
         {
-            state.TargetScaleX = 1.035;
-            state.TargetScaleY = 1.035;
+            state.TargetScaleX = 1.055;
+            state.TargetScaleY = 1.018;
         }
         else
         {
             ResetMagneticTarget(state);
         }
 
+        _movingMagneticStates.Add(state);
         StartMagneticRenderLoop();
     }
 
@@ -1176,7 +1190,7 @@ public partial class MainWindow : Window
 
     private void StartMagneticRenderLoop()
     {
-        if (_renderSubscribed)
+        if (_renderSubscribed || _movingMagneticStates.Count == 0)
             return;
 
         _lastRenderingTime = TimeSpan.Zero;
@@ -1192,22 +1206,51 @@ public partial class MainWindow : Window
 
         var delta = _lastRenderingTime == TimeSpan.Zero
             ? 1d / 60d
-            : Math.Clamp((renderingTime - _lastRenderingTime).TotalSeconds, 1d / 240d, 1d / 20d);
+            : Math.Clamp((renderingTime - _lastRenderingTime).TotalSeconds, 1d / 240d, 1d / 30d);
 
         _lastRenderingTime = renderingTime;
-        var smoothing = 1 - Math.Exp(-delta * 20);
-        var stillMoving = false;
+        var settled = new List<MagneticButtonState>();
 
-        foreach (var state in _magneticStates.Values)
+        // Only actively moving buttons are processed. Idle controls use no frame loop.
+        foreach (var state in _movingMagneticStates)
         {
-            state.Scale.ScaleX = Smooth(state.Scale.ScaleX, state.TargetScaleX, smoothing);
-            state.Scale.ScaleY = Smooth(state.Scale.ScaleY, state.TargetScaleY, smoothing);
-            state.Skew.AngleX = Smooth(state.Skew.AngleX, state.TargetSkewX, smoothing);
-            state.Skew.AngleY = Smooth(state.Skew.AngleY, state.TargetSkewY, smoothing);
-            state.Translation.X = Smooth(state.Translation.X, state.TargetX, smoothing);
-            state.Translation.Y = Smooth(state.Translation.Y, state.TargetY, smoothing);
+            var scaleX = state.Scale.ScaleX;
+            var velocityScaleX = state.VelocityScaleX;
+            SpringStep(ref scaleX, ref velocityScaleX, state.TargetScaleX, delta);
+            state.Scale.ScaleX = scaleX;
+            state.VelocityScaleX = velocityScaleX;
 
-            var difference =
+            var scaleY = state.Scale.ScaleY;
+            var velocityScaleY = state.VelocityScaleY;
+            SpringStep(ref scaleY, ref velocityScaleY, state.TargetScaleY, delta);
+            state.Scale.ScaleY = scaleY;
+            state.VelocityScaleY = velocityScaleY;
+
+            var skewX = state.Skew.AngleX;
+            var velocitySkewX = state.VelocitySkewX;
+            SpringStep(ref skewX, ref velocitySkewX, state.TargetSkewX, delta);
+            state.Skew.AngleX = skewX;
+            state.VelocitySkewX = velocitySkewX;
+
+            var skewY = state.Skew.AngleY;
+            var velocitySkewY = state.VelocitySkewY;
+            SpringStep(ref skewY, ref velocitySkewY, state.TargetSkewY, delta);
+            state.Skew.AngleY = skewY;
+            state.VelocitySkewY = velocitySkewY;
+
+            var translateX = state.Translation.X;
+            var velocityX = state.VelocityX;
+            SpringStep(ref translateX, ref velocityX, state.TargetX, delta);
+            state.Translation.X = translateX;
+            state.VelocityX = velocityX;
+
+            var translateY = state.Translation.Y;
+            var velocityY = state.VelocityY;
+            SpringStep(ref translateY, ref velocityY, state.TargetY, delta);
+            state.Translation.Y = translateY;
+            state.VelocityY = velocityY;
+
+            var distance =
                 Math.Abs(state.Scale.ScaleX - state.TargetScaleX) +
                 Math.Abs(state.Scale.ScaleY - state.TargetScaleY) +
                 Math.Abs(state.Skew.AngleX - state.TargetSkewX) +
@@ -1215,29 +1258,51 @@ public partial class MainWindow : Window
                 Math.Abs(state.Translation.X - state.TargetX) +
                 Math.Abs(state.Translation.Y - state.TargetY);
 
-            if (difference > 0.012)
-            {
-                stillMoving = true;
-                continue;
-            }
+            var speed =
+                Math.Abs(state.VelocityScaleX) +
+                Math.Abs(state.VelocityScaleY) +
+                Math.Abs(state.VelocitySkewX) +
+                Math.Abs(state.VelocitySkewY) +
+                Math.Abs(state.VelocityX) +
+                Math.Abs(state.VelocityY);
 
-            state.Scale.ScaleX = state.TargetScaleX;
-            state.Scale.ScaleY = state.TargetScaleY;
-            state.Skew.AngleX = state.TargetSkewX;
-            state.Skew.AngleY = state.TargetSkewY;
-            state.Translation.X = state.TargetX;
-            state.Translation.Y = state.TargetY;
+            if (distance < 0.012 && speed < 0.08)
+            {
+                state.Scale.ScaleX = state.TargetScaleX;
+                state.Scale.ScaleY = state.TargetScaleY;
+                state.Skew.AngleX = state.TargetSkewX;
+                state.Skew.AngleY = state.TargetSkewY;
+                state.Translation.X = state.TargetX;
+                state.Translation.Y = state.TargetY;
+                state.VelocityScaleX = 0;
+                state.VelocityScaleY = 0;
+                state.VelocitySkewX = 0;
+                state.VelocitySkewY = 0;
+                state.VelocityX = 0;
+                state.VelocityY = 0;
+                settled.Add(state);
+            }
         }
 
-        if (!stillMoving)
+        foreach (var state in settled)
+            _movingMagneticStates.Remove(state);
+
+        if (_movingMagneticStates.Count == 0)
         {
             CompositionTarget.Rendering -= MagneticRender;
             _renderSubscribed = false;
         }
     }
 
-    private static double Smooth(double current, double target, double amount) =>
-        current + ((target - current) * amount);
+    private static void SpringStep(ref double value, ref double velocity, double target, double delta)
+    {
+        // Critically damped spring: fast response, soft return, no abrupt snap.
+        const double stiffness = 280;
+        const double damping = 32;
+        var acceleration = (target - value) * stiffness - velocity * damping;
+        velocity += acceleration * delta;
+        value += velocity * delta;
+    }
 
     private static void ShowError(string title, Exception exception)
     {
