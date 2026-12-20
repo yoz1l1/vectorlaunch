@@ -63,6 +63,10 @@ public sealed class MinecraftVersionService
         {
             return cached!;
         }
+        catch (JsonException) when (cached is { Count: > 0 })
+        {
+            return cached!;
+        }
     }
 
     private static async Task<IReadOnlyList<MinecraftVersion>> DownloadVersionsAsync(
