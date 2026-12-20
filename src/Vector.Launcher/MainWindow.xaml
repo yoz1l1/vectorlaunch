@@ -249,7 +249,7 @@
                 <TextBlock Text="A DIFFERENT WAY TO PLAY"
                            HorizontalAlignment="Center" VerticalAlignment="Center"
                            FontSize="9" FontWeight="SemiBold" Foreground="#49FFFFFF"
-                           CharacterSpacing="260" />
+                           />
             </Grid>
 
             <!-- BOTTOM RIGHT ACTION -->
