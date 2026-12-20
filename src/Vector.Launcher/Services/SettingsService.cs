@@ -39,6 +39,11 @@ public sealed class SettingsService
             }
 
             settings.MaximumRamMb = Math.Clamp(settings.MaximumRamMb, 1024, 16384);
+            settings.BackgroundDimPercent = Math.Clamp(settings.BackgroundDimPercent, 25, 90);
+            settings.MusicVolumePercent = Math.Clamp(settings.MusicVolumePercent, 0, 30);
+            settings.SelectedLoader = settings.SelectedLoader is "Vanilla" or "Fabric" or "Forge" or "NeoForge" or "Quilt"
+                ? settings.SelectedLoader
+                : "Vanilla";
             return settings;
         }
         catch (JsonException)

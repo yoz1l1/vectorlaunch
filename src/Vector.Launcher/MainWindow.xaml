@@ -238,8 +238,13 @@
                             Style="{StaticResource MagneticTabButtonStyle}" Click="TopNavigation_Click" Margin="0,0,6,0" />
                     <Button x:Name="TopLookButton" Content="◐  Вид" Tag="Look"
                             Style="{StaticResource MagneticTabButtonStyle}" Click="TopNavigation_Click" Margin="0,0,6,0" />
-                    <Button x:Name="TopProfileButton" Content="♙  Профиль" Tag="Profile"
-                            Style="{StaticResource MagneticTabButtonStyle}" Click="TopNavigation_Click" Margin="0,0,16,0" />
+                    <Button x:Name="TopProfileButton" Tag="Profile"
+                            Style="{StaticResource MagneticTabButtonStyle}" Click="TopNavigation_Click" Margin="0,0,16,0">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="&#xE77B;" FontFamily="Segoe MDL2 Assets" FontSize="13" Margin="0,0,6,0" />
+                            <TextBlock Text="Профиль" />
+                        </StackPanel>
+                    </Button>
                     <Button Style="{StaticResource MagneticIconButtonStyle}" Content="—"
                             FontSize="14" Width="30" Height="30" Margin="0,0,6,0"
                             Click="MinimizeWindow_Click" ToolTip="Свернуть" />

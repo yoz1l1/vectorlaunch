@@ -308,13 +308,7 @@ public partial class MainWindow : Window
             });
     }
 
-    private static FrameworkElement GetDrawerPanel(string page) => page switch
-    {
-        "AI" => null!,
-        "Packs" => null!,
-        "Look" => null!,
-        _ => null!
-    };
+    private FrameworkElement GetDrawerPanel(string page) => ResolveDrawerPanel(page);
 
     private FrameworkElement ResolveDrawerPanel(string page)
     {
@@ -653,7 +647,7 @@ public partial class MainWindow : Window
                 version,
                 loader,
                 loaderVersion: string.Empty,
-                _settings.MaximumRamMb);
+                maximumRamMb: _settings.MaximumRamMb);
 
             var progress = new Progress<GameInstallProgress>(update =>
             {
