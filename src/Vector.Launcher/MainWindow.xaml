@@ -225,10 +225,15 @@
                 </Grid.ColumnDefinitions>
                 <Border VerticalAlignment="Center" Background="Transparent"
                         MouseLeftButtonDown="WindowDrag_MouseLeftButtonDown">
-                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                        <TextBlock Text="V" FontSize="24" FontWeight="Bold" Foreground="White" />
-                        <TextBlock Text="ECTOR" FontSize="17" FontWeight="SemiBold" Foreground="White"
-                                   VerticalAlignment="Center" Margin="3,3,0,0" />
+                    <StackPanel Orientation="Vertical" VerticalAlignment="Center">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="V" FontSize="24" FontWeight="Bold" Foreground="White" />
+                            <TextBlock Text="ECTOR" FontSize="17" FontWeight="SemiBold" Foreground="White"
+                                       VerticalAlignment="Center" Margin="3,3,0,0" />
+                        </StackPanel>
+                        <TextBlock Text="VERSION 0.8.0  ·  PREVIEW" FontSize="8"
+                                   FontWeight="SemiBold" Foreground="#A88BFF"
+                                   Margin="1,-1,0,0" />
                     </StackPanel>
                 </Border>
                 <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
@@ -236,7 +241,7 @@
                             Style="{StaticResource MagneticTabButtonStyle}" Click="TopNavigation_Click" Margin="0,0,6,0" />
                     <Button x:Name="TopPacksButton" Content="▦  Сборки" Tag="Packs"
                             Style="{StaticResource MagneticTabButtonStyle}" Click="TopNavigation_Click" Margin="0,0,6,0" />
-                    <Button x:Name="TopLookButton" Content="◐  Вид" Tag="Look"
+                    <Button x:Name="TopLookButton" Content="◐  Персонализация" Tag="Look"
                             Style="{StaticResource MagneticTabButtonStyle}" Click="TopNavigation_Click" Margin="0,0,6,0" />
                     <Button x:Name="TopProfileButton" Tag="Profile"
                             Style="{StaticResource MagneticTabButtonStyle}" Click="TopNavigation_Click" Margin="0,0,16,0">
