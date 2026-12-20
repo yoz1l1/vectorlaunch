@@ -1,6 +1,7 @@
 using System.Collections.ObjectModel;
 using System.IO;
 using System.Net.Http;
+using Microsoft.Win32;
 using System.Windows;
 using System.Windows.Controls;
 using Vector.Launcher.Models;
@@ -18,6 +19,9 @@ public partial class MainWindow : Window
     private readonly ProfileService _profileService = new();
     private readonly MinecraftGameService _gameService = new();
     private readonly SettingsService _settingsService = new();
+    private readonly LocalModpackService _modpackService = new();
+    private readonly VectorAssistantService _assistantService = new();
+    private readonly ObservableCollection<LocalModpack> _localModpacks = [];
 
     private LauncherSettings _settings = new();
     private bool _isBusy;
@@ -28,6 +32,7 @@ public partial class MainWindow : Window
 
         VersionsGrid.ItemsSource = _visibleVersions;
         ProfilesGrid.ItemsSource = _profiles;
+        ModpacksGrid.ItemsSource = _localModpacks;
 
         AddActivity("Vector запущен.");
     }
@@ -36,6 +41,7 @@ public partial class MainWindow : Window
     {
         await LoadSettingsAsync();
         await RefreshProfilesAsync();
+        await RefreshModpacksAsync();
         await LoadVersionsAsync();
     }
 
@@ -64,9 +70,9 @@ public partial class MainWindow : Window
             "Home" => ("Главная", "Твоя игровая библиотека начинается здесь"),
             "Profiles" => ("Игровые профили", "Твои версии Minecraft и отдельные игровые папки"),
             "Versions" => ("Версии Minecraft", "Официальный каталог версий Mojang"),
-            "Modpacks" => ("Сборки Vector", "Твоя коллекция подготовленных модпаков"),
+            "Modpacks" => ("Сборки сообщества", "Локальная библиотека и подготовка архивов"),
             "Downloads" => ("Загрузки", "Состояние установки и игровых файлов"),
-            "AI" => ("Vector AI", "Помощник по лаунчеру и диагностике Minecraft"),
+            "AI" => ("Vector AI", "Локальные подсказки и диагностика журналов"),
             "Settings" => ("Настройки", "Производительность и параметры запуска"),
             _ => ("Vector", "Minecraft Launcher")
         };
@@ -93,6 +99,7 @@ public partial class MainWindow : Window
             SelectRamSetting(_settings.MaximumRamMb);
             PlayerNicknameBox.Text = _settings.PlayerNickname;
             PlayerNicknameText.Text = _settings.PlayerNickname;
+            WelcomeText.Text = $"Добро пожаловать, {_settings.PlayerNickname}";
         }
         catch (Exception ex)
         {
@@ -112,6 +119,89 @@ public partial class MainWindow : Window
         }
 
         MaxRamComboBox.SelectedIndex = 1;
+    }
+
+    private async void CreateModpack_Click(object sender, RoutedEventArgs e)
+    {
+        var dialog = new OpenFolderDialog { Title = "Выбери папку с файлами сборки", Multiselect = false };
+        if (dialog.ShowDialog(this) != true) return;
+        try
+        {
+            SetBusy(true, "Создаю архив сборки...");
+            var pack = await _modpackService.CreateFromFolderAsync(dialog.FolderName);
+            _localModpacks.Insert(0, pack);
+            AddActivity($"Создан локальный архив: {pack.Name}.");
+            StatusText.Text = $"Сборка сохранена: {pack.Name}";
+        }
+        catch (Exception ex) { ShowError("Не удалось создать архив сборки", ex); }
+        finally { SetBusy(false); }
+    }
+
+    private async void ImportModpack_Click(object sender, RoutedEventArgs e)
+    {
+        var dialog = new OpenFileDialog
+        {
+            Title = "Импортировать архив сборки",
+            Filter = "ZIP-архивы (*.zip)|*.zip",
+            CheckFileExists = true,
+            Multiselect = false
+        };
+        if (dialog.ShowDialog(this) != true) return;
+        try
+        {
+            SetBusy(true, "Импортирую архив...");
+            var pack = await _modpackService.ImportArchiveAsync(dialog.FileName);
+            _localModpacks.Insert(0, pack);
+            AddActivity($"Импортирован архив сборки: {pack.Name}.");
+            StatusText.Text = $"Архив импортирован: {pack.Name}";
+        }
+        catch (Exception ex) { ShowError("Не удалось импортировать ZIP", ex); }
+        finally { SetBusy(false); }
+    }
+
+    private async void RefreshModpacks_Click(object sender, RoutedEventArgs e) => await RefreshModpacksAsync();
+
+    private async Task RefreshModpacksAsync()
+    {
+        try
+        {
+            var packs = await _modpackService.GetAllAsync();
+            _localModpacks.Clear();
+            foreach (var pack in packs) _localModpacks.Add(pack);
+        }
+        catch (Exception ex) { ShowError("Не удалось загрузить локальную библиотеку сборок", ex); }
+    }
+
+    private void AskAssistant_Click(object sender, RoutedEventArgs e)
+    {
+        AiResultText.Text = _assistantService.Answer(AiQuestionBox.Text);
+        AddActivity("Использован локальный помощник Vector AI.");
+    }
+
+    private async void AnalyzeLog_Click(object sender, RoutedEventArgs e)
+    {
+        var dialog = new OpenFileDialog
+        {
+            Title = "Выбери latest.log или crash-report",
+            Filter = "Журналы Minecraft (*.log;*.txt)|*.log;*.txt|Все файлы (*.*)|*.*",
+            CheckFileExists = true,
+            Multiselect = false
+        };
+        if (dialog.ShowDialog(this) != true) return;
+        try
+        {
+            var info = new FileInfo(dialog.FileName);
+            if (info.Length > 20L * 1024L * 1024L)
+                throw new InvalidDataException("Файл больше 20 МБ. Выбери отдельный журнал поменьше.");
+            SetBusy(true, "Анализирую журнал локально...");
+            var logText = await File.ReadAllTextAsync(dialog.FileName);
+            AiResultText.Text = _assistantService.Diagnose(logText, dialog.FileName);
+            AddActivity($"Локально проанализирован файл: {Path.GetFileName(dialog.FileName)}.");
+            StatusText.Text = "Анализ журнала завершён.";
+            ShowPage("AI");
+        }
+        catch (Exception ex) { ShowError("Не удалось проанализировать журнал", ex); }
+        finally { SetBusy(false); }
     }
 
     private async void LoadVersions_Click(object sender, RoutedEventArgs e)
@@ -400,6 +490,7 @@ public partial class MainWindow : Window
             _settings.MaximumRamMb = Math.Clamp(ramMb, 1024, 16384);
             await _settingsService.SaveAsync(_settings);
             PlayerNicknameText.Text = nickname;
+            WelcomeText.Text = $"Добро пожаловать, {nickname}";
             AddActivity($"Сохранён локальный никнейм: {nickname}.");
             AddActivity($"Сохранён лимит памяти: {_settings.MaximumRamMb / 1024.0:0.#} ГБ.");
             StatusText.Text = "Настройки сохранены.";
@@ -415,6 +506,9 @@ public partial class MainWindow : Window
         _isBusy = busy;
 
         LoadVersionsButton.IsEnabled = !busy;
+        CreateModpackButton.IsEnabled = !busy;
+        ImportModpackButton.IsEnabled = !busy;
+        RefreshModpacksButton.IsEnabled = !busy;
         CreateProfileButton.IsEnabled = !busy && VersionsGrid.SelectedItem is MinecraftVersion;
         InstallSelectedButton.IsEnabled = !busy && ProfilesGrid.SelectedItem is LauncherProfile;
         PlaySelectedButton.IsEnabled = false;
