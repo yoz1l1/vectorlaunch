@@ -38,7 +38,7 @@ public partial class MainWindow : Window
     private readonly LocalModpackService _modpackService = new();
     private readonly VectorAssistantService _assistantService = new();
     private readonly QwenAgentService _qwenAgent = new();
-    private readonly AmbientAudioService _audioService = new();
+    private AmbientAudioService? _audioService;
 
     private LauncherSettings _settings = new();
     private bool _isApplyingSettings;
@@ -61,30 +61,53 @@ public partial class MainWindow : Window
             if (_renderSubscribed)
                 CompositionTarget.Rendering -= MagneticRender;
 
-            _audioService.Dispose();
+            _audioService?.Dispose();
         };
     }
 
     private async void MainWindow_Loaded(object sender, RoutedEventArgs e)
     {
-        AttachMagneticEffects(MainRoot);
-
-        await LoadSettingsAsync();
-        await LoadVersionsAsync();
-        await RefreshModpacksAsync();
-
-        UpdateMainSummary();
-        DrawerOverlay.Visibility = Visibility.Collapsed;
+        // Yield once so WPF can paint the main window before doing any startup work.
+        SelectedVersionSummary.Text = "Vector готовится к работе…";
+        await System.Windows.Threading.Dispatcher.Yield(
+            System.Windows.Threading.DispatcherPriority.Background);
 
         try
         {
+            AttachMagneticEffects(MainRoot);
+        }
+        catch (Exception ex)
+        {
+            StartupLog.Write("Не удалось подключить анимации кнопок.", ex);
+        }
+
+        // Local settings are loaded first. Network, media and library tasks run independently.
+        await LoadSettingsAsync();
+        UpdateMainSummary();
+        DrawerOverlay.Visibility = Visibility.Collapsed;
+
+        _ = LoadVersionsAsync();
+        _ = RefreshModpacksAsync();
+        _ = StartAmbientMusicSafelyAsync();
+    }
+
+    private async Task StartAmbientMusicSafelyAsync()
+    {
+        if (!_settings.AmbientMusicEnabled)
+            return;
+
+        try
+        {
+            _audioService ??= new AmbientAudioService();
             await _audioService.SetMusicEnabledAsync(
-                _settings.AmbientMusicEnabled,
+                true,
                 _settings.MusicVolumePercent / 100d);
         }
         catch (Exception ex)
         {
-            AppearanceStatusText.Text = "Не удалось запустить фоновую музыку: " + ex.Message;
+            StartupLog.Write("Не удалось запустить фоновую музыку.", ex);
+            if (AppearanceStatusText is not null)
+                AppearanceStatusText.Text = "Музыка недоступна, лаунчер продолжает работу.";
         }
     }
 
@@ -111,7 +134,7 @@ public partial class MainWindow : Window
                 ? "Стандартный фон Vector"
                 : Path.GetFileName(_settings.WallpaperPath);
 
-            ApplyWallpaper(_settings.WallpaperPath);
+            await ApplyWallpaperAsync(_settings.WallpaperPath);
             UpdateRamLabel();
             UpdateResolutionLabel();
             UpdateDimLabel();
@@ -535,7 +558,7 @@ public partial class MainWindow : Window
 
         UpdateMusicVolumeLabel();
         if (!_isApplyingSettings)
-            _audioService.SetMusicVolume(MusicVolumeSlider.Value / 100d);
+            _audioService?.SetMusicVolume(MusicVolumeSlider.Value / 100d);
     }
 
     private void UpdateMusicVolumeLabel()
@@ -554,9 +577,19 @@ public partial class MainWindow : Window
 
         try
         {
-            await _audioService.SetMusicEnabledAsync(
-                _settings.AmbientMusicEnabled,
-                _settings.MusicVolumePercent / 100d);
+            if (_settings.AmbientMusicEnabled)
+            {
+                _audioService ??= new AmbientAudioService();
+                await _audioService.SetMusicEnabledAsync(
+                    true,
+                    _settings.MusicVolumePercent / 100d);
+            }
+            else if (_audioService is not null)
+            {
+                await _audioService.SetMusicEnabledAsync(
+                    false,
+                    _settings.MusicVolumePercent / 100d);
+            }
 
             await _settingsService.SaveAsync(_settings);
             AppearanceStatusText.Text = _settings.AmbientMusicEnabled
@@ -689,7 +722,7 @@ public partial class MainWindow : Window
         }
     }
 
-    private void BrowseWallpaper_Click(object sender, RoutedEventArgs e)
+    private async void BrowseWallpaper_Click(object sender, RoutedEventArgs e)
     {
         var dialog = new OpenFileDialog
         {
@@ -716,8 +749,8 @@ public partial class MainWindow : Window
                 wallpaperDirectory,
                 $"wallpaper-{Guid.NewGuid():N}{extension}");
 
-            File.Copy(dialog.FileName, destination, overwrite: false);
-            ApplyWallpaper(destination);
+            await Task.Run(() => File.Copy(dialog.FileName, destination, overwrite: false));
+            await ApplyWallpaperAsync(destination);
 
             if (WallpaperImage.Source is null)
                 throw new InvalidDataException("Изображение не удалось декодировать.");
@@ -742,7 +775,7 @@ public partial class MainWindow : Window
         AppearanceStatusText.Text = "Возвращён стандартный фон. Нажми «Сохранить оформление».";
     }
 
-    private void ApplyWallpaper(string? path)
+    private async Task ApplyWallpaperAsync(string? path)
     {
         if (string.IsNullOrWhiteSpace(path) || !File.Exists(path))
         {
@@ -753,32 +786,35 @@ public partial class MainWindow : Window
 
         try
         {
-            BitmapImage bitmap;
-
-            using (var stream = File.OpenRead(path))
+            // Decode and freeze the bitmap on a worker thread. Large wallpaper files
+            // must not stall the WPF dispatcher during startup.
+            var bitmap = await Task.Run(() =>
             {
-                bitmap = new BitmapImage();
-                bitmap.BeginInit();
-                bitmap.CacheOption = BitmapCacheOption.OnLoad;
-                bitmap.CreateOptions = BitmapCreateOptions.IgnoreImageCache;
-                bitmap.DecodePixelWidth = 1920;
-                bitmap.StreamSource = stream;
-                bitmap.EndInit();
-                bitmap.Freeze();
-            }
+                using var stream = File.OpenRead(path);
+                var image = new BitmapImage();
+                image.BeginInit();
+                image.CacheOption = BitmapCacheOption.OnLoad;
+                image.CreateOptions = BitmapCreateOptions.IgnoreImageCache;
+                image.DecodePixelWidth = 1920;
+                image.StreamSource = stream;
+                image.EndInit();
+                image.Freeze();
+                return image;
+            });
 
             WallpaperImage.BeginAnimation(OpacityProperty, null);
             WallpaperImage.Source = bitmap;
             WallpaperImage.Opacity = 0;
             WallpaperImage.BeginAnimation(
                 OpacityProperty,
-                new DoubleAnimation(1, TimeSpan.FromMilliseconds(650))
+                new DoubleAnimation(1, TimeSpan.FromMilliseconds(450))
                 {
                     EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
                 });
         }
         catch (Exception ex)
         {
+            StartupLog.Write($"Не удалось загрузить фон: {path}", ex);
             WallpaperImage.Source = null;
             WallpaperImage.Opacity = 0;
 
@@ -801,9 +837,19 @@ public partial class MainWindow : Window
 
             await _settingsService.SaveAsync(_settings);
 
-            await _audioService.SetMusicEnabledAsync(
-                _settings.AmbientMusicEnabled,
-                _settings.MusicVolumePercent / 100d);
+            if (_settings.AmbientMusicEnabled)
+            {
+                _audioService ??= new AmbientAudioService();
+                await _audioService.SetMusicEnabledAsync(
+                    true,
+                    _settings.MusicVolumePercent / 100d);
+            }
+            else if (_audioService is not null)
+            {
+                await _audioService.SetMusicEnabledAsync(
+                    false,
+                    _settings.MusicVolumePercent / 100d);
+            }
 
             AppearanceStatusText.Text = "Оформление сохранено.";
         }
@@ -1087,7 +1133,7 @@ public partial class MainWindow : Window
                 button.MouseLeave += MagneticButton_MouseLeave;
                 button.PreviewMouseLeftButtonDown += MagneticButton_MouseDown;
                 button.PreviewMouseLeftButtonUp += MagneticButton_MouseUp;
-                button.Click += (_, _) => _audioService.PlayClick();
+                button.Click += (_, _) => _audioService?.PlayClick();
             }
 
             AttachMagneticEffects(child);
