@@ -569,8 +569,17 @@ public partial class MainWindow : Window
 
     private async void AmbientMusic_Changed(object sender, RoutedEventArgs e)
     {
-        if (_isApplyingSettings || AmbientMusicCheckBox is null)
+        // XAML can raise Checked/Unchecked while InitializeComponent is still
+        // constructing controls. Ignore those early events; settings are loaded
+        // explicitly after the window is ready.
+        if (!IsLoaded ||
+            _isApplyingSettings ||
+            AmbientMusicCheckBox is null ||
+            MusicVolumeSlider is null ||
+            AppearanceStatusText is null)
+        {
             return;
+        }
 
         _settings.AmbientMusicEnabled = AmbientMusicCheckBox.IsChecked == true;
         _settings.MusicVolumePercent = (int)Math.Round(MusicVolumeSlider.Value);
@@ -592,13 +601,19 @@ public partial class MainWindow : Window
             }
 
             await _settingsService.SaveAsync(_settings);
-            AppearanceStatusText.Text = _settings.AmbientMusicEnabled
-                ? "Фоновая музыка включена."
-                : "Фоновая музыка выключена.";
+            if (AppearanceStatusText is not null)
+            {
+                AppearanceStatusText.Text = _settings.AmbientMusicEnabled
+                    ? "Фоновая музыка включена."
+                    : "Фоновая музыка выключена.";
+            }
         }
         catch (Exception ex)
         {
-            AppearanceStatusText.Text = "Не удалось изменить музыку: " + ex.Message;
+            if (AppearanceStatusText is not null)
+                AppearanceStatusText.Text = "Не удалось изменить музыку: " + ex.Message;
+
+            StartupLog.Write("Не удалось изменить настройку фоновой музыки.", ex);
         }
     }
 
