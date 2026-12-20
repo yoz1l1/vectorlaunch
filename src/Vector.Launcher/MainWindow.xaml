@@ -244,7 +244,7 @@
     <Grid x:Name="MainRoot" ClipToBounds="True" AllowDrop="True"
           PreviewDragOver="Wallpaper_DragOver" Drop="Wallpaper_Drop"
           PreviewMouseMove="MainRoot_PreviewMouseMove"
-          PreviewMouseLeave="MainRoot_PreviewMouseLeave">
+          MouseLeave="MainRoot_PreviewMouseLeave">
         <!-- Default atmospheric background. Users may replace it in Personalization. -->
         <Image x:Name="WallpaperImage" Stretch="UniformToFill" Opacity="0" CacheMode="BitmapCache" />
         <Grid IsHitTestVisible="False" CacheMode="BitmapCache">
