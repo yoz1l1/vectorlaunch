@@ -1894,7 +1894,7 @@ public partial class MainWindow : Window
 
             _settings.WallpaperPath = destination;
             WallpaperPathText.Text = Path.GetFileName(destination);
-            AppearanceStatusText.Text = "Фон установлен. Кадрирование и цветокоррекция доступны ниже.";
+            AppearanceStatusText.Text = "Фон установлен. Кадрирование и цветокоррекция открываются по карандашу.";
             ScheduleAppearanceSave();
             }
         catch (Exception ex)
