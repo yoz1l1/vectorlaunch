@@ -1541,6 +1541,7 @@
                                                     Style="{StaticResource DrawerSecondaryButtonStyle}"
                                                     MinHeight="34"
                                                     Click="RemoveAccentGradientStop_Click" />
+                                        </Grid>
                                     </StackPanel>
                                 </Border>
 
