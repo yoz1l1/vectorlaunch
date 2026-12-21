@@ -436,10 +436,7 @@ public partial class MainWindow : Window
         DrawerPanelContent.Opacity = 0;
 
         DrawerLiquidShape.BeginAnimation(OpacityProperty, null);
-        DrawerLiquidShape.Width = _drawerSourceSize.Width;
-        DrawerLiquidShape.Height = _drawerSourceSize.Height;
-        Canvas.SetLeft(DrawerLiquidShape, _drawerSourceCenter.X - _drawerSourceSize.Width / 2d);
-        Canvas.SetTop(DrawerLiquidShape, _drawerSourceCenter.Y - _drawerSourceSize.Height / 2d);
+        UpdateDrawerLiquidBounds(_drawerSourceSize.Width, _drawerSourceSize.Height, _drawerSourceCenter);
         UpdateDrawerLiquidGeometry(0);
 
         _drawerLiquidRotation = 0;
@@ -776,6 +773,14 @@ public partial class MainWindow : Window
         }
     }
 
+    private void UpdateDrawerLiquidBounds(double width, double height, Point center)
+    {
+        DrawerLiquidScale.ScaleX = Math.Max(1, width) / DrawerLiquidShape.Width;
+        DrawerLiquidScale.ScaleY = Math.Max(1, height) / DrawerLiquidShape.Height;
+        DrawerLiquidTranslate.X = center.X - width / 2d;
+        DrawerLiquidTranslate.Y = center.Y - height / 2d;
+    }
+
     private void StartDrawerLiquidAnimation(
         bool closing,
         Point fromCenter,
@@ -851,10 +856,7 @@ public partial class MainWindow : Window
         width *= 1d + 0.025d * swell;
         height *= 1d + 0.05d * swell;
 
-        DrawerLiquidShape.Width = Math.Max(1, width);
-        DrawerLiquidShape.Height = Math.Max(1, height);
-        Canvas.SetLeft(DrawerLiquidShape, center.X - width / 2d);
-        Canvas.SetTop(DrawerLiquidShape, center.Y - height / 2d);
+        UpdateDrawerLiquidBounds(width, height, center);
         UpdateDrawerLiquidGeometry(shapeProgress);
         DrawerLiquidRotate.Angle = 0;
 
@@ -871,10 +873,7 @@ public partial class MainWindow : Window
         DrawerLiquidShape.Opacity = 0;
         var finalCenter = _drawerMorphClosing ? _drawerSourceCenter : _drawerTargetCenter;
         var finalSize = _drawerMorphClosing ? _drawerSourceSize : _drawerTargetSize;
-        DrawerLiquidShape.Width = finalSize.Width;
-        DrawerLiquidShape.Height = finalSize.Height;
-        Canvas.SetLeft(DrawerLiquidShape, finalCenter.X - finalSize.Width / 2d);
-        Canvas.SetTop(DrawerLiquidShape, finalCenter.Y - finalSize.Height / 2d);
+        UpdateDrawerLiquidBounds(finalSize.Width, finalSize.Height, finalCenter);
         UpdateDrawerLiquidGeometry(_drawerMorphClosing ? 0 : 1);
         DrawerLiquidRotate.Angle = 0;
 
@@ -969,14 +968,7 @@ public partial class MainWindow : Window
 
         // Reverse the same liquid morph from the panel centre back to the exact tab centre.
         DrawerLiquidShape.BeginAnimation(UIElement.OpacityProperty, null);
-        DrawerLiquidShape.Width = _drawerTargetSize.Width;
-        DrawerLiquidShape.Height = _drawerTargetSize.Height;
-        Canvas.SetLeft(
-            DrawerLiquidShape,
-            _drawerTargetCenter.X - _drawerTargetSize.Width / 2d);
-        Canvas.SetTop(
-            DrawerLiquidShape,
-            _drawerTargetCenter.Y - _drawerTargetSize.Height / 2d);
+        UpdateDrawerLiquidBounds(_drawerTargetSize.Width, _drawerTargetSize.Height, _drawerTargetCenter);
         UpdateDrawerLiquidGeometry(1);
         DrawerLiquidShape.Opacity = 0;
 
