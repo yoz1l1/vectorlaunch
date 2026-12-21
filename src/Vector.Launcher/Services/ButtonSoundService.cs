@@ -1,5 +1,6 @@
+using System.Diagnostics;
 using System.IO;
-using System.Media;
+using System.Runtime.InteropServices;
 using System.Text;
 
 namespace Vector.Launcher.Services;
@@ -7,20 +8,26 @@ namespace Vector.Launcher.Services;
 public sealed class ButtonSoundService : IDisposable
 {
     private const int SampleRate = 44100;
+    private const int HoverDurationMs = 62;
 
-    private readonly MemoryStream _hoverStream;
-    private readonly SoundPlayer _hoverPlayer;
-    private readonly Dictionary<string, MemoryStream> _pressStreams = new(StringComparer.Ordinal);
-    private readonly Dictionary<string, SoundPlayer> _pressPlayers = new(StringComparer.Ordinal);
+    private const uint SoundAsync = 0x0001;
+    private const uint SoundNoDefault = 0x0002;
+    private const uint SoundMemory = 0x0004;
+    private const uint SoundPurge = 0x0040;
+
+    private readonly byte[] _hoverWave = CreateHoverSound();
+    private readonly Dictionary<string, PressSound> _pressSounds = new(StringComparer.Ordinal);
     private string _selectedPreset = "SoftTouch";
     private bool _disposed;
 
+    private readonly record struct PressSound(byte[] Wave, int DurationMs);
+
+    [DllImport("winmm.dll", EntryPoint = "PlaySoundW", ExactSpelling = true, SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool PlaySoundNative(IntPtr sound, IntPtr module, uint flags);
+
     public ButtonSoundService()
     {
-        _hoverStream = CreateHoverSound();
-        _hoverPlayer = new SoundPlayer(_hoverStream);
-        _hoverPlayer.Load();
-
         AddPressPreset("SoftTouch");
         AddPressPreset("Glass");
         AddPressPreset("Pixel");
@@ -29,62 +36,85 @@ public sealed class ButtonSoundService : IDisposable
 
     public void SetPressPreset(string preset)
     {
-        if (!_disposed && _pressPlayers.ContainsKey(preset))
+        if (!_disposed && _pressSounds.ContainsKey(preset))
             _selectedPreset = preset;
     }
 
-    // SoundPlayer.Play is intentionally called directly from the WPF input event.
-    // There is no timer, artificial debounce, delayed dispatcher callback, or music player.
+    // PlaySound starts native asynchronous playback immediately. The pinned WAV buffer
+    // remains alive until the short clip has finished, avoiding SoundPlayer stream races.
     public void PlayHover()
     {
-        if (_disposed)
-            return;
-
-        _hoverStream.Position = 0;
-        PlayImmediately(_hoverPlayer);
+        PlayWave(_hoverWave, HoverDurationMs);
     }
 
     public void PlayPress()
     {
-        if (_disposed || !_pressPlayers.TryGetValue(_selectedPreset, out var player))
+        if (_disposed || !_pressSounds.TryGetValue(_selectedPreset, out var sound))
             return;
 
-        if (_pressStreams.TryGetValue(_selectedPreset, out var stream))
-            stream.Position = 0;
-
-        PlayImmediately(player);
+        PlayWave(sound.Wave, sound.DurationMs);
     }
 
     private void AddPressPreset(string preset)
     {
-        var stream = CreatePressSound(preset);
-        var player = new SoundPlayer(stream);
-        player.Load();
+        var durationMs = preset switch
+        {
+            "Glass" => 72,
+            "Pixel" => 62,
+            "Muted" => 74,
+            _ => 64
+        };
 
-        _pressStreams.Add(preset, stream);
-        _pressPlayers.Add(preset, player);
+        _pressSounds.Add(preset, new PressSound(CreatePressSound(preset), durationMs));
     }
 
-    private void PlayImmediately(SoundPlayer player)
+    private void PlayWave(byte[] wave, int durationMs)
     {
-        if (_disposed)
+        if (_disposed || wave.Length < 44)
             return;
 
+        var bufferHandle = default(GCHandle);
         try
         {
-            player.Play();
+            bufferHandle = GCHandle.Alloc(wave, GCHandleType.Pinned);
+            var started = PlaySoundNative(
+                bufferHandle.AddrOfPinnedObject(),
+                IntPtr.Zero,
+                SoundAsync | SoundMemory | SoundNoDefault);
+
+            if (!started)
+            {
+                var error = Marshal.GetLastWin32Error();
+                bufferHandle.Free();
+                Debug.WriteLine($"Vector button audio could not start (Win32 error {error}).");
+                return;
+            }
+
+            _ = ReleasePinnedBufferAsync(bufferHandle, durationMs + 160);
         }
-        catch
+        catch (Exception ex)
         {
-            // Interface audio is optional and must never block or break button input.
+            if (bufferHandle.IsAllocated)
+                bufferHandle.Free();
+
+            Debug.WriteLine($"Vector button audio failed: {ex.Message}");
         }
     }
 
-    private static MemoryStream CreateHoverSound()
+    private static async Task ReleasePinnedBufferAsync(GCHandle bufferHandle, int lifetimeMs)
     {
-        const int durationMs = 52;
-        var sampleCount = SampleRate * durationMs / 1000;
-        var stream = new MemoryStream();
+        await Task.Delay(lifetimeMs).ConfigureAwait(false);
+        if (bufferHandle.IsAllocated)
+            bufferHandle.Free();
+    }
+
+    private static byte[] CreateHoverSound()
+    {
+        const double amplitude = 0.145d;
+        const double decay = 29d;
+        var sampleCount = SampleRate * HoverDurationMs / 1000;
+        using var stream = new MemoryStream(44 + sampleCount * sizeof(short));
+
         using (var writer = new BinaryWriter(stream, Encoding.ASCII, leaveOpen: true))
         {
             WriteWaveHeader(writer, sampleCount);
@@ -93,29 +123,28 @@ public sealed class ButtonSoundService : IDisposable
             {
                 var time = index / (double)SampleRate;
                 var progress = index / (double)Math.Max(1, sampleCount - 1);
-                var frequency = 920d - 210d * progress;
+                var frequency = 980d - 250d * progress;
                 phase += 2d * Math.PI * frequency / SampleRate;
 
-                var attack = 1d - Math.Exp(-time * 950d);
-                var decay = Math.Exp(-time * 42d);
-                var tone = Math.Sin(phase) * 0.92d + Math.Sin(phase * 2d) * 0.08d;
-                var sample = Math.Clamp(tone * attack * decay * 0.035d, -1d, 1d);
+                var attack = 1d - Math.Exp(-time * 850d);
+                var envelope = attack * Math.Exp(-time * decay);
+                var tone = Math.Sin(phase) * 0.84d + Math.Sin(phase * 2d) * 0.16d;
+                var sample = Math.Clamp(tone * envelope * amplitude, -1d, 1d);
                 writer.Write((short)(sample * short.MaxValue));
             }
         }
 
-        stream.Position = 0;
-        return stream;
+        return stream.ToArray();
     }
 
-    private static MemoryStream CreatePressSound(string preset)
+    private static byte[] CreatePressSound(string preset)
     {
         var durationMs = preset switch
         {
-            "Glass" => 66,
-            "Pixel" => 58,
-            "Muted" => 70,
-            _ => 56
+            "Glass" => 72,
+            "Pixel" => 62,
+            "Muted" => 74,
+            _ => 64
         };
         var startFrequency = preset switch
         {
@@ -133,20 +162,21 @@ public sealed class ButtonSoundService : IDisposable
         };
         var amplitude = preset switch
         {
-            "Glass" => 0.048d,
-            "Pixel" => 0.125d,
-            "Muted" => 0.092d,
-            _ => 0.072d
+            "Glass" => 0.215d,
+            "Pixel" => 0.245d,
+            "Muted" => 0.205d,
+            _ => 0.225d
         };
         var decay = preset switch
         {
-            "Glass" => 44d,
-            "Pixel" => 48d,
-            "Muted" => 46d,
-            _ => 55d
+            "Glass" => 27d,
+            "Pixel" => 32d,
+            "Muted" => 29d,
+            _ => 33d
         };
+        var attackRate = preset == "Muted" ? 300d : 820d;
         var sampleCount = SampleRate * durationMs / 1000;
-        var stream = new MemoryStream();
+        using var stream = new MemoryStream(44 + sampleCount * sizeof(short));
 
         using (var writer = new BinaryWriter(stream, Encoding.ASCII, leaveOpen: true))
         {
@@ -159,12 +189,6 @@ public sealed class ButtonSoundService : IDisposable
                 var frequency = startFrequency + (endFrequency - startFrequency) * progress;
                 phase += 2d * Math.PI * frequency / SampleRate;
 
-                var attackRate = preset switch
-                {
-                    "Muted" => 280d,
-                    "Pixel" => 1250d,
-                    _ => 720d
-                };
                 var attack = 1d - Math.Exp(-time * attackRate);
                 var envelope = attack * Math.Exp(-time * decay);
                 var fundamental = Math.Sin(phase);
@@ -185,8 +209,7 @@ public sealed class ButtonSoundService : IDisposable
             }
         }
 
-        stream.Position = 0;
-        return stream;
+        return stream.ToArray();
     }
 
     private static void WriteWaveHeader(BinaryWriter writer, int sampleCount)
@@ -213,21 +236,15 @@ public sealed class ButtonSoundService : IDisposable
             return;
 
         _disposed = true;
-
-        _hoverPlayer.Stop();
-        _hoverPlayer.Dispose();
-        _hoverStream.Dispose();
-
-        foreach (var player in _pressPlayers.Values)
+        try
         {
-            player.Stop();
-            player.Dispose();
+            PlaySoundNative(IntPtr.Zero, IntPtr.Zero, SoundPurge);
+        }
+        catch
+        {
+            // Shutdown must not fail because the optional audio device is unavailable.
         }
 
-        foreach (var stream in _pressStreams.Values)
-            stream.Dispose();
-
-        _pressPlayers.Clear();
-        _pressStreams.Clear();
+        _pressSounds.Clear();
     }
 }
