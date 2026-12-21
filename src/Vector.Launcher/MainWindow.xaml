@@ -1408,6 +1408,7 @@
                                                 Padding="4">
                                             <Grid x:Name="AccentSpectrumSurface"
                                                   Height="116" ClipToBounds="True"
+                                                  Background="Transparent"
                                                   Cursor="Cross"
                                                   MouseLeftButtonDown="AccentSpectrum_MouseLeftButtonDown"
                                                   MouseMove="AccentSpectrum_MouseMove"
@@ -1451,6 +1452,7 @@
                                                    FontWeight="Bold" Foreground="#858585"
                                                    Margin="0,10,0,4" />
                                         <Grid x:Name="AccentHueSurface" Height="20"
+                                              Background="Transparent"
                                               Cursor="Hand"
                                               MouseLeftButtonDown="AccentHue_MouseLeftButtonDown"
                                               MouseMove="AccentHue_MouseMove"
