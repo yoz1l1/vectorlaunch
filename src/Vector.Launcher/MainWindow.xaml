@@ -1333,7 +1333,7 @@
 
                                 <Popup x:Name="WallpaperCropPopup"
                                        Placement="Left" HorizontalOffset="-12" VerticalOffset="0"
-                                       StaysOpen="False" AllowsTransparency="True" PopupAnimation="Fade">
+                                       StaysOpen="True" AllowsTransparency="True" PopupAnimation="Fade">
                                     <Border Width="316" MaxHeight="480"
                                             Background="#F0181818" BorderBrush="#696969"
                                             BorderThickness="1" CornerRadius="16" Padding="10">
