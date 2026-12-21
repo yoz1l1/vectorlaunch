@@ -2519,7 +2519,7 @@ public partial class MainWindow : Window
 
     private void UpdateDrawingToolValues()
     {
-        if (DrawingWidthValueText is null)
+        if (!IsLoaded || DrawingWidthValueText is null)
             return;
 
         var width = Math.Clamp(DrawingWidthSlider.Value, 1d, 28d);
