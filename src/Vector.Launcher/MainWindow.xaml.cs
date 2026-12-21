@@ -82,6 +82,7 @@ public partial class MainWindow : Window
     private bool _wallpaperPreviewPending;
     private bool _wallpaperPreviewFullQualityPending;
     private bool _isSyncingVersionSelection;
+    private bool _isSyncingLoaderSelection;
     private bool _isShuttingDown;
     private long _cursorLastMoveTimestamp;
     private SoundPlayer? _shutdownSoundPlayer;
@@ -232,6 +233,8 @@ public partial class MainWindow : Window
 
             SelectResolution(_settings.GameWidth, _settings.GameHeight);
             SelectLoader(_settings.SelectedLoader);
+            SelectMainLoader(_settings.SelectedLoader);
+            UpdateLoaderDescription(_settings.SelectedLoader);
 
             AmbientMusicCheckBox.IsChecked = _settings.AmbientMusicEnabled;
             MusicVolumeSlider.Value = Math.Clamp(_settings.MusicVolumePercent, 0, 30);
@@ -1075,10 +1078,45 @@ public partial class MainWindow : Window
 
     private void Loader_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
-        if (LoaderComboBox is null || LoaderDescriptionText is null)
+        if (LoaderComboBox is null ||
+            MainLoaderCombo is null ||
+            LoaderDescriptionText is null ||
+            _isApplyingSettings ||
+            _isSyncingLoaderSelection ||
+            sender is not ComboBox source)
+        {
+            return;
+        }
+
+        var loader = ReferenceEquals(source, MainLoaderCombo)
+            ? GetSelectedMainLoader()
+            : GetSelectedLoader();
+
+        _isSyncingLoaderSelection = true;
+        try
+        {
+            if (!ReferenceEquals(source, LoaderComboBox))
+                SelectLoader(loader);
+
+            if (!ReferenceEquals(source, MainLoaderCombo))
+                SelectMainLoader(loader);
+        }
+        finally
+        {
+            _isSyncingLoaderSelection = false;
+        }
+
+        _settings.SelectedLoader = loader;
+        UpdateLoaderDescription(loader);
+        UpdateMainSummary();
+        _ = SaveSelectedLoaderAsync(loader);
+    }
+
+    private void UpdateLoaderDescription(string loader)
+    {
+        if (LoaderDescriptionText is null)
             return;
 
-        var loader = GetSelectedLoader();
         LoaderDescriptionText.Text = loader switch
         {
             "Fabric" => "Лёгкая основа для модов. Для дополнительного FPS можно отдельно добавить Sodium и Lithium.",
@@ -1087,13 +1125,16 @@ public partial class MainWindow : Window
             "Quilt" => "Альтернативный лёгкий загрузчик, совместимость модов нужно проверять отдельно.",
             _ => "Чистая версия Minecraft без модового загрузчика."
         };
-
-        UpdateMainSummary();
     }
 
     private string GetSelectedLoader()
     {
         return (LoaderComboBox.SelectedItem as ComboBoxItem)?.Tag?.ToString() ?? "Vanilla";
+    }
+
+    private string GetSelectedMainLoader()
+    {
+        return (MainLoaderCombo.SelectedItem as ComboBoxItem)?.Tag?.ToString() ?? "Vanilla";
     }
 
     private void SelectLoader(string? loader)
@@ -1105,6 +1146,50 @@ public partial class MainWindow : Window
 
         LoaderComboBox.SelectedItem = selected ??
             LoaderComboBox.Items.OfType<ComboBoxItem>().FirstOrDefault();
+    }
+
+    private void SelectMainLoader(string? loader)
+    {
+        var selected = MainLoaderCombo.Items
+            .OfType<ComboBoxItem>()
+            .FirstOrDefault(item =>
+                string.Equals(item.Tag?.ToString(), loader, StringComparison.OrdinalIgnoreCase));
+
+        MainLoaderCombo.SelectedItem = selected ??
+            MainLoaderCombo.Items.OfType<ComboBoxItem>().FirstOrDefault();
+    }
+
+    private async Task SaveSelectedLoaderAsync(string loader)
+    {
+        try
+        {
+            _settings.SelectedLoader = loader;
+            await _settingsService.SaveAsync(_settings);
+        }
+        catch (Exception ex)
+        {
+            StartupLog.Write("Не удалось сохранить выбранный загрузчик Minecraft.", ex);
+        }
+    }
+
+    private void OpenMinecraftFolder_Click(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            var folderPath = _profileService.InstancesRoot;
+            Directory.CreateDirectory(folderPath);
+            var explorer = new ProcessStartInfo("explorer.exe")
+            {
+                UseShellExecute = true
+            };
+            explorer.ArgumentList.Add(folderPath);
+            Process.Start(explorer);
+        }
+        catch (Exception ex)
+        {
+            StartupLog.Write("Не удалось открыть корневую папку игровых профилей Minecraft.", ex);
+            SetStatus("Не удалось открыть папку Minecraft: " + ex.Message);
+        }
     }
 
     private void RamSlider_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)

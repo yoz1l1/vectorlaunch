@@ -20,6 +20,9 @@ public sealed class ProfileService
         _instancesRoot = Path.Combine(appData, "VectorLauncher", "instances");
     }
 
+    // Root folder containing the isolated .minecraft directory for each Vector profile.
+    public string InstancesRoot => _instancesRoot;
+
     public async Task<IReadOnlyList<LauncherProfile>> GetProfilesAsync(
         CancellationToken cancellationToken = default)
     {
