@@ -1172,7 +1172,7 @@
                                       </ScrollViewer.Resources>
                             <StackPanel Margin="7,12,10,20">
                                 <TextBlock Text="PLAYER PROFILE" FontSize="10" FontWeight="Bold" Foreground="#9A9A9A" />
-                                <TextBlock Text="Твой игровой профиль" FontSize="17" FontWeight="SemiBold" Margin="0,5,0,5" />
+                                <TextBlock Text="Твой игровой профиль" FontSize="9" FontWeight="SemiBold" Margin="0,3,0,3" />
                                 <TextBlock Text="Настройки производительности и режима окна."
                                            Foreground="#A4A4A4" FontSize="7.5" Margin="0,0,0,16"
                                            TextWrapping="Wrap" LineHeight="13" LineStackingStrategy="BlockLineHeight" />
@@ -1238,10 +1238,10 @@
                             <StackPanel Margin="7,12,10,20">
                                 <TextBlock Text="ПЕРСОНАЛИЗАЦИЯ" FontSize="10" FontWeight="Bold"
                                            Foreground="#9A9A9A" />
-                                <TextBlock Text="Твоя атмосфера" FontSize="22" FontWeight="SemiBold" Margin="0,5,0,4" />
+                                <TextBlock Text="Твоя атмосфера" FontSize="9" FontWeight="SemiBold" Margin="0,3,0,3" />
                                 <TextBlock Text="Настрой оформление главного экрана."
                                            Foreground="#A4A4A4" FontSize="6.5" Margin="0,0,0,7" TextWrapping="Wrap" LineHeight="12.5" LineStackingStrategy="BlockLineHeight" />
-                                <TextBlock Text="Изменения применяются сразу и автоматически сохраняются на этом компьютере."
+                                <TextBlock Text="Изменения сразу видны в предпросмотре и сохраняются только после нажатия «Сохранить изменения»."
                                            Foreground="#BDBDBD" FontSize="6.5" Margin="0,0,0,12" TextWrapping="Wrap" LineHeight="12.5" LineStackingStrategy="BlockLineHeight" />
 
                                 <Border Background="#191919" BorderBrush="#393939" BorderThickness="1"
@@ -1587,7 +1587,7 @@
                             <StackPanel Margin="7,12,10,20">
                                 <TextBlock Text="БИБЛИОТЕКА СБОРOК" FontSize="10" FontWeight="Bold"
                                            Foreground="#9A9A9A" />
-                                <TextBlock Text="Твои сборки" FontSize="17" FontWeight="SemiBold" Margin="0,5,0,5" />
+                                <TextBlock Text="Твои сборки" FontSize="9" FontWeight="SemiBold" Margin="0,3,0,3" />
                                 <TextBlock Text="Создавай архивы и собирай личную коллекцию."
                                            Foreground="#A4A4A4" FontSize="7.5" Margin="0,0,0,15" TextWrapping="Wrap" LineHeight="12.5" LineStackingStrategy="BlockLineHeight" />
                                 <Grid Margin="0,5,0,0">
