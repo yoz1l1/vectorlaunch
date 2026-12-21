@@ -10,7 +10,7 @@
         WindowStyle="None"
         ResizeMode="CanResize"
         WindowStartupLocation="CenterScreen"
-        Background="#080808"
+        Background="Transparent"
         Foreground="{StaticResource TextBrush}"
         FontFamily="pack://application:,,,/Vector.Launcher;component/Fonts/#Press Start 2P"
         FontWeight="Normal"
@@ -19,9 +19,10 @@
         SnapsToDevicePixels="True"
         Loaded="MainWindow_Loaded"
         PreviewMouseMove="Window_PreviewMouseMove"
+        PreviewKeyDown="MainWindow_PreviewKeyDown"
         MouseLeave="Window_PreviewMouseLeave">
     <shell:WindowChrome.WindowChrome>
-        <shell:WindowChrome CaptionHeight="0" ResizeBorderThickness="7" CornerRadius="16"
+        <shell:WindowChrome CaptionHeight="0" ResizeBorderThickness="7" CornerRadius="26"
                             GlassFrameThickness="0" UseAeroCaptionButtons="False" />
     </shell:WindowChrome.WindowChrome>
 
@@ -789,7 +790,9 @@
         </Style>
     </Window.Resources>
 
-    <Grid x:Name="MainRoot" ClipToBounds="True" AllowDrop="True"
+    <Border x:Name="WindowSurface" Background="#080808"
+            CornerRadius="26" ClipToBounds="True">
+    <Grid x:Name="MainRoot" ClipToBounds="True" Background="Transparent" AllowDrop="True"
           PreviewDragOver="Wallpaper_DragOver" Drop="Wallpaper_Drop"
           SizeChanged="MainRoot_SizeChanged">
         <!-- Default atmospheric background. Users may replace it in Personalization. -->
@@ -1142,193 +1145,259 @@
                     </StackPanel>
                 </Border>
             </Grid>
+            <!-- Persistent paint fills sit under editable ink strokes. -->
+            <Image x:Name="DrawingFillLayer"
+                   Grid.RowSpan="3" Panel.ZIndex="19"
+                   Stretch="Fill" IsHitTestVisible="False" />
             <!-- Transparent ink layer covers the entire home screen only while drawing mode is enabled. -->
             <InkCanvas x:Name="DrawingCanvas"
                        Grid.RowSpan="3" Panel.ZIndex="20"
                        Background="Transparent"
                        EditingMode="None"
-                       IsHitTestVisible="False" />
+                       IsHitTestVisible="False"
+                       PreviewMouseLeftButtonDown="DrawingCanvas_PreviewMouseLeftButtonDown"
+                       PreviewMouseLeftButtonUp="DrawingCanvas_PreviewMouseLeftButtonUp" />
         </Grid>
 
-        <!-- Right-edge drawing dock, independent from launcher preferences. -->
+        <!-- Tall, sliding drawing palette dock. -->
         <Grid x:Name="DrawingDockLayer" Panel.ZIndex="15">
             <Border x:Name="DrawingDockPanel"
-                    Width="260" MaxHeight="560"
-                    HorizontalAlignment="Right" VerticalAlignment="Center"
-                    Margin="0,0,48,0"
+                    Width="280" MaxHeight="740"
+                    HorizontalAlignment="Right" VerticalAlignment="Stretch"
+                    Margin="0,14,48,14"
                     Background="#F2161616"
                     BorderBrush="#50FFFFFF" BorderThickness="1"
-                    CornerRadius="20" Padding="15"
-                    Opacity="0" IsHitTestVisible="False">
+                    CornerRadius="22" Padding="16"
+                    Opacity="0" IsHitTestVisible="False"
+                    ClipToBounds="True">
                 <Border.RenderTransform>
-                    <TranslateTransform x:Name="DrawingDockTransform" X="278" />
+                    <TranslateTransform x:Name="DrawingDockTransform" X="300" />
                 </Border.RenderTransform>
                 <Border.Effect>
-                    <DropShadowEffect Color="#000000" BlurRadius="26"
-                                      ShadowDepth="2" Opacity="0.44" />
+                    <DropShadowEffect Color="#000000" BlurRadius="28"
+                                      ShadowDepth="2" Opacity="0.48" />
                 </Border.Effect>
-                <StackPanel>
-                    <Grid Margin="0,0,0,12">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="Auto" />
-                        </Grid.ColumnDefinitions>
-                        <StackPanel>
+                <ScrollViewer VerticalScrollBarVisibility="Hidden"
+                              HorizontalScrollBarVisibility="Disabled"
+                              CanContentScroll="False">
+                    <StackPanel>
+                        <Grid Height="36" Margin="0,0,0,12">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
                             <TextBlock Text="VECTOR CANVAS" FontSize="8"
-                                       Foreground="#A1A1A1" />
-                            <TextBlock Text="Рисование" FontSize="12"
-                                       FontWeight="SemiBold" Foreground="#F3F3F3"
-                                       Margin="0,5,0,0" />
-                        </StackPanel>
-                        <Button Grid.Column="1" Tag="NoMagnetic"
-                                Style="{StaticResource MagneticIconButtonStyle}"
-                                Width="28" Height="28" MinWidth="28" MinHeight="28"
-                                Background="#272727" BorderBrush="#555555"
-                                Click="ToggleDrawingDock_Click" ToolTip="Свернуть панель">
-                            <TextBlock Text="×" FontFamily="Segoe UI Symbol"
-                                       FontSize="14" HorizontalAlignment="Center"
+                                       Foreground="#A1A1A1"
                                        VerticalAlignment="Center" />
-                        </Button>
-                    </Grid>
+                            <Button Grid.Column="1" Tag="NoMagnetic"
+                                    Style="{StaticResource MagneticIconButtonStyle}"
+                                    Width="30" Height="30" MinWidth="30" MinHeight="30"
+                                    Background="#272727" BorderBrush="#555555"
+                                    Click="ToggleDrawingDock_Click" ToolTip="Свернуть палитру">
+                                <TextBlock Text="×" FontFamily="Segoe UI Symbol"
+                                           FontSize="15" HorizontalAlignment="Center"
+                                           VerticalAlignment="Center" />
+                            </Button>
+                        </Grid>
 
-                    <Button x:Name="DrawingModeButton" Tag="NoMagnetic"
-                            Content="Включить рисование"
-                            Style="{StaticResource DrawerPrimaryButtonStyle}"
-                            MinHeight="42" Click="DrawingModeButton_Click" />
+                        <Button x:Name="DrawingModeButton" Tag="NoMagnetic"
+                                Content="Включить холст"
+                                Style="{StaticResource DrawerPrimaryButtonStyle}"
+                                MinHeight="42" Click="DrawingModeButton_Click" />
 
-                    <Grid Margin="0,9,0,0">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="*" />
-                        </Grid.ColumnDefinitions>
-                        <Button x:Name="DrawingBrushModeButton" Grid.Column="0"
-                                Tag="NoMagnetic" Content="Кисть"
+                        <TextBlock Text="ИНСТРУМЕНТЫ" FontSize="7.5"
+                                   Foreground="#A5A5A5" Margin="2,18,0,8" />
+                        <UniformGrid Columns="3" Rows="1">
+                            <Button x:Name="DrawingBrushModeButton" Tag="NoMagnetic"
+                                    Style="{StaticResource MagneticIconButtonStyle}"
+                                    Width="68" Height="44" MinWidth="60" MinHeight="44"
+                                    Margin="2" BorderBrush="#DCDCDC"
+                                    ToolTip="Кисть" Click="DrawingBrushModeButton_Click">
+                                <Path Data="M4,19 C5.8,17.2 7.6,17.3 9.2,18.3 L19.5,8 C20.7,6.8 20.7,4.9 19.5,3.7 C18.3,2.5 16.4,2.5 15.2,3.7 L4.9,14 C3.9,15.6 3.8,17.4 4,19 Z M3,21 L8,21"
+                                      Stroke="#F3F3F3" StrokeThickness="1.45"
+                                      StrokeStartLineCap="Round" StrokeEndLineCap="Round"
+                                      StrokeLineJoin="Round" Fill="Transparent"
+                                      Width="22" Height="22" Stretch="Uniform" />
+                            </Button>
+                            <Button x:Name="DrawingEraserModeButton" Tag="NoMagnetic"
+                                    Style="{StaticResource MagneticIconButtonStyle}"
+                                    Width="68" Height="44" MinWidth="60" MinHeight="44"
+                                    Margin="2" BorderBrush="#464646"
+                                    ToolTip="Ластик" Click="DrawingEraserModeButton_Click">
+                                <Path Data="M4,14 L13,5 C14.2,3.8 16.1,3.8 17.3,5 L21,8.7 C22.2,9.9 22.2,11.8 21,13 L12,22 L7,22 L3,18 C1.8,16.8 2.8,15.2 4,14 Z M9,22 L16,15"
+                                      Stroke="#F3F3F3" StrokeThickness="1.4"
+                                      StrokeStartLineCap="Round" StrokeEndLineCap="Round"
+                                      StrokeLineJoin="Round" Fill="#38FFFFFF"
+                                      Width="22" Height="22" Stretch="Uniform" />
+                            </Button>
+                            <Button x:Name="DrawingFillModeButton" Tag="NoMagnetic"
+                                    Style="{StaticResource MagneticIconButtonStyle}"
+                                    Width="68" Height="44" MinWidth="60" MinHeight="44"
+                                    Margin="2" BorderBrush="#464646"
+                                    ToolTip="Заливка замкнутой области"
+                                    Click="DrawingFillModeButton_Click">
+                                <Path Data="M4,12 L12,4 L21,13 L13,21 L4,12 Z M7,15 L16,6 M15,17 C15,14.8 18,13 19.5,11 C21,13 23,15 23,17.2 C23,19.1 21.5,21 19.5,21 C17,21 15,19.4 15,17 Z"
+                                      Stroke="#F3F3F3" StrokeThickness="1.35"
+                                      StrokeStartLineCap="Round" StrokeEndLineCap="Round"
+                                      StrokeLineJoin="Round" Fill="Transparent"
+                                      Width="23" Height="23" Stretch="Uniform" />
+                            </Button>
+                        </UniformGrid>
+
+                        <Grid Margin="0,17,0,8">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Text="ПАЛИТРА" FontSize="7.5" Foreground="#A5A5A5" />
+                            <TextBlock Text="24 цвета" Grid.Column="1"
+                                       FontSize="6.5" Foreground="#777777" />
+                        </Grid>
+                        <UniformGrid Columns="6" Rows="4" HorizontalAlignment="Left">
+                            <Button x:Name="DrawingPalette00" Tag="NoMagnetic" Style="{StaticResource AccentSwatchButtonStyle}" Background="#FFFFFF" BorderBrush="#E0E0E0" Margin="3" Click="DrawingColorSwatch_Click" ToolTip="Белый" />
+                            <Button x:Name="DrawingPalette01" Tag="NoMagnetic" Style="{StaticResource AccentSwatchButtonStyle}" Background="#D9D9D9" Margin="3" Click="DrawingColorSwatch_Click" ToolTip="Серебристый" />
+                            <Button x:Name="DrawingPalette02" Tag="NoMagnetic" Style="{StaticResource AccentSwatchButtonStyle}" Background="#9E9E9E" Margin="3" Click="DrawingColorSwatch_Click" ToolTip="Серый" />
+                            <Button x:Name="DrawingPalette03" Tag="NoMagnetic" Style="{StaticResource AccentSwatchButtonStyle}" Background="#4D4D4D" Margin="3" Click="DrawingColorSwatch_Click" ToolTip="Графит" />
+                            <Button x:Name="DrawingPalette04" Tag="NoMagnetic" Style="{StaticResource AccentSwatchButtonStyle}" Background="#1B1B1B" Margin="3" Click="DrawingColorSwatch_Click" ToolTip="Почти чёрный" />
+                            <Button x:Name="DrawingPalette05" Tag="NoMagnetic" Style="{StaticResource AccentSwatchButtonStyle}" Background="#000000" BorderBrush="#777777" Margin="3" Click="DrawingColorSwatch_Click" ToolTip="Чёрный" />
+
+                            <Button x:Name="DrawingPalette06" Tag="NoMagnetic" Style="{StaticResource AccentSwatchButtonStyle}" Background="#FF5050" Margin="3" Click="DrawingColorSwatch_Click" ToolTip="Красный" />
+                            <Button x:Name="DrawingPalette07" Tag="NoMagnetic" Style="{StaticResource AccentSwatchButtonStyle}" Background="#EE7D3B" Margin="3" Click="DrawingColorSwatch_Click" ToolTip="Оранжевый" />
+                            <Button x:Name="DrawingPalette08" Tag="NoMagnetic" Style="{StaticResource AccentSwatchButtonStyle}" Background="#F6C644" Margin="3" Click="DrawingColorSwatch_Click" ToolTip="Жёлтый" />
+                            <Button x:Name="DrawingPalette09" Tag="NoMagnetic" Style="{StaticResource AccentSwatchButtonStyle}" Background="#A8D64E" Margin="3" Click="DrawingColorSwatch_Click" ToolTip="Лайм" />
+                            <Button x:Name="DrawingPalette10" Tag="NoMagnetic" Style="{StaticResource AccentSwatchButtonStyle}" Background="#49C878" Margin="3" Click="DrawingColorSwatch_Click" ToolTip="Зелёный" />
+                            <Button x:Name="DrawingPalette11" Tag="NoMagnetic" Style="{StaticResource AccentSwatchButtonStyle}" Background="#2CB6A0" Margin="3" Click="DrawingColorSwatch_Click" ToolTip="Бирюзовый" />
+
+                            <Button x:Name="DrawingPalette12" Tag="NoMagnetic" Style="{StaticResource AccentSwatchButtonStyle}" Background="#42C8E8" Margin="3" Click="DrawingColorSwatch_Click" ToolTip="Голубой" />
+                            <Button x:Name="DrawingPalette13" Tag="NoMagnetic" Style="{StaticResource AccentSwatchButtonStyle}" Background="#3E8BE8" Margin="3" Click="DrawingColorSwatch_Click" ToolTip="Синий" />
+                            <Button x:Name="DrawingPalette14" Tag="NoMagnetic" Style="{StaticResource AccentSwatchButtonStyle}" Background="#3E5DD8" Margin="3" Click="DrawingColorSwatch_Click" ToolTip="Ультрамарин" />
+                            <Button x:Name="DrawingPalette15" Tag="NoMagnetic" Style="{StaticResource AccentSwatchButtonStyle}" Background="#6C52D9" Margin="3" Click="DrawingColorSwatch_Click" ToolTip="Индиго" />
+                            <Button x:Name="DrawingPalette16" Tag="NoMagnetic" Style="{StaticResource AccentSwatchButtonStyle}" Background="#9C4FD1" Margin="3" Click="DrawingColorSwatch_Click" ToolTip="Фиолетовый" />
+                            <Button x:Name="DrawingPalette17" Tag="NoMagnetic" Style="{StaticResource AccentSwatchButtonStyle}" Background="#DB58AE" Margin="3" Click="DrawingColorSwatch_Click" ToolTip="Розово-фиолетовый" />
+
+                            <Button x:Name="DrawingPalette18" Tag="NoMagnetic" Style="{StaticResource AccentSwatchButtonStyle}" Background="#FF8FB6" Margin="3" Click="DrawingColorSwatch_Click" ToolTip="Розовый" />
+                            <Button x:Name="DrawingPalette19" Tag="NoMagnetic" Style="{StaticResource AccentSwatchButtonStyle}" Background="#B46B59" Margin="3" Click="DrawingColorSwatch_Click" ToolTip="Терракота" />
+                            <Button x:Name="DrawingPalette20" Tag="NoMagnetic" Style="{StaticResource AccentSwatchButtonStyle}" Background="#A66C43" Margin="3" Click="DrawingColorSwatch_Click" ToolTip="Коричневый" />
+                            <Button x:Name="DrawingPalette21" Tag="NoMagnetic" Style="{StaticResource AccentSwatchButtonStyle}" Background="#D9BD8C" Margin="3" Click="DrawingColorSwatch_Click" ToolTip="Песочный" />
+                            <Button x:Name="DrawingPalette22" Tag="NoMagnetic" Style="{StaticResource AccentSwatchButtonStyle}" Background="#8FB0A7" Margin="3" Click="DrawingColorSwatch_Click" ToolTip="Шалфей" />
+                            <Button x:Name="DrawingPalette23" Tag="NoMagnetic" Style="{StaticResource AccentSwatchButtonStyle}" Background="#8D9DCE" Margin="3" Click="DrawingColorSwatch_Click" ToolTip="Лавандовый" />
+                        </UniformGrid>
+
+                        <Grid Margin="0,15,0,0">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Text="ПРОЗРАЧНОСТЬ" FontSize="7"
+                                       Foreground="#B6B6B6" />
+                            <TextBlock x:Name="DrawingOpacityValueText" Grid.Column="1"
+                                       Text="100%" FontSize="7" Foreground="#F0F0F0" />
+                        </Grid>
+                        <Slider x:Name="DrawingOpacitySlider" Style="{StaticResource AccentSliderStyle}"
+                                Minimum="5" Maximum="100" Value="100"
+                                ValueChanged="DrawingOpacitySlider_ValueChanged" />
+
+                        <Grid Margin="0,14,0,0">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Text="ТОЛЩИНА ЛИНИИ" FontSize="7"
+                                       Foreground="#B6B6B6" />
+                            <TextBlock x:Name="DrawingWidthValueText" Grid.Column="1"
+                                       Text="6 px" FontSize="7" Foreground="#F0F0F0" />
+                        </Grid>
+                        <Slider x:Name="DrawingWidthSlider" Style="{StaticResource AccentSliderStyle}"
+                                Minimum="1" Maximum="28" Value="6"
+                                ValueChanged="DrawingWidthSlider_ValueChanged" />
+
+                        <Grid Margin="0,13,0,0">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Text="РАССЕЯННОСТЬ / СВЕЧЕНИЕ" FontSize="7"
+                                       Foreground="#B6B6B6" />
+                            <TextBlock x:Name="DrawingSoftnessValueText" Grid.Column="1"
+                                       Text="45%" FontSize="7" Foreground="#F0F0F0" />
+                        </Grid>
+                        <Slider x:Name="DrawingSoftnessSlider" Style="{StaticResource AccentSliderStyle}"
+                                Minimum="0" Maximum="100" Value="45"
+                                ValueChanged="DrawingSoftnessSlider_ValueChanged" />
+
+                        <Grid Margin="0,13,0,0">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Text="РАЗМЕР ЛАСТИКА" FontSize="7"
+                                       Foreground="#B6B6B6" />
+                            <TextBlock x:Name="EraserSizeValueText" Grid.Column="1"
+                                       Text="28 px" FontSize="7" Foreground="#F0F0F0" />
+                        </Grid>
+                        <Slider x:Name="EraserSizeSlider" Style="{StaticResource AccentSliderStyle}"
+                                Minimum="8" Maximum="80" Value="28"
+                                ValueChanged="EraserSizeSlider_ValueChanged" />
+
+                        <UniformGrid Columns="2" Rows="1" Margin="0,18,0,0">
+                            <Button x:Name="UndoDrawingButton" Tag="NoMagnetic"
+                                    Style="{StaticResource MagneticIconButtonStyle}"
+                                    Margin="2" MinHeight="42"
+                                    ToolTip="Отменить последнее действие · Ctrl+Z"
+                                    Click="UndoDrawing_Click">
+                                <Path Data="M10,5 L4,11 L10,17 M4,11 H13 C17,11 20,14 20,18"
+                                      Stroke="#F3F3F3" StrokeThickness="1.7"
+                                      StrokeStartLineCap="Round" StrokeEndLineCap="Round"
+                                      StrokeLineJoin="Round" Fill="Transparent"
+                                      Width="23" Height="23" Stretch="Uniform" />
+                            </Button>
+                            <Button x:Name="RedoDrawingButton" Tag="NoMagnetic"
+                                    Style="{StaticResource MagneticIconButtonStyle}"
+                                    Margin="2" MinHeight="42"
+                                    ToolTip="Повторить отменённое действие · Ctrl+Y"
+                                    Click="RedoDrawing_Click">
+                                <Path Data="M14,5 L20,11 L14,17 M20,11 H11 C7,11 4,14 4,18"
+                                      Stroke="#F3F3F3" StrokeThickness="1.7"
+                                      StrokeStartLineCap="Round" StrokeEndLineCap="Round"
+                                      StrokeLineJoin="Round" Fill="Transparent"
+                                      Width="23" Height="23" Stretch="Uniform" />
+                            </Button>
+                        </UniformGrid>
+                        <Border Background="#1EFFFFFF" BorderBrush="#30FFFFFF"
+                                BorderThickness="1" CornerRadius="10"
+                                Padding="10" Margin="0,9,0,0">
+                            <TextBlock Text="Ctrl+Z — отменить последний штрих или действие. Ctrl+Y — вернуть отменённое. Работает и с ластиком, и с заливкой."
+                                       FontSize="6.3" Foreground="#C3C3C3"
+                                       TextWrapping="Wrap" LineHeight="12"
+                                       LineStackingStrategy="BlockLineHeight" />
+                        </Border>
+
+                        <Button Content="Очистить весь холст" Tag="NoMagnetic"
                                 Style="{StaticResource DrawerSecondaryButtonStyle}"
-                                MinHeight="36" Margin="0,0,4,0"
-                                BorderBrush="#A5A5A5"
-                                Click="DrawingBrushModeButton_Click" />
-                        <Button x:Name="DrawingEraserModeButton" Grid.Column="1"
-                                Tag="NoMagnetic" Content="Ластик"
-                                Style="{StaticResource DrawerSecondaryButtonStyle}"
-                                MinHeight="36" Margin="4,0,0,0"
-                                Click="DrawingEraserModeButton_Click" />
-                    </Grid>
-
-                    <TextBlock Text="ЦВЕТ КИСТИ" FontSize="7.5"
-                               Foreground="#A5A5A5" Margin="2,15,0,7" />
-                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Left">
-                        <Button x:Name="DrawingWhiteSwatch" Tag="NoMagnetic"
-                                Width="27" Height="27" MinWidth="27" MinHeight="27"
-                                Padding="0" Margin="0,0,7,0" Background="#F5F5F5"
-                                BorderBrush="#FFFFFF" BorderThickness="2"
-                                ToolTip="#F5F5F5" Click="DrawingColorSwatch_Click" />
-                        <Button x:Name="DrawingCyanSwatch" Tag="NoMagnetic"
-                                Width="27" Height="27" MinWidth="27" MinHeight="27"
-                                Padding="0" Margin="0,0,7,0" Background="#5DDCEB"
-                                BorderBrush="#555555" ToolTip="#5DDCEB"
-                                Click="DrawingColorSwatch_Click" />
-                        <Button x:Name="DrawingVioletSwatch" Tag="NoMagnetic"
-                                Width="27" Height="27" MinWidth="27" MinHeight="27"
-                                Padding="0" Margin="0,0,7,0" Background="#B18BFF"
-                                BorderBrush="#555555" ToolTip="#B18BFF"
-                                Click="DrawingColorSwatch_Click" />
-                        <Button x:Name="DrawingRoseSwatch" Tag="NoMagnetic"
-                                Width="27" Height="27" MinWidth="27" MinHeight="27"
-                                Padding="0" Margin="0,0,7,0" Background="#FF7DA5"
-                                BorderBrush="#555555" ToolTip="#FF7DA5"
-                                Click="DrawingColorSwatch_Click" />
-                        <Button x:Name="DrawingAmberSwatch" Tag="NoMagnetic"
-                                Width="27" Height="27" MinWidth="27" MinHeight="27"
-                                Padding="0" Margin="0,0,7,0" Background="#FFBE60"
-                                BorderBrush="#555555" ToolTip="#FFBE60"
-                                Click="DrawingColorSwatch_Click" />
-                        <Button x:Name="DrawingMintSwatch" Tag="NoMagnetic"
-                                Width="27" Height="27" MinWidth="27" MinHeight="27"
-                                Padding="0" Background="#73E0AC"
-                                BorderBrush="#555555" ToolTip="#73E0AC"
-                                Click="DrawingColorSwatch_Click" />
+                                MinHeight="40" Margin="0,16,0,10"
+                                Click="ClearDrawingCanvas_Click" />
+                        <TextBlock x:Name="DrawingStatusText" Visibility="Collapsed" />
                     </StackPanel>
-
-                    <Grid Margin="0,8,0,0">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="48" />
-                        </Grid.ColumnDefinitions>
-                        <TextBox x:Name="DrawingColorHexBox" Text="#F5F5F5"
-                                 Grid.Column="0" Height="34" Padding="9,6"
-                                 Style="{StaticResource DrawerTextBoxStyle}"
-                                 ToolTip="HEX-цвет, например #7FD9FF" />
-                        <Button Grid.Column="1" Tag="NoMagnetic" Content="OK"
-                                Style="{StaticResource DrawerSecondaryButtonStyle}"
-                                MinHeight="34" Margin="6,0,0,0"
-                                Click="ApplyDrawingColor_Click" />
-                    </Grid>
-
-                    <Grid Margin="0,15,0,0">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="Auto" />
-                        </Grid.ColumnDefinitions>
-                        <TextBlock Text="ТОЛЩИНА ЛИНИИ" FontSize="7"
-                                   Foreground="#B6B6B6" />
-                        <TextBlock x:Name="DrawingWidthValueText" Grid.Column="1"
-                                   Text="6 px" FontSize="7" Foreground="#F0F0F0" />
-                    </Grid>
-                    <Slider x:Name="DrawingWidthSlider" Style="{StaticResource AccentSliderStyle}"
-                            Minimum="1" Maximum="28" Value="6"
-                            ValueChanged="DrawingWidthSlider_ValueChanged" />
-
-                    <Grid Margin="0,10,0,0">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="Auto" />
-                        </Grid.ColumnDefinitions>
-                        <TextBlock Text="РАССЕЯННОСТЬ / СВЕЧЕНИЕ" FontSize="7"
-                                   Foreground="#B6B6B6" />
-                        <TextBlock x:Name="DrawingSoftnessValueText" Grid.Column="1"
-                                   Text="45%" FontSize="7" Foreground="#F0F0F0" />
-                    </Grid>
-                    <Slider x:Name="DrawingSoftnessSlider" Style="{StaticResource AccentSliderStyle}"
-                            Minimum="0" Maximum="100" Value="45"
-                            ValueChanged="DrawingSoftnessSlider_ValueChanged" />
-
-                    <Grid Margin="0,10,0,0">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="Auto" />
-                        </Grid.ColumnDefinitions>
-                        <TextBlock Text="РАЗМЕР ЛАСТИКА" FontSize="7"
-                                   Foreground="#B6B6B6" />
-                        <TextBlock x:Name="EraserSizeValueText" Grid.Column="1"
-                                   Text="28 px" FontSize="7" Foreground="#F0F0F0" />
-                    </Grid>
-                    <Slider x:Name="EraserSizeSlider" Style="{StaticResource AccentSliderStyle}"
-                            Minimum="8" Maximum="80" Value="28"
-                            ValueChanged="EraserSizeSlider_ValueChanged" />
-
-                    <Button Content="Очистить весь холст" Tag="NoMagnetic"
-                            Style="{StaticResource DrawerSecondaryButtonStyle}"
-                            MinHeight="38" Margin="0,14,0,0"
-                            Click="ClearDrawingCanvas_Click" />
-                    <TextBlock x:Name="DrawingStatusText"
-                               Text="Рисунок сохраняется отдельно от настроек лаунчера."
-                               FontSize="6.5" Foreground="#A7A7A7"
-                               TextWrapping="Wrap" Margin="2,9,0,0"
-                               LineHeight="12" LineStackingStrategy="BlockLineHeight" />
-                </StackPanel>
+                </ScrollViewer>
             </Border>
 
             <Button x:Name="DrawingDockToggleButton" Tag="NoMagnetic"
                     Style="{StaticResource MagneticIconButtonStyle}"
-                    Width="42" Height="66" MinWidth="42" MinHeight="66"
+                    Width="42" Height="78" MinWidth="42" MinHeight="78"
                     HorizontalAlignment="Right" VerticalAlignment="Center"
                     Background="#E91A1A1A" BorderBrush="#66777777"
                     BorderThickness="1" Padding="0"
                     Click="ToggleDrawingDock_Click"
-                    ToolTip="Открыть режим рисования">
-                <TextBlock Text="&#xE70F;" FontFamily="Segoe MDL2 Assets"
-                           FontSize="17" Foreground="#F4F4F4"
-                           HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    ToolTip="Открыть палитру рисования">
+                <Canvas Width="25" Height="25">
+                    <Path Data="M12,2.5 C6.4,2.5 2,6.7 2,12 C2,17.2 6.1,21.5 11.4,21.5 H13.1 C15,21.5 16,19.6 14.8,18.1 C13.6,16.6 14.6,14.5 16.7,14.5 H18 C20.3,14.5 22,12.7 22,10.4 C22,5.9 17.5,2.5 12,2.5 Z"
+                          Stroke="#F4F4F4" StrokeThickness="1.35"
+                          StrokeLineJoin="Round" Fill="#252525" />
+                    <Ellipse Canvas.Left="6" Canvas.Top="7" Width="3.1" Height="3.1" Fill="#FF6464" />
+                    <Ellipse Canvas.Left="11" Canvas.Top="5.3" Width="3.1" Height="3.1" Fill="#F6C644" />
+                    <Ellipse Canvas.Left="16" Canvas.Top="7" Width="3.1" Height="3.1" Fill="#50CB87" />
+                    <Ellipse Canvas.Left="7.8" Canvas.Top="13" Width="3.1" Height="3.1" Fill="#55C7E9" />
+                </Canvas>
             </Button>
         </Grid>
 
@@ -2328,4 +2397,5 @@
                 Opacity="0"
                 IsHitTestVisible="False" />
     </Grid>
+    </Border>
 </Window>

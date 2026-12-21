@@ -175,11 +175,29 @@ public partial class MainWindow : Window
     private Color _drawingColor = Color.FromRgb(245, 245, 245);
     private bool _drawingModeEnabled;
     private bool _drawingEraserMode;
+    private bool _drawingFillMode;
     private bool _drawingDockOpen;
+    private bool _drawingPendingChanged;
+    private bool _isRestoringDrawingSnapshot;
+    private int _drawingOpacityPercent = 100;
+    private DrawingSnapshot? _pendingDrawingSnapshot;
+    private readonly List<DrawingSnapshot> _drawingUndoStack = [];
+    private readonly List<DrawingSnapshot> _drawingRedoStack = [];
+    private Button[] _drawingPaletteButtons = [];
+
+    private sealed record DrawingSnapshot(byte[] StrokesIsf, byte[] FillPng);
 
     public MainWindow()
     {
         InitializeComponent();
+
+        _drawingPaletteButtons =
+        [
+            DrawingPalette00, DrawingPalette01, DrawingPalette02, DrawingPalette03, DrawingPalette04, DrawingPalette05,
+            DrawingPalette06, DrawingPalette07, DrawingPalette08, DrawingPalette09, DrawingPalette10, DrawingPalette11,
+            DrawingPalette12, DrawingPalette13, DrawingPalette14, DrawingPalette15, DrawingPalette16, DrawingPalette17,
+            DrawingPalette18, DrawingPalette19, DrawingPalette20, DrawingPalette21, DrawingPalette22, DrawingPalette23
+        ];
 
         // A routed click handler covers every Button even when its visual tree is created later.
         AddHandler(ButtonBase.ClickEvent, new RoutedEventHandler(ButtonAudio_Click), true);
@@ -234,6 +252,7 @@ public partial class MainWindow : Window
             _accentPickerRefreshPending = false;
             _smoothScrollTargets.Clear();
             _saveNotificationTimer?.Stop();
+            CommitPendingDrawingAction();
             _drawingSaveTimer?.Stop();
             SaveDrawingCanvas();
 
@@ -2402,11 +2421,21 @@ public partial class MainWindow : Window
         }
     }
 
+    private string DrawingFillFilePath =>
+        Path.ChangeExtension(DrawingCanvasFilePath, ".png");
+
+    private Color GetDrawingColorWithOpacity() =>
+        Color.FromArgb(
+            (byte)Math.Clamp((int)Math.Round(_drawingOpacityPercent * 2.55d), 0, 255),
+            _drawingColor.R,
+            _drawingColor.G,
+            _drawingColor.B);
+
     private void InitializeDrawingMode()
     {
         DrawingCanvas.DefaultDrawingAttributes = new DrawingAttributes
         {
-            Color = _drawingColor,
+            Color = GetDrawingColorWithOpacity(),
             Width = DrawingWidthSlider.Value,
             Height = DrawingWidthSlider.Value,
             FitToCurve = true,
@@ -2420,8 +2449,8 @@ public partial class MainWindow : Window
         DrawingCanvas.EditingMode = InkCanvasEditingMode.None;
         DrawingCanvas.IsHitTestVisible = false;
 
-        DrawingCanvas.StrokeCollected += (_, _) => ScheduleDrawingCanvasSave();
-        DrawingCanvas.StrokeErased += (_, _) => ScheduleDrawingCanvasSave();
+        DrawingCanvas.StrokeCollected += DrawingCanvas_StrokeCollected;
+        DrawingCanvas.StrokeErased += DrawingCanvas_StrokeErased;
 
         _drawingSaveTimer = new DispatcherTimer
         {
@@ -2434,87 +2463,481 @@ public partial class MainWindow : Window
         };
 
         UpdateDrawingToolValues();
+        UpdateDrawingPaletteSelection();
+        UpdateDrawingToolSelection();
+        UpdateDrawingHistoryButtons();
     }
 
     private void LoadDrawingCanvas()
     {
-        var path = DrawingCanvasFilePath;
-        if (!File.Exists(path))
-            return;
-
         try
         {
-            using var stream = new FileStream(
-                path,
-                FileMode.Open,
-                FileAccess.Read,
-                FileShare.Read);
-            DrawingCanvas.Strokes = new StrokeCollection(stream);
-            DrawingStatusText.Text = DrawingCanvas.Strokes.Count == 0
-                ? "Холст пуст."
-                : $"Восстановлено штрихов: {DrawingCanvas.Strokes.Count}.";
+            if (File.Exists(DrawingCanvasFilePath))
+            {
+                using var stream = new FileStream(
+                    DrawingCanvasFilePath,
+                    FileMode.Open,
+                    FileAccess.Read,
+                    FileShare.Read);
+                DrawingCanvas.Strokes = new StrokeCollection(stream);
+            }
+
+            if (File.Exists(DrawingFillFilePath))
+            {
+                var bitmap = new BitmapImage();
+                bitmap.BeginInit();
+                bitmap.CacheOption = BitmapCacheOption.OnLoad;
+                bitmap.CreateOptions = BitmapCreateOptions.PreservePixelFormat;
+                bitmap.UriSource = new Uri(DrawingFillFilePath, UriKind.Absolute);
+                bitmap.EndInit();
+                bitmap.Freeze();
+                DrawingFillLayer.Source = bitmap;
+            }
         }
-        catch (Exception ex) when (ex is IOException or InvalidOperationException or ArgumentException)
+        catch (Exception ex) when (
+            ex is IOException or InvalidOperationException or ArgumentException or NotSupportedException)
         {
-            DrawingStatusText.Text = "Не удалось восстановить рисунок.";
-            StartupLog.Write("Не удалось загрузить сохранённый холст рисования.", ex);
+            StartupLog.Write("Не удалось восстановить сохранённый холст рисования.", ex);
         }
     }
 
     private void ScheduleDrawingCanvasSave()
     {
-        if (_drawingSaveTimer is null)
+        if (_drawingSaveTimer is null || _isRestoringDrawingSnapshot)
             return;
 
         _drawingSaveTimer.Stop();
         _drawingSaveTimer.Start();
-        DrawingStatusText.Text = "Рисунок сохраняется отдельно от настроек лаунчера…";
+    }
+
+    private static void SaveBitmapSourceAtomic(BitmapSource source, string path)
+    {
+        var temporaryPath = path + ".tmp";
+        try
+        {
+            var encoder = new PngBitmapEncoder();
+            encoder.Frames.Add(BitmapFrame.Create(source));
+            using (var stream = new FileStream(
+                temporaryPath,
+                FileMode.Create,
+                FileAccess.Write,
+                FileShare.None))
+            {
+                encoder.Save(stream);
+                stream.Flush(flushToDisk: true);
+            }
+
+            File.Move(temporaryPath, path, overwrite: true);
+        }
+        finally
+        {
+            if (File.Exists(temporaryPath))
+                File.Delete(temporaryPath);
+        }
     }
 
     private void SaveDrawingCanvas()
     {
         try
         {
-            var path = DrawingCanvasFilePath;
-            var directory = Path.GetDirectoryName(path)
+            var directory = Path.GetDirectoryName(DrawingCanvasFilePath)
                 ?? throw new InvalidOperationException("Не удалось определить папку рисунка.");
+            Directory.CreateDirectory(directory);
 
             if (DrawingCanvas.Strokes.Count == 0)
             {
-                if (File.Exists(path))
-                    File.Delete(path);
-
-                return;
+                if (File.Exists(DrawingCanvasFilePath))
+                    File.Delete(DrawingCanvasFilePath);
             }
-
-            Directory.CreateDirectory(directory);
-            var temporaryPath = path + ".tmp";
-            try
+            else
             {
-                using (var stream = new FileStream(
-                    temporaryPath,
-                    FileMode.Create,
-                    FileAccess.Write,
-                    FileShare.None))
+                var temporaryPath = DrawingCanvasFilePath + ".tmp";
+                try
                 {
-                    DrawingCanvas.Strokes.Save(stream);
-                    stream.Flush(flushToDisk: true);
-                }
+                    using (var stream = new FileStream(
+                        temporaryPath,
+                        FileMode.Create,
+                        FileAccess.Write,
+                        FileShare.None))
+                    {
+                        DrawingCanvas.Strokes.Save(stream);
+                        stream.Flush(flushToDisk: true);
+                    }
 
-                File.Move(temporaryPath, path, overwrite: true);
-                DrawingStatusText.Text = $"Сохранено штрихов: {DrawingCanvas.Strokes.Count}.";
+                    File.Move(temporaryPath, DrawingCanvasFilePath, overwrite: true);
+                }
+                finally
+                {
+                    if (File.Exists(temporaryPath))
+                        File.Delete(temporaryPath);
+                }
             }
-            finally
+
+            if (DrawingFillLayer.Source is BitmapSource fillSource)
             {
-                if (File.Exists(temporaryPath))
-                    File.Delete(temporaryPath);
+                SaveBitmapSourceAtomic(fillSource, DrawingFillFilePath);
+            }
+            else if (File.Exists(DrawingFillFilePath))
+            {
+                File.Delete(DrawingFillFilePath);
             }
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException)
+        catch (Exception ex) when (
+            ex is IOException or UnauthorizedAccessException or InvalidOperationException or NotSupportedException)
         {
-            DrawingStatusText.Text = "Не удалось сохранить рисунок.";
             StartupLog.Write("Не удалось сохранить отдельный файл холста рисования.", ex);
         }
+    }
+
+    private DrawingSnapshot CaptureDrawingSnapshot()
+    {
+        byte[] strokeBytes;
+        using (var strokeStream = new MemoryStream())
+        {
+            if (DrawingCanvas.Strokes.Count > 0)
+                DrawingCanvas.Strokes.Save(strokeStream);
+            strokeBytes = strokeStream.ToArray();
+        }
+
+        byte[] fillBytes = [];
+        if (DrawingFillLayer.Source is BitmapSource fillSource)
+        {
+            using var fillStream = new MemoryStream();
+            var encoder = new PngBitmapEncoder();
+            encoder.Frames.Add(BitmapFrame.Create(fillSource));
+            encoder.Save(fillStream);
+            fillBytes = fillStream.ToArray();
+        }
+
+        return new DrawingSnapshot(strokeBytes, fillBytes);
+    }
+
+    private static bool AreDrawingSnapshotsEqual(DrawingSnapshot first, DrawingSnapshot second) =>
+        first.StrokesIsf.AsSpan().SequenceEqual(second.StrokesIsf) &&
+        first.FillPng.AsSpan().SequenceEqual(second.FillPng);
+
+    private void PushDrawingUndoSnapshot(DrawingSnapshot snapshot)
+    {
+        _drawingUndoStack.Add(snapshot);
+        if (_drawingUndoStack.Count > 50)
+            _drawingUndoStack.RemoveAt(0);
+
+        _drawingRedoStack.Clear();
+        UpdateDrawingHistoryButtons();
+    }
+
+    private void RestoreDrawingSnapshot(DrawingSnapshot snapshot)
+    {
+        _isRestoringDrawingSnapshot = true;
+        try
+        {
+            if (snapshot.StrokesIsf.Length == 0)
+            {
+                DrawingCanvas.Strokes = new StrokeCollection();
+            }
+            else
+            {
+                using var strokeStream = new MemoryStream(snapshot.StrokesIsf, writable: false);
+                DrawingCanvas.Strokes = new StrokeCollection(strokeStream);
+            }
+
+            if (snapshot.FillPng.Length == 0)
+            {
+                DrawingFillLayer.Source = null;
+            }
+            else
+            {
+                using var fillStream = new MemoryStream(snapshot.FillPng, writable: false);
+                var bitmap = new BitmapImage();
+                bitmap.BeginInit();
+                bitmap.CacheOption = BitmapCacheOption.OnLoad;
+                bitmap.StreamSource = fillStream;
+                bitmap.EndInit();
+                bitmap.Freeze();
+                DrawingFillLayer.Source = bitmap;
+            }
+        }
+        finally
+        {
+            _isRestoringDrawingSnapshot = false;
+        }
+
+        ScheduleDrawingCanvasSave();
+        UpdateDrawingHistoryButtons();
+    }
+
+    private void CommitPendingDrawingAction()
+    {
+        var before = _pendingDrawingSnapshot;
+        _pendingDrawingSnapshot = null;
+
+        if (before is null || !_drawingPendingChanged)
+        {
+            _drawingPendingChanged = false;
+            return;
+        }
+
+        _drawingPendingChanged = false;
+        var after = CaptureDrawingSnapshot();
+        if (!AreDrawingSnapshotsEqual(before, after))
+        {
+            PushDrawingUndoSnapshot(before);
+            ScheduleDrawingCanvasSave();
+        }
+    }
+
+    private void DrawingCanvas_PreviewMouseLeftButtonDown(object sender, MouseButtonEventArgs e)
+    {
+        if (!_drawingModeEnabled)
+            return;
+
+        if (_drawingFillMode)
+        {
+            e.Handled = true;
+            FillDrawingArea(e.GetPosition(DrawingCanvas));
+            return;
+        }
+
+        CommitPendingDrawingAction();
+        _pendingDrawingSnapshot = CaptureDrawingSnapshot();
+        _drawingPendingChanged = false;
+    }
+
+    private void DrawingCanvas_PreviewMouseLeftButtonUp(object sender, MouseButtonEventArgs e)
+    {
+        if (!_drawingModeEnabled || _drawingFillMode)
+            return;
+
+        _ = Dispatcher.BeginInvoke(
+            DispatcherPriority.Background,
+            new Action(CommitPendingDrawingAction));
+    }
+
+    private void DrawingCanvas_StrokeCollected(object? sender, InkCanvasStrokeCollectedEventArgs e)
+    {
+        if (_isRestoringDrawingSnapshot)
+            return;
+
+        _drawingPendingChanged = true;
+        _ = Dispatcher.BeginInvoke(
+            DispatcherPriority.Background,
+            new Action(CommitPendingDrawingAction));
+    }
+
+    private void DrawingCanvas_StrokeErased(object? sender, RoutedEventArgs e)
+    {
+        if (_isRestoringDrawingSnapshot)
+            return;
+
+        _drawingPendingChanged = true;
+    }
+
+    private void UndoDrawing_Click(object sender, RoutedEventArgs e) =>
+        UndoDrawingAction();
+
+    private void RedoDrawing_Click(object sender, RoutedEventArgs e) =>
+        RedoDrawingAction();
+
+    private void UndoDrawingAction()
+    {
+        CommitPendingDrawingAction();
+        if (_drawingUndoStack.Count == 0)
+            return;
+
+        var current = CaptureDrawingSnapshot();
+        var previous = _drawingUndoStack[^1];
+        _drawingUndoStack.RemoveAt(_drawingUndoStack.Count - 1);
+        _drawingRedoStack.Add(current);
+        RestoreDrawingSnapshot(previous);
+    }
+
+    private void RedoDrawingAction()
+    {
+        CommitPendingDrawingAction();
+        if (_drawingRedoStack.Count == 0)
+            return;
+
+        var current = CaptureDrawingSnapshot();
+        var next = _drawingRedoStack[^1];
+        _drawingRedoStack.RemoveAt(_drawingRedoStack.Count - 1);
+        _drawingUndoStack.Add(current);
+        if (_drawingUndoStack.Count > 50)
+            _drawingUndoStack.RemoveAt(0);
+        RestoreDrawingSnapshot(next);
+    }
+
+    private void UpdateDrawingHistoryButtons()
+    {
+        if (UndoDrawingButton is null || RedoDrawingButton is null)
+            return;
+
+        UndoDrawingButton.IsEnabled = _drawingUndoStack.Count > 0;
+        RedoDrawingButton.IsEnabled = _drawingRedoStack.Count > 0;
+    }
+
+    private void MainWindow_PreviewKeyDown(object sender, KeyEventArgs e)
+    {
+        if ((!_drawingModeEnabled && !_drawingDockOpen) ||
+            (Keyboard.Modifiers & ModifierKeys.Control) == 0)
+            return;
+
+        if (Keyboard.FocusedElement is TextBoxBase)
+            return;
+
+        if (e.Key == Key.Z)
+        {
+            UndoDrawingAction();
+            e.Handled = true;
+        }
+        else if (e.Key == Key.Y)
+        {
+            RedoDrawingAction();
+            e.Handled = true;
+        }
+    }
+
+    private void FillDrawingArea(Point point)
+    {
+        var width = (int)Math.Ceiling(DrawingCanvas.ActualWidth);
+        var height = (int)Math.Ceiling(DrawingCanvas.ActualHeight);
+        if (width <= 0 || height <= 0)
+            return;
+
+        var pixelCount = checked(width * height);
+        if (pixelCount > 8_000_000)
+            return;
+
+        var before = CaptureDrawingSnapshot();
+        var strokeVisual = new DrawingVisual();
+        using (var context = strokeVisual.RenderOpen())
+        {
+            foreach (var stroke in DrawingCanvas.Strokes)
+                stroke.Draw(context);
+        }
+
+        var strokeMask = new RenderTargetBitmap(
+            width, height, 96d, 96d, PixelFormats.Pbgra32);
+        strokeMask.Render(strokeVisual);
+        var barrierPixels = new byte[pixelCount * 4];
+        strokeMask.CopyPixels(barrierPixels, width * 4, 0);
+
+        byte[] fillPixels;
+        if (DrawingFillLayer.Source is ImageSource existingFill)
+        {
+            var fillVisual = new DrawingVisual();
+            using (var context = fillVisual.RenderOpen())
+                context.DrawImage(existingFill, new Rect(0d, 0d, width, height));
+
+            var existingBitmap = new RenderTargetBitmap(
+                width, height, 96d, 96d, PixelFormats.Pbgra32);
+            existingBitmap.Render(fillVisual);
+            fillPixels = new byte[pixelCount * 4];
+            existingBitmap.CopyPixels(fillPixels, width * 4, 0);
+        }
+        else
+        {
+            fillPixels = new byte[pixelCount * 4];
+        }
+
+        var startX = Math.Clamp((int)Math.Round(point.X), 0, width - 1);
+        var startY = Math.Clamp((int)Math.Round(point.Y), 0, height - 1);
+        var start = startY * width + startX;
+        if (barrierPixels[start * 4 + 3] > 12)
+        {
+            var found = false;
+            for (var radius = 1; radius <= 6 && !found; radius++)
+            {
+                for (var dy = -radius; dy <= radius && !found; dy++)
+                {
+                    for (var dx = -radius; dx <= radius; dx++)
+                    {
+                        var x = startX + dx;
+                        var y = startY + dy;
+                        if (x < 0 || x >= width || y < 0 || y >= height)
+                            continue;
+
+                        var candidate = y * width + x;
+                        if (barrierPixels[candidate * 4 + 3] <= 12)
+                        {
+                            start = candidate;
+                            found = true;
+                            break;
+                        }
+                    }
+                }
+            }
+
+            if (!found)
+                return;
+        }
+
+        var visited = new bool[pixelCount];
+        var queue = new int[pixelCount];
+        var head = 0;
+        var tail = 0;
+        queue[tail++] = start;
+        visited[start] = true;
+
+        var sourceColor = GetDrawingColorWithOpacity();
+        var sourceAlpha = sourceColor.A;
+        if (sourceAlpha == 0)
+            return;
+
+        var sourceB = sourceColor.B * sourceAlpha / 255;
+        var sourceG = sourceColor.G * sourceAlpha / 255;
+        var sourceR = sourceColor.R * sourceAlpha / 255;
+
+        while (head < tail)
+        {
+            var index = queue[head++];
+            var pixel = index * 4;
+            var destinationAlpha = fillPixels[pixel + 3];
+            var inverseAlpha = 255 - sourceAlpha;
+
+            fillPixels[pixel] = (byte)Math.Min(255, sourceB + fillPixels[pixel] * inverseAlpha / 255);
+            fillPixels[pixel + 1] = (byte)Math.Min(255, sourceG + fillPixels[pixel + 1] * inverseAlpha / 255);
+            fillPixels[pixel + 2] = (byte)Math.Min(255, sourceR + fillPixels[pixel + 2] * inverseAlpha / 255);
+            fillPixels[pixel + 3] = (byte)Math.Min(255, sourceAlpha + destinationAlpha * inverseAlpha / 255);
+
+            var x = index % width;
+            var y = index / width;
+
+            TryEnqueueFillPixel(index - 1, x > 0, pixelCount, barrierPixels, visited, queue, ref tail);
+            TryEnqueueFillPixel(index + 1, x < width - 1, pixelCount, barrierPixels, visited, queue, ref tail);
+            TryEnqueueFillPixel(index - width, y > 0, pixelCount, barrierPixels, visited, queue, ref tail);
+            TryEnqueueFillPixel(index + width, y < height - 1, pixelCount, barrierPixels, visited, queue, ref tail);
+        }
+
+        var bitmap = BitmapSource.Create(
+            width, height, 96d, 96d, PixelFormats.Pbgra32, null, fillPixels, width * 4);
+        bitmap.Freeze();
+        DrawingFillLayer.Source = bitmap;
+
+        var after = CaptureDrawingSnapshot();
+        if (!AreDrawingSnapshotsEqual(before, after))
+        {
+            PushDrawingUndoSnapshot(before);
+            ScheduleDrawingCanvasSave();
+        }
+    }
+
+    private static void TryEnqueueFillPixel(
+        int candidate,
+        bool isInside,
+        int pixelCount,
+        byte[] barrierPixels,
+        bool[] visited,
+        int[] queue,
+        ref int tail)
+    {
+        if (!isInside || candidate < 0 || candidate >= pixelCount || visited[candidate])
+            return;
+
+        if (barrierPixels[candidate * 4 + 3] > 12)
+            return;
+
+        visited[candidate] = true;
+        queue[tail++] = candidate;
     }
 
     private void UpdateDrawingToolValues()
@@ -2522,10 +2945,14 @@ public partial class MainWindow : Window
         if (!IsLoaded || DrawingWidthValueText is null)
             return;
 
+        _drawingOpacityPercent = (int)Math.Round(DrawingOpacitySlider.Value);
+        DrawingOpacityValueText.Text = $"{_drawingOpacityPercent}%";
+
         var width = Math.Clamp(DrawingWidthSlider.Value, 1d, 28d);
         DrawingWidthValueText.Text = $"{width:0.#} px";
         DrawingCanvas.DefaultDrawingAttributes.Width = width;
         DrawingCanvas.DefaultDrawingAttributes.Height = width;
+        DrawingCanvas.DefaultDrawingAttributes.Color = GetDrawingColorWithOpacity();
 
         var softness = Math.Clamp(DrawingSoftnessSlider.Value, 0d, 100d);
         DrawingSoftnessValueText.Text = $"{softness:0}%";
@@ -2541,47 +2968,42 @@ public partial class MainWindow : Window
     private void ApplyDrawingColor(Color color)
     {
         _drawingColor = Color.FromRgb(color.R, color.G, color.B);
-        DrawingCanvas.DefaultDrawingAttributes.Color = _drawingColor;
-        DrawingColorHexBox.Text = $"#{_drawingColor.R:X2}{_drawingColor.G:X2}{_drawingColor.B:X2}";
         UpdateDrawingToolValues();
-        DrawingStatusText.Text = $"Цвет кисти: {DrawingColorHexBox.Text}.";
+        UpdateDrawingPaletteSelection();
+    }
+
+    private void UpdateDrawingPaletteSelection()
+    {
+        if (_drawingPaletteButtons.Length == 0)
+            return;
+
+        foreach (var button in _drawingPaletteButtons)
+        {
+            var swatchColor = button.Background is SolidColorBrush brush
+                ? brush.Color
+                : Colors.Transparent;
+            var selected = swatchColor.R == _drawingColor.R &&
+                swatchColor.G == _drawingColor.G &&
+                swatchColor.B == _drawingColor.B;
+
+            button.BorderBrush = new SolidColorBrush(
+                selected ? Color.FromRgb(245, 245, 245) : Color.FromRgb(72, 72, 72));
+            button.BorderThickness = new Thickness(selected ? 2d : 1d);
+        }
     }
 
     private void DrawingColorSwatch_Click(object sender, RoutedEventArgs e)
     {
-        if (sender is not Button button)
+        if (sender is not Button button || button.Background is not SolidColorBrush brush)
             return;
 
-        var color = button.Name switch
-        {
-            "DrawingWhiteSwatch" => Color.FromRgb(245, 245, 245),
-            "DrawingCyanSwatch" => Color.FromRgb(93, 220, 235),
-            "DrawingVioletSwatch" => Color.FromRgb(177, 139, 255),
-            "DrawingRoseSwatch" => Color.FromRgb(255, 125, 165),
-            "DrawingAmberSwatch" => Color.FromRgb(255, 190, 96),
-            "DrawingMintSwatch" => Color.FromRgb(115, 224, 172),
-            _ => _drawingColor
-        };
-
-        ApplyDrawingColor(color);
-    }
-
-    private void ApplyDrawingColor_Click(object sender, RoutedEventArgs e)
-    {
-        try
-        {
-            if (ColorConverter.ConvertFromString(DrawingColorHexBox.Text.Trim()) is not Color color)
-                throw new FormatException("Введи цвет в формате #RRGGBB.");
-
-            ApplyDrawingColor(color);
-        }
-        catch (FormatException)
-        {
-            DrawingStatusText.Text = "Неверный HEX-цвет. Пример: #7FD9FF.";
-        }
+        ApplyDrawingColor(brush.Color);
     }
 
     private void DrawingWidthSlider_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e) =>
+        UpdateDrawingToolValues();
+
+    private void DrawingOpacitySlider_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e) =>
         UpdateDrawingToolValues();
 
     private void DrawingSoftnessSlider_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e) =>
@@ -2594,16 +3016,8 @@ public partial class MainWindow : Window
     {
         _drawingModeEnabled = enabled;
         DrawingCanvas.IsHitTestVisible = enabled;
-        DrawingCanvas.EditingMode = !enabled
-            ? InkCanvasEditingMode.None
-            : _drawingEraserMode
-                ? InkCanvasEditingMode.EraseByPoint
-                : InkCanvasEditingMode.Ink;
-
-        DrawingModeButton.Content = enabled ? "Выключить рисование" : "Включить рисование";
-        DrawingStatusText.Text = enabled
-            ? (_drawingEraserMode ? "Ластик активен — веди курсором по рисунку." : "Кисть активна — рисуй прямо на главном экране.")
-            : "Рисование выключено. Сохранённые линии останутся на экране.";
+        UpdateDrawingEditingMode();
+        DrawingModeButton.Content = enabled ? "Выключить холст" : "Включить холст";
 
         if (enabled)
         {
@@ -2615,40 +3029,69 @@ public partial class MainWindow : Window
         }
     }
 
+    private void UpdateDrawingEditingMode()
+    {
+        DrawingCanvas.EditingMode = !_drawingModeEnabled || _drawingFillMode
+            ? InkCanvasEditingMode.None
+            : _drawingEraserMode
+                ? InkCanvasEditingMode.EraseByPoint
+                : InkCanvasEditingMode.Ink;
+    }
+
+    private void UpdateDrawingToolSelection()
+    {
+        DrawingBrushModeButton.BorderBrush = new SolidColorBrush(
+            !_drawingEraserMode && !_drawingFillMode
+                ? Color.FromRgb(220, 220, 220)
+                : Color.FromRgb(70, 70, 70));
+        DrawingEraserModeButton.BorderBrush = new SolidColorBrush(
+            _drawingEraserMode
+                ? Color.FromRgb(220, 220, 220)
+                : Color.FromRgb(70, 70, 70));
+        DrawingFillModeButton.BorderBrush = new SolidColorBrush(
+            _drawingFillMode
+                ? Color.FromRgb(220, 220, 220)
+                : Color.FromRgb(70, 70, 70));
+    }
+
     private void DrawingModeButton_Click(object sender, RoutedEventArgs e) =>
         SetDrawingMode(!_drawingModeEnabled);
 
     private void DrawingBrushModeButton_Click(object sender, RoutedEventArgs e)
     {
         _drawingEraserMode = false;
-        if (_drawingModeEnabled)
-            DrawingCanvas.EditingMode = InkCanvasEditingMode.Ink;
-
-        DrawingBrushModeButton.BorderBrush = new SolidColorBrush(Color.FromRgb(165, 165, 165));
-        DrawingEraserModeButton.BorderBrush = new SolidColorBrush(Color.FromRgb(70, 70, 70));
-        DrawingStatusText.Text = _drawingModeEnabled
-            ? "Кисть активна."
-            : "Выбрана кисть. Нажми «Включить рисование».";
+        _drawingFillMode = false;
+        UpdateDrawingEditingMode();
+        UpdateDrawingToolSelection();
     }
 
     private void DrawingEraserModeButton_Click(object sender, RoutedEventArgs e)
     {
         _drawingEraserMode = true;
-        if (_drawingModeEnabled)
-            DrawingCanvas.EditingMode = InkCanvasEditingMode.EraseByPoint;
+        _drawingFillMode = false;
+        UpdateDrawingEditingMode();
+        UpdateDrawingToolSelection();
+    }
 
-        DrawingBrushModeButton.BorderBrush = new SolidColorBrush(Color.FromRgb(70, 70, 70));
-        DrawingEraserModeButton.BorderBrush = new SolidColorBrush(Color.FromRgb(165, 165, 165));
-        DrawingStatusText.Text = _drawingModeEnabled
-            ? "Ластик активен. Размер регулируется ниже."
-            : "Выбран ластик. Нажми «Включить рисование».";
+    private void DrawingFillModeButton_Click(object sender, RoutedEventArgs e)
+    {
+        _drawingEraserMode = false;
+        _drawingFillMode = true;
+        UpdateDrawingEditingMode();
+        UpdateDrawingToolSelection();
     }
 
     private void ClearDrawingCanvas_Click(object sender, RoutedEventArgs e)
     {
+        CommitPendingDrawingAction();
+        var before = CaptureDrawingSnapshot();
+        if (DrawingCanvas.Strokes.Count == 0 && DrawingFillLayer.Source is null)
+            return;
+
         DrawingCanvas.Strokes.Clear();
+        DrawingFillLayer.Source = null;
+        PushDrawingUndoSnapshot(before);
         ScheduleDrawingCanvasSave();
-        DrawingStatusText.Text = "Холст очищен.";
     }
 
     private void ToggleDrawingDock_Click(object sender, RoutedEventArgs e)
@@ -2662,6 +3105,7 @@ public partial class MainWindow : Window
     private void OpenDrawingDock()
     {
         _drawingDockOpen = true;
+        DrawingDockToggleButton.Visibility = Visibility.Collapsed;
         DrawingDockPanel.IsHitTestVisible = true;
 
         DrawingDockTransform.BeginAnimation(
@@ -2685,9 +3129,10 @@ public partial class MainWindow : Window
 
         _drawingDockOpen = false;
         DrawingDockPanel.IsHitTestVisible = false;
+        DrawingDockToggleButton.Visibility = Visibility.Visible;
         DrawingDockTransform.BeginAnimation(
             TranslateTransform.XProperty,
-            new DoubleAnimation(DrawingDockTransform.X, 278d, TimeSpan.FromMilliseconds(285d))
+            new DoubleAnimation(DrawingDockTransform.X, 300d, TimeSpan.FromMilliseconds(285d))
             {
                 EasingFunction = new QuinticEase { EasingMode = EasingMode.EaseIn }
             });
