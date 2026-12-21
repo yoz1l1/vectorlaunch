@@ -1640,11 +1640,11 @@ public partial class MainWindow : Window
     private async Task<bool> SaveProfileSettingsAsync()
     {
         var nickname = PlayerNicknameBox.Text.Trim();
-        if (nickname.Length is < 3 or > 16 ||
+        if (nickname.Length is < 3 or > 25 ||
             nickname.Any(c => !char.IsAsciiLetterOrDigit(c) && c != '_'))
         {
             GameSettingsStatusText.Text =
-                "Ник: 3–16 символов, только латинские буквы, цифры и подчёркивание.";
+                "Ник: 3–25 символов, только латинские буквы, цифры и подчёркивание.";
             return false;
         }
 
@@ -2340,9 +2340,9 @@ public partial class MainWindow : Window
         try
         {
             QuickModpackList.SelectedItem = selected;
-            QuickSelectedPackText.Text = selected is null
-                ? "СБОРКА НЕ ВЫБРАНА"
-                : $"СБОРКА: {selected.Name}";
+            QuickModpackButton.ToolTip = selected is null
+                ? "Выбрать локальную сборку"
+                : $"Выбранная сборка: {selected.Name}";
             QuickModpackEmptyText.Visibility = _localModpacks.Count == 0
                 ? Visibility.Visible
                 : Visibility.Collapsed;
@@ -2379,7 +2379,7 @@ public partial class MainWindow : Window
         }
 
         _settings.SelectedModpackId = pack.Id;
-        QuickSelectedPackText.Text = $"СБОРКА: {pack.Name}";
+        QuickModpackButton.ToolTip = $"Выбранная сборка: {pack.Name}";
         QuickModpackPickerPanel.Visibility = Visibility.Collapsed;
 
         try
@@ -2389,7 +2389,7 @@ public partial class MainWindow : Window
         catch (Exception ex)
         {
             StartupLog.Write("Не удалось сохранить выбранную локальную сборку.", ex);
-            QuickSelectedPackText.Text = "ОШИБКА СОХРАНЕНИЯ СБОРКИ";
+            QuickModpackButton.ToolTip = "Не удалось сохранить выбранную сборку.";
         }
     }
 
@@ -2436,12 +2436,12 @@ public partial class MainWindow : Window
     private async Task SaveQuickNicknameAsync()
     {
         var nickname = QuickNicknameBox.Text.Trim();
-        if (nickname.Length is < 3 or > 16 ||
+        if (nickname.Length is < 3 or > 25 ||
             nickname.Any(c => !char.IsAsciiLetterOrDigit(c) && c != '_'))
         {
             QuickNicknameBox.Text = _settings.PlayerNickname;
             QuickNicknameBox.ToolTip =
-                "Ник должен содержать 3–16 символов: латинские буквы, цифры и подчёркивание.";
+                "Ник должен содержать 3–25 символов: латинские буквы, цифры и подчёркивание.";
             return;
         }
 
