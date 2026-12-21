@@ -212,6 +212,7 @@
                             <Trigger Property="IsMouseOver" Value="True">
                                 <Setter TargetName="ActionSurface" Property="Background" Value="#292929" />
                                 <Setter TargetName="ActionSurface" Property="BorderBrush" Value="#B8B8B8" />
+                                <Setter Property="Foreground" Value="#F5F5F5" />
                                 <Setter TargetName="ActionGlow" Property="Opacity" Value="0.62" />
                             </Trigger>
                             <Trigger Property="IsPressed" Value="True">
