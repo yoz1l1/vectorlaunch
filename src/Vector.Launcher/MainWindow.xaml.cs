@@ -89,9 +89,9 @@ public partial class MainWindow : Window
     private bool _cursorGlowNeedsRendering;
     private bool _cursorGlowInitialized;
     private const int CursorTrailHistoryCapacity = 72;
-    private const double CursorTrailDotSpacing = 7d;
-    private const double CursorTrailRibbonLength = 150d;
-    private const double CursorTrailRibbonPointSpacing = 5d;
+    private const double CursorTrailDotSpacing = 5d;
+    private const double CursorTrailRibbonLength = 100d;
+    private const double CursorTrailRibbonPointSpacing = 4d;
 
     private Point _cursorGlowTarget;
     private Point _cursorGlowLastPosition;
@@ -2068,9 +2068,9 @@ public partial class MainWindow : Window
         ShutdownOverlay.Opacity = 0d;
         ShutdownOverlay.Visibility = Visibility.Visible;
 
-        var fadeOut = new DoubleAnimation(0d, 1d, TimeSpan.FromMilliseconds(185))
+        var fadeOut = new DoubleAnimation(0d, 1d, TimeSpan.FromMilliseconds(560))
         {
-            EasingFunction = new CubicEase { EasingMode = EasingMode.EaseIn }
+            EasingFunction = new CubicEase { EasingMode = EasingMode.EaseInOut }
         };
         fadeOut.Completed += (_, _) => Close();
         ShutdownOverlay.BeginAnimation(UIElement.OpacityProperty, fadeOut);
@@ -2094,7 +2094,7 @@ public partial class MainWindow : Window
     private static byte[] CreateShutdownSoundWave()
     {
         const int sampleRate = 22050;
-        const int sampleCount = (int)(sampleRate * 0.17d);
+        const int sampleCount = (int)(sampleRate * 0.42d);
         const int bytesPerSample = 2;
         var dataLength = sampleCount * bytesPerSample;
         var wave = new byte[44 + dataLength];
@@ -2113,25 +2113,27 @@ public partial class MainWindow : Window
         Encoding.ASCII.GetBytes("data").CopyTo(wave, 36);
         BinaryPrimitives.WriteInt32LittleEndian(wave.AsSpan(40, 4), dataLength);
 
-        var phase = 0d;
+        var upperPhase = 0d;
+        var lowerPhase = 0d;
         for (var index = 0; index < sampleCount; index++)
         {
             var progress = index / (double)(sampleCount - 1);
-            var elapsed = index / (double)sampleRate;
-            var frequency = 1420d * Math.Pow(105d / 1420d, progress);
-            phase += 2d * Math.PI * frequency / sampleRate;
+            var attack = Math.Clamp(progress / 0.075d, 0d, 1d);
+            var attackEnvelope = Math.Sin(attack * Math.PI / 2d);
+            var releaseEnvelope = Math.Pow(1d - progress, 1.65d);
+            var envelope = attackEnvelope * releaseEnvelope;
 
-            var envelope = Math.Pow(1d - progress, 1.35d);
-            var descendingTone =
-                (Math.Sin(phase) * 0.48d + Math.Sin(phase * 2.03d) * 0.13d) * envelope;
-            var lowPowerDown =
-                Math.Sin(2d * Math.PI * 92d * elapsed) * Math.Exp(-elapsed * 18d) * 0.16d;
+            var upperFrequency = 510d * Math.Pow(0.72d, progress);
+            var lowerFrequency = 340d * Math.Pow(0.76d, progress);
+            upperPhase += 2d * Math.PI * upperFrequency / sampleRate;
+            lowerPhase += 2d * Math.PI * lowerFrequency / sampleRate;
 
-            var clickProgress = Math.Clamp(1d - progress / 0.018d, 0d, 1d);
-            var switchTransient = Math.Sin(2d * Math.PI * 2450d * elapsed) *
-                                  clickProgress * 0.14d;
-
-            var sample = Math.Clamp(descendingTone + lowPowerDown + switchTransient, -0.95d, 0.95d);
+            // A soft two-note power-down chime: no sharp click or noisy transient.
+            var warmChime =
+                Math.Sin(upperPhase) * 0.34d +
+                Math.Sin(lowerPhase) * 0.19d +
+                Math.Sin(upperPhase * 2d) * 0.035d;
+            var sample = Math.Clamp(warmChime * envelope, -0.75d, 0.75d);
             var pcm = (short)Math.Round(sample * short.MaxValue);
             BinaryPrimitives.WriteInt16LittleEndian(
                 wave.AsSpan(44 + index * bytesPerSample, bytesPerSample),
@@ -2156,12 +2158,33 @@ public partial class MainWindow : Window
             return;
 
         var moveTimestamp = Stopwatch.GetTimestamp();
-        if (_cursorLastMoveTimestamp != 0 &&
-            Stopwatch.GetElapsedTime(_cursorLastMoveTimestamp, moveTimestamp).TotalMilliseconds >= 32d)
-        {
-            ResetCursorTrailForFreshMovement();
-        }
+        var movementPaused = _cursorLastMoveTimestamp != 0 &&
+            Stopwatch.GetElapsedTime(_cursorLastMoveTimestamp, moveTimestamp).TotalMilliseconds >= 32d;
         _cursorLastMoveTimestamp = moveTimestamp;
+        _cursorGlowTarget = position;
+        _cursorGlowTargetOpacity = 0.70d;
+
+        if (IsCursorOverButton(e.OriginalSource as DependencyObject))
+        {
+            _cursorGlowHasLastPosition = false;
+            _cursorGlowTargetStretch = 1d;
+            _cursorGlowTrailOpacity = 0d;
+            _cursorGlowTrailTargetOpacity = 0d;
+            ClearCursorTrailHistory();
+            _cursorGlowNeedsRendering = true;
+
+            if (!_cursorGlowInitialized)
+            {
+                _cursorGlowInitialized = true;
+                UpdateCursorGlowVisuals();
+            }
+
+            StartMagneticRenderLoop();
+            return;
+        }
+
+        if (movementPaused)
+            ResetCursorTrailForFreshMovement();
 
         if (_cursorGlowTrailOpacity < 0.012d && _cursorGlowTrailTargetOpacity < 0.012d)
         {
@@ -2210,6 +2233,21 @@ public partial class MainWindow : Window
         }
 
         StartMagneticRenderLoop();
+    }
+
+    private static bool IsCursorOverButton(DependencyObject? element)
+    {
+        while (element is not null)
+        {
+            if (element is Button)
+                return true;
+
+            element = element is Visual || element is System.Windows.Media.Media3D.Visual3D
+                ? VisualTreeHelper.GetParent(element)
+                : LogicalTreeHelper.GetParent(element);
+        }
+
+        return false;
     }
 
     private void Window_PreviewMouseLeave(object sender, MouseEventArgs e)
@@ -2485,7 +2523,7 @@ public partial class MainWindow : Window
         {
             var dot = _cursorGlowTrailDots[index];
             dot.Opacity = _cursorTrailDotValid[index]
-                ? _cursorGlowTrailOpacity * (0.78d * Math.Pow(0.965d, index))
+                ? _cursorGlowTrailOpacity * (0.78d * Math.Pow(0.92d, index))
                 : 0d;
         }
 
