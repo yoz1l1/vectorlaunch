@@ -51,8 +51,8 @@
                                     CornerRadius="22"
                                     Padding="{TemplateBinding Padding}">
                                 <ContentPresenter x:Name="ButtonContentPresenter"
-                                                  HorizontalAlignment="Center"
-                                                  VerticalAlignment="Center"
+                                                  HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                                  VerticalAlignment="{TemplateBinding VerticalContentAlignment}"
                                                   RecognizesAccessKey="True"
                                                   RenderTransformOrigin="0.5,0.5">
                                     <ContentPresenter.RenderTransform>
@@ -66,6 +66,7 @@
                                         <Style TargetType="{x:Type TextBlock}">
                                             <Setter Property="TextWrapping" Value="Wrap" />
                                             <Setter Property="TextAlignment" Value="Center" />
+                                            <Setter Property="FontFamily" Value="Segoe UI" />
                                         </Style>
                                     </ContentPresenter.Resources>
                                 </ContentPresenter>
@@ -145,6 +146,33 @@
                     </ControlTemplate>
                 </Setter.Value>
             </Setter>
+        </Style>
+
+        <Style x:Key="DrawerActionButtonStyle" TargetType="Button" BasedOn="{StaticResource MagneticButtonBaseStyle}">
+            <Setter Property="FontFamily" Value="Segoe UI" />
+            <Setter Property="FontSize" Value="13" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="MinHeight" Value="46" />
+            <Setter Property="Padding" Value="12,10" />
+            <Setter Property="HorizontalAlignment" Value="Stretch" />
+            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+            <Setter Property="VerticalContentAlignment" Value="Center" />
+            <Setter Property="Foreground" Value="#F1F1F1" />
+            <Setter Property="Background" Value="#191919" />
+            <Setter Property="BorderBrush" Value="#505050" />
+        </Style>
+
+        <Style x:Key="DrawerPrimaryButtonStyle" TargetType="Button" BasedOn="{StaticResource DrawerActionButtonStyle}">
+            <Setter Property="Foreground" Value="#111111" />
+            <Setter Property="Background" Value="#EEEEEE" />
+            <Setter Property="BorderBrush" Value="#FFFFFF" />
+            <Setter Property="Padding" Value="14,11" />
+        </Style>
+
+        <Style x:Key="DrawerSecondaryButtonStyle" TargetType="Button" BasedOn="{StaticResource DrawerActionButtonStyle}">
+            <Setter Property="Foreground" Value="#F1F1F1" />
+            <Setter Property="Background" Value="#202020" />
+            <Setter Property="BorderBrush" Value="#555555" />
         </Style>
 
         <Style x:Key="MagneticIconButtonStyle" TargetType="Button" BasedOn="{StaticResource MagneticButtonBaseStyle}">
@@ -715,7 +743,7 @@
                                           <Style TargetType="{x:Type TextBlock}">
                                               <Setter Property="FontFamily" Value="Segoe UI" />
                                               <Setter Property="TextWrapping" Value="Wrap" />
-                                              <Setter Property="Margin" Value="0,0,0,4" />
+                                              <Setter Property="Margin" Value="0,0,0,5" />
                                           </Style>
                                       </ScrollViewer.Resources>
                             <StackPanel Margin="7,12,10,20">
@@ -789,11 +817,13 @@
                                     <TextBlock Text="Vector сохраняет эти параметры локально. Никнейм — подпись профиля, а не авторизация Minecraft."
                                                FontSize="10" Foreground="#BCBCBC" TextWrapping="Wrap" />
                                 </Border>
-                                <Button Content="СОХРАНИТЬ ПРОФИЛЬ" Style="{StaticResource MagneticPrimaryButtonStyle}"
-                                        Click="SaveGameSettings_Click" MinHeight="46" />
+                                <Button Content="Сохранить профиль" Style="{StaticResource DrawerPrimaryButtonStyle}"
+                                        Click="SaveGameSettings_Click" MinHeight="48"
+                                        HorizontalAlignment="Stretch" />
                                 <Button Content="Создать и установить профиль"
-                                        Style="{StaticResource MagneticSecondaryButtonStyle}"
-                                        Click="CreateProfile_Click" MinHeight="46" Margin="0,8,0,0" />
+                                        Style="{StaticResource DrawerSecondaryButtonStyle}"
+                                        Click="CreateProfile_Click" MinHeight="48" Margin="0,9,0,0"
+                                        HorizontalAlignment="Stretch" />
                                 <ProgressBar x:Name="ProfileInstallProgressBar" Height="5" Minimum="0" Maximum="100"
                                              Value="0" Background="#282828" Foreground="#808080" Margin="0,14,0,0" />
                                 <TextBlock x:Name="GameSettingsStatusText" Text="" FontSize="10"
@@ -808,7 +838,7 @@
                                           <Style TargetType="{x:Type TextBlock}">
                                               <Setter Property="FontFamily" Value="Segoe UI" />
                                               <Setter Property="TextWrapping" Value="Wrap" />
-                                              <Setter Property="Margin" Value="0,0,0,4" />
+                                              <Setter Property="Margin" Value="0,0,0,5" />
                                           </Style>
                                       </ScrollViewer.Resources>
                             <StackPanel Margin="7,12,10,20">
@@ -906,10 +936,10 @@
                                         <ColumnDefinition Width="*" />
                                         <ColumnDefinition Width="Auto" />
                                     </Grid.ColumnDefinitions>
-                                    <Button Content="Выбрать изображение" Style="{StaticResource MagneticSecondaryButtonStyle}"
-                                            Click="BrowseWallpaper_Click" Margin="0,0,8,0" Height="42" />
-                                    <Button Grid.Column="1" Content="Сбросить" Style="{StaticResource MagneticSecondaryButtonStyle}"
-                                            Click="ResetWallpaper_Click" Height="42" MinWidth="94" />
+                                    <Button Content="Выбрать изображение" Style="{StaticResource DrawerSecondaryButtonStyle}"
+                                            Click="BrowseWallpaper_Click" Margin="0,0,8,0" MinHeight="46" />
+                                    <Button Grid.Column="1" Content="Сбросить" Style="{StaticResource DrawerSecondaryButtonStyle}"
+                                            Click="ResetWallpaper_Click" MinHeight="46" MinWidth="94" />
                                 </Grid>
 
                                 <Border x:Name="WallpaperCropEditor" Background="#191919"
@@ -1027,8 +1057,8 @@
                                                 Minimum="0" Maximum="160" Value="100"
                                                 ValueChanged="WallpaperEffect_ValueChanged" PreviewMouseLeftButtonDown="WallpaperSlider_DragStarted" PreviewMouseLeftButtonUp="WallpaperSlider_DragCompleted" KeyUp="WallpaperSlider_DragCompleted" />
 
-                                        <Button Content="Сбросить эффекты" Style="{StaticResource MagneticSecondaryButtonStyle}"
-                                                HorizontalAlignment="Stretch" Margin="0,12,0,0" Height="40"
+                                        <Button Content="Сбросить эффекты" Style="{StaticResource DrawerSecondaryButtonStyle}"
+                                                HorizontalAlignment="Stretch" Margin="0,13,0,0" MinHeight="46"
                                                 Click="ResetWallpaperEffects_Click" />
                                     </StackPanel>
                                 </Border>
@@ -1068,8 +1098,9 @@
                                                    FontSize="11" Foreground="#A4A4A4" TextWrapping="Wrap" />
                                     </StackPanel>
                                 </Border>
-                                <Button Content="Сохранить сейчас" Style="{StaticResource MagneticPrimaryButtonStyle}"
-                                        Height="42" Margin="0,18,0,0" Click="SaveAppearance_Click" />
+                                <Button Content="Сохранить изменения" Style="{StaticResource DrawerPrimaryButtonStyle}"
+                                        MinHeight="50" Margin="0,19,0,0"
+                                        HorizontalAlignment="Stretch" Click="SaveAppearance_Click" />
                                 <TextBlock x:Name="AppearanceStatusText" FontSize="11" Foreground="#BFBFBF"
                                            Margin="2,9,0,0" TextWrapping="Wrap" />
                             </StackPanel>
@@ -1082,7 +1113,7 @@
                                           <Style TargetType="{x:Type TextBlock}">
                                               <Setter Property="FontFamily" Value="Segoe UI" />
                                               <Setter Property="TextWrapping" Value="Wrap" />
-                                              <Setter Property="Margin" Value="0,0,0,4" />
+                                              <Setter Property="Margin" Value="0,0,0,5" />
                                           </Style>
                                       </ScrollViewer.Resources>
                             <StackPanel Margin="7,12,10,20">
@@ -1091,12 +1122,16 @@
                                 <TextBlock Text="Твои сборки" FontSize="22" FontWeight="SemiBold" Margin="0,5,0,4" />
                                 <TextBlock Text="Создавай архивы и собирай личную коллекцию."
                                            Foreground="#A4A4A4" FontSize="11" Margin="0,0,0,15" TextWrapping="Wrap" />
-                                <StackPanel Orientation="Horizontal">
-                                    <Button Content="＋ Создать" Style="{StaticResource MagneticPrimaryButtonStyle}"
-                                            Click="CreateModpack_Click" Margin="0,0,8,0" />
-                                    <Button Content="Импорт ZIP" Style="{StaticResource MagneticSecondaryButtonStyle}"
-                                            Click="ImportModpack_Click" />
-                                </StackPanel>
+                                <Grid Margin="0,5,0,0">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <Button Content="＋ Создать" Style="{StaticResource DrawerPrimaryButtonStyle}"
+                                            Click="CreateModpack_Click" Margin="0,0,6,0" MinHeight="48" />
+                                    <Button Grid.Column="1" Content="Импорт ZIP" Style="{StaticResource DrawerSecondaryButtonStyle}"
+                                            Click="ImportModpack_Click" Margin="6,0,0,0" MinHeight="48" />
+                                </Grid>
                                 <TextBlock Text="ЛОКАЛЬНАЯ КОЛЛЕКЦИЯ" FontSize="10" FontWeight="Bold"
                                            Foreground="#A4A4A4" Margin="1,20,0,8" />
                                 <ItemsControl x:Name="ModpacksItems">
@@ -1139,7 +1174,7 @@
                                           <Style TargetType="{x:Type TextBlock}">
                                               <Setter Property="FontFamily" Value="Segoe UI" />
                                               <Setter Property="TextWrapping" Value="Wrap" />
-                                              <Setter Property="Margin" Value="0,0,0,4" />
+                                              <Setter Property="Margin" Value="0,0,0,5" />
                                           </Style>
                                       </ScrollViewer.Resources>
                             <StackPanel Margin="7,12,10,20">
@@ -1161,12 +1196,16 @@
                                         </Grid>
                                         <TextBlock x:Name="AiStatusText" Text="Нужно установить Ollama и модель Qwen 3.5 2B."
                                                    FontSize="10" Foreground="#A4A4A4" TextWrapping="Wrap" Margin="0,10,0,0" />
-                                        <StackPanel Orientation="Horizontal" Margin="0,12,0,0">
-                                            <Button Content="Скачать модель Qwen" Style="{StaticResource MagneticSecondaryButtonStyle}"
-                                                    Click="InstallQwen_Click" Margin="0,0,8,0" />
-                                            <Button Content="Ollama" Style="{StaticResource MagneticSecondaryButtonStyle}"
-                                                    Click="OpenOllamaDownload_Click" />
-                                        </StackPanel>
+                                        <Grid Margin="0,12,0,0">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="*" />
+                                            </Grid.ColumnDefinitions>
+                                            <Button Content="Скачать модель Qwen" Style="{StaticResource DrawerSecondaryButtonStyle}"
+                                                    Click="InstallQwen_Click" Margin="0,0,6,0" MinHeight="48" />
+                                            <Button Grid.Column="1" Content="Ollama" Style="{StaticResource DrawerSecondaryButtonStyle}"
+                                                    Click="OpenOllamaDownload_Click" Margin="6,0,0,0" MinHeight="48" />
+                                        </Grid>
                                     </StackPanel>
                                 </Border>
                                 <TextBlock Text="СООБЩЕНИЕ" FontSize="10" FontWeight="Bold" Foreground="#A7A7A7" />
@@ -1175,8 +1214,9 @@
                                          VerticalScrollBarVisibility="Auto" Margin="0,8,0,9"
                                          ToolTip="Напиши вопрос о Vector или Minecraft..." />
                                 <Button x:Name="AskAssistantButton" Content="Отправить Qwen"
-                                        Style="{StaticResource MagneticPrimaryButtonStyle}"
-                                        MinHeight="46" Click="AskAssistant_Click" />
+                                        Style="{StaticResource DrawerPrimaryButtonStyle}"
+                                        MinHeight="48" HorizontalAlignment="Stretch"
+                                        Click="AskAssistant_Click" />
                                 <Border Background="#191919" BorderBrush="#393939" BorderThickness="1" CornerRadius="13"
                                         Padding="13" Margin="0,14,0,0">
                                     <StackPanel>

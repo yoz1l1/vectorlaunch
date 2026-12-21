@@ -546,19 +546,19 @@ public partial class MainWindow : Window
 
         _mainScreenBlur.BeginAnimation(
             BlurEffect.RadiusProperty,
-            new DoubleAnimation(0d, 19d, TimeSpan.FromMilliseconds(450d))
+            new DoubleAnimation(0d, 17d, TimeSpan.FromMilliseconds(520d))
             {
                 EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
             });
         _mainScreenScale.BeginAnimation(
             ScaleTransform.ScaleXProperty,
-            new DoubleAnimation(1d, 1.022d, TimeSpan.FromMilliseconds(520d))
+            new DoubleAnimation(1d, 1.026d, TimeSpan.FromMilliseconds(520d))
             {
                 EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
             });
         _mainScreenScale.BeginAnimation(
             ScaleTransform.ScaleYProperty,
-            new DoubleAnimation(1d, 1.022d, TimeSpan.FromMilliseconds(520d))
+            new DoubleAnimation(1d, 1.026d, TimeSpan.FromMilliseconds(520d))
             {
                 EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
             });
@@ -569,17 +569,17 @@ public partial class MainWindow : Window
             Amplitude = 0.055d
         };
         var expandX = new DoubleAnimation(
-            _drawerSourceScaleX, 1d, TimeSpan.FromMilliseconds(560d))
+            _drawerSourceScaleX, 1d, TimeSpan.FromMilliseconds(625d))
         {
             EasingFunction = spring
         };
         var expandY = new DoubleAnimation(
-            _drawerSourceScaleY, 1d, TimeSpan.FromMilliseconds(560d))
+            _drawerSourceScaleY, 1d, TimeSpan.FromMilliseconds(625d))
         {
             EasingFunction = new BackEase
             {
                 EasingMode = EasingMode.EaseOut,
-                Amplitude = 0.055d
+                Amplitude = 0.045d
             }
         };
         expandY.Completed += DrawerOpenAnimation_Completed;
@@ -588,13 +588,13 @@ public partial class MainWindow : Window
         _drawerHostScale.BeginAnimation(ScaleTransform.ScaleYProperty, expandY);
         _drawerHostTranslation.BeginAnimation(
             TranslateTransform.XProperty,
-            new DoubleAnimation(_drawerHostTranslation.X, 0d, TimeSpan.FromMilliseconds(560d))
+            new DoubleAnimation(_drawerHostTranslation.X, 0d, TimeSpan.FromMilliseconds(625d))
             {
                 EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
             });
         _drawerHostTranslation.BeginAnimation(
             TranslateTransform.YProperty,
-            new DoubleAnimation(_drawerHostTranslation.Y, 0d, TimeSpan.FromMilliseconds(560d))
+            new DoubleAnimation(_drawerHostTranslation.Y, 0d, TimeSpan.FromMilliseconds(625d))
             {
                 EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
             });
@@ -603,7 +603,7 @@ public partial class MainWindow : Window
             OpacityProperty,
             new DoubleAnimation(0d, 1d, TimeSpan.FromMilliseconds(250d))
             {
-                BeginTime = TimeSpan.FromMilliseconds(115d),
+                BeginTime = TimeSpan.FromMilliseconds(135d),
                 EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
             });
 
@@ -1215,7 +1215,7 @@ public partial class MainWindow : Window
         DrawerBackdrop.IsHitTestVisible = false;
         DrawerMotionHost.IsHitTestVisible = false;
 
-        var collapseDuration = TimeSpan.FromMilliseconds(455d);
+        var collapseDuration = TimeSpan.FromMilliseconds(500d);
         var collapseEase = new CubicEase { EasingMode = EasingMode.EaseIn };
 
         DrawerPanelContent.BeginAnimation(
@@ -3045,12 +3045,30 @@ public partial class MainWindow : Window
 
     private void MagneticButton_Loaded(object sender, RoutedEventArgs e)
     {
-        if (sender is Button button)
+        if (sender is Button button && !IsInsideDrawerOverlay(button))
             AttachMagneticButton(button);
+    }
+
+    private bool IsInsideDrawerOverlay(DependencyObject element)
+    {
+        DependencyObject? current = element;
+        while (current is not null)
+        {
+            if (ReferenceEquals(current, DrawerOverlay))
+                return true;
+
+            current = VisualTreeHelper.GetParent(current);
+        }
+
+        return false;
     }
 
     private void AttachMagneticEffects(DependencyObject parent)
     {
+        // Moving controls inside the scrollable drawer makes neighbouring buttons overlap.
+        if (ReferenceEquals(parent, DrawerOverlay))
+            return;
+
         if (parent is Button button)
             AttachMagneticButton(button);
         else if (parent is ComboBox comboBox)
@@ -3063,7 +3081,7 @@ public partial class MainWindow : Window
 
     private void AttachMagneticButton(Button button)
     {
-        if (_magneticStates.ContainsKey(button))
+        if (IsInsideDrawerOverlay(button) || _magneticStates.ContainsKey(button))
             return;
 
         var scale = new ScaleTransform(1, 1);
@@ -3104,7 +3122,7 @@ public partial class MainWindow : Window
 
     private void AttachMagneticComboBox(ComboBox comboBox)
     {
-        if (_magneticStates.ContainsKey(comboBox))
+        if (IsInsideDrawerOverlay(comboBox) || _magneticStates.ContainsKey(comboBox))
             return;
 
         var scale = new ScaleTransform(1, 1);
