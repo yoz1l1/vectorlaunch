@@ -73,9 +73,6 @@ public sealed class LauncherSettings
     [JsonPropertyName("accentIntensityPercent")]
     public int AccentIntensityPercent { get; set; } = 100;
 
-    [JsonPropertyName("ambientMusicEnabled")]
-    public bool AmbientMusicEnabled { get; set; } = true;
-
-    [JsonPropertyName("musicVolumePercent")]
-    public int MusicVolumePercent { get; set; } = 12;
+    [JsonPropertyName("buttonSoundPreset")]
+    public string ButtonSoundPreset { get; set; } = "SoftTouch";
 }
