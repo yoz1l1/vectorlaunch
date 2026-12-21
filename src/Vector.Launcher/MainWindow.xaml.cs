@@ -3,6 +3,7 @@ using System.Collections.ObjectModel;
 using System.Diagnostics;
 using System.Media;
 using System.Text;
+using System.Text.Json;
 using System.IO;
 using System.Net.Http;
 using System.Windows;
@@ -50,6 +51,8 @@ public partial class MainWindow : Window
     private AmbientAudioService? _audioService;
 
     private LauncherSettings _settings = new();
+    private string _draftThemePreset = "Graphite";
+    private string _draftWallpaperPath = string.Empty;
     private bool _isApplyingSettings;
     private bool _isDrawerOpen;
     private bool _isInstallingProfile;
@@ -72,7 +75,7 @@ public partial class MainWindow : Window
     private Point _drawerTargetCenter;
     private Size _drawerSourceSize;
     private Size _drawerLiquidDropSize;
-    private const double DrawerOpenSpeedFactor = 1.1d;
+    private const double DrawerOpenSpeedFactor = 1.32d;
 
     private Size _drawerTargetSize;
     private Point _drawerMorphFromCenter;
@@ -85,7 +88,6 @@ public partial class MainWindow : Window
     private TimeSpan _lastRenderingTime;
     private BitmapSource? _wallpaperOriginalBitmap;
     private DispatcherTimer? _wallpaperPreviewTimer;
-    private DispatcherTimer? _appearanceSaveTimer;
     private int _wallpaperPreviewVersion;
     private bool _wallpaperPreviewProcessing;
     private bool _wallpaperPreviewPending;
@@ -186,7 +188,6 @@ public partial class MainWindow : Window
                 CompositionTarget.Rendering -= SmoothScroll_Rendering;
             _smoothScrollTargets.Clear();
 
-            _appearanceSaveTimer?.Stop();
             _audioService?.Dispose();
             _shutdownSoundPlayer?.Stop();
             _shutdownSoundPlayer?.Dispose();
@@ -245,7 +246,7 @@ public partial class MainWindow : Window
         var currentTarget = _smoothScrollTargets.TryGetValue(scrollViewer, out var pending)
             ? pending
             : scrollViewer.VerticalOffset;
-        var target = Math.Clamp(currentTarget - e.Delta * 0.72d, 0d, scrollViewer.ScrollableHeight);
+        var target = Math.Clamp(currentTarget - e.Delta * 0.65d, 0d, scrollViewer.ScrollableHeight);
         if (Math.Abs(target - currentTarget) < 0.1d)
             return;
 
@@ -273,7 +274,7 @@ public partial class MainWindow : Window
                 1d / 30d);
         _smoothScrollLastRenderingTime = renderingTime;
 
-        var blend = 1d - Math.Exp(-deltaSeconds * 15d);
+        var blend = 1d - Math.Exp(-deltaSeconds * 10.5d);
         List<ScrollViewer>? completed = null;
 
         foreach (var pair in _smoothScrollTargets)
@@ -340,6 +341,7 @@ public partial class MainWindow : Window
         try
         {
             _settings = await _settingsService.LoadAsync();
+            _draftWallpaperPath = _settings.WallpaperPath;
 
             QuickNicknameBox.Text = _settings.PlayerNickname;
             RamSlider.Value = Math.Clamp(_settings.MaximumRamMb, 1024, 16384);
@@ -512,6 +514,7 @@ public partial class MainWindow : Window
 
         _drawerSourceButton = sourceButton;
         _drawerSourceButtonOpacity = sourceButton.Opacity;
+        sourceButton.Opacity = 0d;
         _drawerSourcePresenter = presenter;
         _drawerSourcePresenterOpacity = presenter?.Opacity ?? 1;
 
@@ -626,18 +629,18 @@ public partial class MainWindow : Window
             BlurEffect.RadiusProperty,
             new DoubleAnimation(0d, 17d, GetDrawerOpenDuration(520d))
             {
-                EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
+                EasingFunction = new QuinticEase { EasingMode = EasingMode.EaseOut }
             });
 
         var expandX = new DoubleAnimation(
             _drawerSourceScaleX, 1d, GetDrawerOpenDuration(625d))
         {
-            EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
+            EasingFunction = new QuinticEase { EasingMode = EasingMode.EaseOut }
         };
         var expandY = new DoubleAnimation(
             _drawerSourceScaleY, 1d, GetDrawerOpenDuration(625d))
         {
-            EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
+            EasingFunction = new QuinticEase { EasingMode = EasingMode.EaseOut }
         };
         expandY.Completed += DrawerOpenAnimation_Completed;
 
@@ -647,13 +650,13 @@ public partial class MainWindow : Window
             TranslateTransform.XProperty,
             new DoubleAnimation(_drawerHostTranslation.X, 0d, GetDrawerOpenDuration(625d))
             {
-                EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
+                EasingFunction = new QuinticEase { EasingMode = EasingMode.EaseOut }
             });
         _drawerHostTranslation.BeginAnimation(
             TranslateTransform.YProperty,
             new DoubleAnimation(_drawerHostTranslation.Y, 0d, GetDrawerOpenDuration(625d))
             {
-                EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
+                EasingFunction = new QuinticEase { EasingMode = EasingMode.EaseOut }
             });
 
         DrawerPanelContent.BeginAnimation(
@@ -661,7 +664,7 @@ public partial class MainWindow : Window
             new DoubleAnimation(0d, 1d, GetDrawerOpenDuration(250d))
             {
                 BeginTime = GetDrawerOpenDuration(135d),
-                EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
+                EasingFunction = new QuinticEase { EasingMode = EasingMode.EaseOut }
             });
 
         if (_activeDrawerPanel is not null)
@@ -691,6 +694,7 @@ public partial class MainWindow : Window
         DrawerPanelContent.BeginAnimation(OpacityProperty, null);
         DrawerPanelContent.Opacity = 1d;
         DrawerMotionHost.IsHitTestVisible = true;
+        DrawerBackdrop.IsHitTestVisible = true;
 
         if (_activeDrawerPanel is not null)
         {
@@ -820,7 +824,7 @@ public partial class MainWindow : Window
 
     private void ApplyThemePreset(string preset)
     {
-        _settings.ThemePreset = preset;
+        _draftThemePreset = preset;
         _accentColor = preset switch
         {
             "Ice" => Color.FromRgb(112, 199, 255),
@@ -853,7 +857,7 @@ public partial class MainWindow : Window
 
         foreach (var (button, preset) in swatches)
         {
-            var selected = string.Equals(_settings.ThemePreset, preset, StringComparison.Ordinal);
+            var selected = string.Equals(_draftThemePreset, preset, StringComparison.Ordinal);
             button.BorderThickness = selected ? new Thickness(2.5d) : new Thickness(1d);
             button.BorderBrush = selected
                 ? new SolidColorBrush(GetEffectiveAccentColor())
@@ -869,7 +873,7 @@ public partial class MainWindow : Window
             return;
 
         ApplyThemePreset(preset);
-        ScheduleAppearanceSave();
+        MarkAppearanceDirty();
     }
 
     private void TabOpacitySlider_ValueChanged(
@@ -883,7 +887,7 @@ public partial class MainWindow : Window
         if (!_isApplyingSettings && IsLoaded)
         {
             ApplyTopNavigationAppearance();
-            ScheduleAppearanceSave();
+            MarkAppearanceDirty();
         }
     }
 
@@ -898,7 +902,7 @@ public partial class MainWindow : Window
         if (!_isApplyingSettings && IsLoaded)
         {
             ApplyDrawerBackgroundAppearance();
-            ScheduleAppearanceSave();
+            MarkAppearanceDirty();
         }
     }
 
@@ -931,30 +935,17 @@ public partial class MainWindow : Window
             UpdateAccentPaletteAppearance();
             UpdateQuickNicknameSurfaceAppearance(QuickNicknameBox.IsKeyboardFocusWithin);
             ApplyTopNavigationAppearance();
-            ScheduleAppearanceSave();
+            MarkAppearanceDirty();
         }
     }
 
-    private void ScheduleAppearanceSave()
+    private void MarkAppearanceDirty()
     {
         if (!IsLoaded || _isApplyingSettings || AppearanceStatusText is null)
             return;
 
-        _appearanceSaveTimer ??= new DispatcherTimer
-        {
-            Interval = TimeSpan.FromMilliseconds(650)
-        };
-        _appearanceSaveTimer.Stop();
-        _appearanceSaveTimer.Tick -= AppearanceSaveTimer_Tick;
-        _appearanceSaveTimer.Tick += AppearanceSaveTimer_Tick;
-        AppearanceStatusText.Text = "Сохраняю изменения автоматически…";
-        _appearanceSaveTimer.Start();
-    }
-
-    private async void AppearanceSaveTimer_Tick(object? sender, EventArgs e)
-    {
-        _appearanceSaveTimer?.Stop();
-        await SaveAppearanceAsync(isAutomatic: true);
+        AppearanceStatusText.Text =
+            "Есть несохранённые изменения. Нажми «Сохранить изменения».";
     }
 
     private static void SetPanelOffset(FrameworkElement panel, double y)
@@ -982,7 +973,7 @@ public partial class MainWindow : Window
             new DoubleAnimation(1d, GetDrawerOpenDuration(285d))
             {
                 BeginTime = beginTime,
-                EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
+                EasingFunction = new QuinticEase { EasingMode = EasingMode.EaseOut }
             });
 
         GetPanelTransform(panel).BeginAnimation(
@@ -990,7 +981,7 @@ public partial class MainWindow : Window
             new DoubleAnimation(0d, GetDrawerOpenDuration(345d))
             {
                 BeginTime = beginTime,
-                EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
+                EasingFunction = new QuinticEase { EasingMode = EasingMode.EaseOut }
             });
     }
 
@@ -1600,7 +1591,7 @@ public partial class MainWindow : Window
 
         UpdateDimLabel();
         WallpaperShade.Opacity = BackgroundDimSlider.Value / 100d;
-        ScheduleAppearanceSave();
+        MarkAppearanceDirty();
     }
 
     private void UpdateDimLabel()
@@ -1618,7 +1609,7 @@ public partial class MainWindow : Window
         if (!_isApplyingSettings)
         {
             _audioService?.SetMusicVolume(MusicVolumeSlider.Value / 100d);
-            ScheduleAppearanceSave();
+            MarkAppearanceDirty();
         }
     }
 
@@ -1630,9 +1621,6 @@ public partial class MainWindow : Window
 
     private async void AmbientMusic_Changed(object sender, RoutedEventArgs e)
     {
-        // XAML can raise Checked/Unchecked while InitializeComponent is still
-        // constructing controls. Ignore those early events; settings are loaded
-        // explicitly after the window is ready.
         if (!IsLoaded ||
             _isApplyingSettings ||
             AmbientMusicCheckBox is null ||
@@ -1642,38 +1630,30 @@ public partial class MainWindow : Window
             return;
         }
 
-        _settings.AmbientMusicEnabled = AmbientMusicCheckBox.IsChecked == true;
-        _settings.MusicVolumePercent = (int)Math.Round(MusicVolumeSlider.Value);
+        var isEnabled = AmbientMusicCheckBox.IsChecked == true;
+        var volumePercent = (int)Math.Round(MusicVolumeSlider.Value);
 
         try
         {
-            if (_settings.AmbientMusicEnabled)
+            if (isEnabled)
             {
                 _audioService ??= new AmbientAudioService();
                 await _audioService.SetMusicEnabledAsync(
                     true,
-                    _settings.MusicVolumePercent / 100d);
+                    volumePercent / 100d);
             }
             else if (_audioService is not null)
             {
                 await _audioService.SetMusicEnabledAsync(
                     false,
-                    _settings.MusicVolumePercent / 100d);
+                    volumePercent / 100d);
             }
 
-            await _settingsService.SaveAsync(_settings);
-            if (AppearanceStatusText is not null)
-            {
-                AppearanceStatusText.Text = _settings.AmbientMusicEnabled
-                    ? "Фоновая музыка включена."
-                    : "Фоновая музыка выключена.";
-            }
+            MarkAppearanceDirty();
         }
         catch (Exception ex)
         {
-            if (AppearanceStatusText is not null)
-                AppearanceStatusText.Text = "Не удалось изменить музыку: " + ex.Message;
-
+            AppearanceStatusText.Text = "Не удалось изменить музыку: " + ex.Message;
             StartupLog.Write("Не удалось изменить настройку фоновой музыки.", ex);
         }
     }
@@ -1821,7 +1801,7 @@ public partial class MainWindow : Window
 
         UpdateWallpaperCropLabels();
         ApplyWallpaperCropTransform();
-        ScheduleAppearanceSave();
+        MarkAppearanceDirty();
     }
 
     private void UpdateWallpaperCropLabels()
@@ -1923,10 +1903,10 @@ public partial class MainWindow : Window
                 return;
             }
 
-            _settings.WallpaperPath = destination;
+            _draftWallpaperPath = destination;
             WallpaperPathText.Text = Path.GetFileName(destination);
             AppearanceStatusText.Text = "Фон установлен. Кадрирование и цветокоррекция открываются по карандашу.";
-            ScheduleAppearanceSave();
+            MarkAppearanceDirty();
             }
         catch (Exception ex)
         {
@@ -1951,9 +1931,9 @@ public partial class MainWindow : Window
         WallpaperPlaceholderText.Visibility = Visibility.Visible;
         EditWallpaperButton.IsEnabled = false;
         WallpaperPathText.Text = "Стандартный фон Vector";
-        _settings.WallpaperPath = string.Empty;
+        _draftWallpaperPath = string.Empty;
         AppearanceStatusText.Text = "Возвращён стандартный фон.";
-        ScheduleAppearanceSave();
+        MarkAppearanceDirty();
     }
 
     private void WallpaperEffect_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
@@ -1975,7 +1955,7 @@ public partial class MainWindow : Window
         if (!_wallpaperPreviewProcessing)
             _wallpaperPreviewTimer.Start();
 
-        ScheduleAppearanceSave();
+        MarkAppearanceDirty();
     }
 
     private void WallpaperSlider_DragStarted(object sender, MouseButtonEventArgs e)
@@ -2036,7 +2016,7 @@ public partial class MainWindow : Window
         _wallpaperPreviewPending = true;
         _wallpaperPreviewFullQualityPending = true;
 
-        ScheduleAppearanceSave();
+        MarkAppearanceDirty();
 
         if (_wallpaperOriginalBitmap is not null)
         {
@@ -2241,7 +2221,7 @@ public partial class MainWindow : Window
         var saturation = effects.Saturation / 100d;
         var warmth = effects.Warmth / 50d * 0.10d;
         var depth = effects.Depth / 100d * 0.16d;
-        var vignette = effects.Vignette / 100d * 0.58d;
+        var vignette = effects.Vignette / 100d * 0.72d;
 
         // A small radial lookup table replaces expensive Exp/Pow calls for every pixel.
         const int lutSize = 1201;
@@ -2250,7 +2230,7 @@ public partial class MainWindow : Window
         {
             var radius = index / 1000d;
             var lightFalloff = 1d + depth * Math.Exp(-radius * 3.2d);
-            var edgeShade = 1d - vignette * Math.Pow(radius, 1.45d);
+            var edgeShade = 1d - vignette * Math.Pow(radius, 1.15d);
             spatialFactors[index] = lightFalloff * edgeShade;
         }
 
@@ -2353,14 +2333,13 @@ public partial class MainWindow : Window
 
     private async void SaveAppearance_Click(object sender, RoutedEventArgs e)
     {
-        _appearanceSaveTimer?.Stop();
         if (sender is Button button)
             button.IsEnabled = false;
 
         AppearanceStatusText.Text = "Сохраняю изменения…";
         try
         {
-            await SaveAppearanceAsync(isAutomatic: false);
+            await SaveAppearanceAsync();
         }
         finally
         {
@@ -2369,40 +2348,65 @@ public partial class MainWindow : Window
         }
     }
 
-    private async Task SaveAppearanceAsync(bool isAutomatic)
+    private async Task SaveAppearanceAsync()
     {
         try
         {
-            _settings.WallpaperPath = WallpaperImage.Source is null
+            var updatedSettings = JsonSerializer.Deserialize<LauncherSettings>(
+                JsonSerializer.Serialize(_settings)) ?? new LauncherSettings();
+
+            updatedSettings.WallpaperPath = WallpaperImage.Source is null
                 ? string.Empty
-                : _settings.WallpaperPath;
+                : _draftWallpaperPath;
+            updatedSettings.ThemePreset = _draftThemePreset;
+            updatedSettings.BackgroundDimPercent = (int)Math.Round(BackgroundDimSlider.Value);
+            updatedSettings.WallpaperDepthPercent = (int)Math.Round(WallpaperDepthSlider.Value);
+            updatedSettings.WallpaperClarityPercent = (int)Math.Round(WallpaperClaritySlider.Value);
+            updatedSettings.WallpaperContrastPercent = (int)Math.Round(WallpaperContrastSlider.Value);
+            updatedSettings.WallpaperWarmthPercent = (int)Math.Round(WallpaperWarmthSlider.Value);
+            updatedSettings.WallpaperVignettePercent = (int)Math.Round(WallpaperVignetteSlider.Value);
+            updatedSettings.WallpaperSaturationPercent = (int)Math.Round(WallpaperSaturationSlider.Value);
+            updatedSettings.WallpaperZoomPercent = (int)Math.Round(WallpaperZoomSlider.Value);
+            updatedSettings.WallpaperOffsetXPercent = (int)Math.Round(WallpaperOffsetXSlider.Value);
+            updatedSettings.WallpaperOffsetYPercent = (int)Math.Round(WallpaperOffsetYSlider.Value);
+            updatedSettings.TabOpacityPercent = (int)Math.Round(TabOpacitySlider.Value);
+            updatedSettings.DrawerBackgroundOpacityPercent = (int)Math.Round(DrawerBackgroundOpacitySlider.Value);
+            updatedSettings.AccentIntensityPercent = (int)Math.Round(AccentIntensitySlider.Value);
+            updatedSettings.AmbientMusicEnabled = AmbientMusicCheckBox.IsChecked == true;
+            updatedSettings.MusicVolumePercent = (int)Math.Round(MusicVolumeSlider.Value);
 
-            _settings.BackgroundDimPercent = (int)Math.Round(BackgroundDimSlider.Value);
-            _settings.WallpaperDepthPercent = (int)Math.Round(WallpaperDepthSlider.Value);
-            _settings.WallpaperClarityPercent = (int)Math.Round(WallpaperClaritySlider.Value);
-            _settings.WallpaperContrastPercent = (int)Math.Round(WallpaperContrastSlider.Value);
-            _settings.WallpaperWarmthPercent = (int)Math.Round(WallpaperWarmthSlider.Value);
-            _settings.WallpaperVignettePercent = (int)Math.Round(WallpaperVignetteSlider.Value);
-            _settings.WallpaperSaturationPercent = (int)Math.Round(WallpaperSaturationSlider.Value);
-            _settings.WallpaperZoomPercent = (int)Math.Round(WallpaperZoomSlider.Value);
-            _settings.WallpaperOffsetXPercent = (int)Math.Round(WallpaperOffsetXSlider.Value);
-            _settings.WallpaperOffsetYPercent = (int)Math.Round(WallpaperOffsetYSlider.Value);
-            _settings.TabOpacityPercent = (int)Math.Round(TabOpacitySlider.Value);
-            _settings.DrawerBackgroundOpacityPercent = (int)Math.Round(DrawerBackgroundOpacitySlider.Value);
-            _settings.AccentIntensityPercent = (int)Math.Round(AccentIntensitySlider.Value);
-            _settings.AmbientMusicEnabled = AmbientMusicCheckBox.IsChecked == true;
-            _settings.MusicVolumePercent = (int)Math.Round(MusicVolumeSlider.Value);
-
-            await _settingsService.SaveAsync(_settings);
-            AppearanceStatusText.Text = isAutomatic
-                ? "Настройки сохранены автоматически."
-                : "Оформление сохранено.";
+            await _settingsService.SaveAsync(updatedSettings);
+            CopyAppearanceSettings(updatedSettings, _settings);
+            AppearanceStatusText.Text = "Оформление сохранено.";
         }
         catch (Exception ex)
         {
             AppearanceStatusText.Text = "Не удалось сохранить: " + ex.Message;
             StartupLog.Write("Не удалось сохранить настройки персонализации.", ex);
         }
+    }
+
+    private static void CopyAppearanceSettings(
+        LauncherSettings source,
+        LauncherSettings target)
+    {
+        target.WallpaperPath = source.WallpaperPath;
+        target.ThemePreset = source.ThemePreset;
+        target.BackgroundDimPercent = source.BackgroundDimPercent;
+        target.WallpaperDepthPercent = source.WallpaperDepthPercent;
+        target.WallpaperClarityPercent = source.WallpaperClarityPercent;
+        target.WallpaperContrastPercent = source.WallpaperContrastPercent;
+        target.WallpaperWarmthPercent = source.WallpaperWarmthPercent;
+        target.WallpaperVignettePercent = source.WallpaperVignettePercent;
+        target.WallpaperSaturationPercent = source.WallpaperSaturationPercent;
+        target.WallpaperZoomPercent = source.WallpaperZoomPercent;
+        target.WallpaperOffsetXPercent = source.WallpaperOffsetXPercent;
+        target.WallpaperOffsetYPercent = source.WallpaperOffsetYPercent;
+        target.TabOpacityPercent = source.TabOpacityPercent;
+        target.DrawerBackgroundOpacityPercent = source.DrawerBackgroundOpacityPercent;
+        target.AccentIntensityPercent = source.AccentIntensityPercent;
+        target.AmbientMusicEnabled = source.AmbientMusicEnabled;
+        target.MusicVolumePercent = source.MusicVolumePercent;
     }
 
     private bool _isSyncingQuickModpackSelection;
