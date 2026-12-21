@@ -1370,7 +1370,8 @@ public partial class MainWindow : Window
         // A real linear opacity animation, not an instant visibility switch.
         var fadeOut = new DoubleAnimation(1d, 0d, TimeSpan.FromMilliseconds(75d))
         {
-            FillBehavior = FillBehavior.Stop
+            // Hold the final zero-opacity frame until the Completed handler collapses the toast.
+            FillBehavior = FillBehavior.HoldEnd
         };
         fadeOut.Completed += (_, _) =>
         {
