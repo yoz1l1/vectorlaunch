@@ -92,6 +92,9 @@ public partial class MainWindow : Window
     private bool _cursorGlowHasLastPosition;
     private Ellipse[] _cursorGlowTrailDots = [];
     private Point[] _cursorGlowTrailPositions = [];
+    private readonly PathGeometry _drawerLiquidGeometry = new();
+    private readonly PathFigure _drawerLiquidFigure = new();
+    private readonly BezierSegment[] _drawerLiquidSegments = new BezierSegment[8];
     private bool _cursorGlowTrailPositionsInitialized;
     private double _cursorGlowTrailOpacity;
     private double _cursorGlowTrailTargetOpacity;
@@ -105,9 +108,13 @@ public partial class MainWindow : Window
             CursorGlowTrailDot0, CursorGlowTrailDot1, CursorGlowTrailDot2,
             CursorGlowTrailDot3, CursorGlowTrailDot4, CursorGlowTrailDot5,
             CursorGlowTrailDot6, CursorGlowTrailDot7, CursorGlowTrailDot8,
-            CursorGlowTrailDot9, CursorGlowTrailDot10, CursorGlowTrailDot11
+            CursorGlowTrailDot9, CursorGlowTrailDot10, CursorGlowTrailDot11,
+            CursorGlowTrailDot12, CursorGlowTrailDot13, CursorGlowTrailDot14,
+            CursorGlowTrailDot15, CursorGlowTrailDot16, CursorGlowTrailDot17,
+            CursorGlowTrailDot18, CursorGlowTrailDot19
         ];
         _cursorGlowTrailPositions = new Point[_cursorGlowTrailDots.Length];
+        InitializeDrawerLiquidGeometry();
 
         try
         {
@@ -433,7 +440,7 @@ public partial class MainWindow : Window
         DrawerLiquidShape.Height = _drawerSourceSize.Height;
         Canvas.SetLeft(DrawerLiquidShape, _drawerSourceCenter.X - _drawerSourceSize.Width / 2d);
         Canvas.SetTop(DrawerLiquidShape, _drawerSourceCenter.Y - _drawerSourceSize.Height / 2d);
-        DrawerLiquidShape.Data = CreateLiquidMorphGeometry(0);
+        UpdateDrawerLiquidGeometry(0);
 
         _drawerLiquidRotation = 0;
         DrawerLiquidRotate.Angle = 0;
@@ -488,7 +495,7 @@ public partial class MainWindow : Window
             toSize: _drawerTargetSize,
             fromRotation: 0,
             toRotation: 0,
-            duration: TimeSpan.FromMilliseconds(390));
+            duration: TimeSpan.FromMilliseconds(320));
     }
 
     private void SwitchDrawerPage(string page)
@@ -634,31 +641,31 @@ public partial class MainWindow : Window
 
     private static readonly Point[] LiquidDropControlPoints =
     [
-        new Point(0.5, 0),
-        new Point(0.64, 0.03),
-        new Point(0.79, 0.15),
-        new Point(0.88, 0.29),
-        new Point(0.96, 0.41),
-        new Point(1, 0.54),
-        new Point(0.98, 0.67),
-        new Point(0.95, 0.82),
-        new Point(0.81, 0.94),
-        new Point(0.65, 0.99),
-        new Point(0.59, 1),
-        new Point(0.54, 1),
+        new Point(0.5, 0.015),
+        new Point(0.66, 0.005),
+        new Point(0.80, 0.10),
+        new Point(0.88, 0.25),
+        new Point(0.96, 0.39),
+        new Point(1, 0.51),
+        new Point(0.98, 0.64),
+        new Point(0.96, 0.78),
+        new Point(0.85, 0.91),
+        new Point(0.70, 0.96),
+        new Point(0.61, 0.995),
+        new Point(0.55, 1),
         new Point(0.5, 1),
-        new Point(0.46, 1),
-        new Point(0.41, 1),
-        new Point(0.35, 0.99),
-        new Point(0.19, 0.94),
-        new Point(0.05, 0.82),
-        new Point(0.02, 0.67),
-        new Point(0, 0.54),
-        new Point(0.04, 0.41),
-        new Point(0.12, 0.29),
-        new Point(0.21, 0.15),
-        new Point(0.36, 0.03),
-        new Point(0.5, 0)
+        new Point(0.45, 1),
+        new Point(0.39, 0.995),
+        new Point(0.30, 0.96),
+        new Point(0.15, 0.91),
+        new Point(0.04, 0.78),
+        new Point(0.02, 0.64),
+        new Point(0, 0.51),
+        new Point(0.04, 0.39),
+        new Point(0.12, 0.25),
+        new Point(0.20, 0.10),
+        new Point(0.34, 0.005),
+        new Point(0.5, 0.015)
     ];
 
     private static readonly Point[] LiquidPanelControlPoints =
@@ -706,7 +713,29 @@ public partial class MainWindow : Window
         }
     }
 
-    private static Geometry CreateLiquidMorphGeometry(double progress)
+    private void InitializeDrawerLiquidGeometry()
+    {
+        _drawerLiquidFigure.StartPoint = LiquidTabControlPoints[0];
+        _drawerLiquidFigure.IsClosed = true;
+        _drawerLiquidFigure.IsFilled = true;
+
+        for (var segmentIndex = 0; segmentIndex < _drawerLiquidSegments.Length; segmentIndex++)
+        {
+            var pointIndex = 1 + segmentIndex * 3;
+            var segment = new BezierSegment(
+                LiquidTabControlPoints[pointIndex],
+                LiquidTabControlPoints[pointIndex + 1],
+                LiquidTabControlPoints[pointIndex + 2],
+                true);
+            _drawerLiquidSegments[segmentIndex] = segment;
+            _drawerLiquidFigure.Segments.Add(segment);
+        }
+
+        _drawerLiquidGeometry.Figures.Add(_drawerLiquidFigure);
+        DrawerLiquidShape.Data = _drawerLiquidGeometry;
+    }
+
+    private void UpdateDrawerLiquidGeometry(double progress)
     {
         progress = Math.Clamp(progress, 0, 1);
 
@@ -730,35 +759,21 @@ public partial class MainWindow : Window
         phaseProgress = Math.Clamp(phaseProgress, 0, 1);
         phaseProgress = phaseProgress * phaseProgress * (3d - 2d * phaseProgress);
 
-        var points = new Point[fromPoints.Length];
-        for (var index = 0; index < points.Length; index++)
+        static Point Mix(Point from, Point to, double amount) =>
+            new(
+                from.X + (to.X - from.X) * amount,
+                from.Y + (to.Y - from.Y) * amount);
+
+        _drawerLiquidFigure.StartPoint = Mix(fromPoints[0], toPoints[0], phaseProgress);
+
+        for (var segmentIndex = 0; segmentIndex < _drawerLiquidSegments.Length; segmentIndex++)
         {
-            var from = fromPoints[index];
-            var to = toPoints[index];
-            points[index] = new Point(
-                from.X + (to.X - from.X) * phaseProgress,
-                from.Y + (to.Y - from.Y) * phaseProgress);
+            var pointIndex = 1 + segmentIndex * 3;
+            var segment = _drawerLiquidSegments[segmentIndex];
+            segment.Point1 = Mix(fromPoints[pointIndex], toPoints[pointIndex], phaseProgress);
+            segment.Point2 = Mix(fromPoints[pointIndex + 1], toPoints[pointIndex + 1], phaseProgress);
+            segment.Point3 = Mix(fromPoints[pointIndex + 2], toPoints[pointIndex + 2], phaseProgress);
         }
-
-        var figure = new PathFigure
-        {
-            StartPoint = points[0],
-            IsClosed = true,
-            IsFilled = true
-        };
-
-        for (var index = 1; index < points.Length; index += 3)
-        {
-            figure.Segments.Add(new BezierSegment(
-                points[index],
-                points[index + 1],
-                points[index + 2],
-                true));
-        }
-
-        var geometry = new PathGeometry();
-        geometry.Figures.Add(figure);
-        return geometry;
     }
 
     private void StartDrawerLiquidAnimation(
@@ -840,10 +855,10 @@ public partial class MainWindow : Window
         DrawerLiquidShape.Height = Math.Max(1, height);
         Canvas.SetLeft(DrawerLiquidShape, center.X - width / 2d);
         Canvas.SetTop(DrawerLiquidShape, center.Y - height / 2d);
-        DrawerLiquidShape.Data = CreateLiquidMorphGeometry(shapeProgress);
+        UpdateDrawerLiquidGeometry(shapeProgress);
         DrawerLiquidRotate.Angle = 0;
 
-        if (!_drawerMorphClosing && !_drawerMorphBlendStarted && progress >= 0.74d)
+        if (!_drawerMorphClosing && !_drawerMorphBlendStarted && progress >= 0.62d)
             BeginDrawerPanelBlend(opening: true);
 
         if (progress < 1d)
@@ -860,7 +875,7 @@ public partial class MainWindow : Window
         DrawerLiquidShape.Height = finalSize.Height;
         Canvas.SetLeft(DrawerLiquidShape, finalCenter.X - finalSize.Width / 2d);
         Canvas.SetTop(DrawerLiquidShape, finalCenter.Y - finalSize.Height / 2d);
-        DrawerLiquidShape.Data = CreateLiquidMorphGeometry(_drawerMorphClosing ? 0 : 1);
+        UpdateDrawerLiquidGeometry(_drawerMorphClosing ? 0 : 1);
         DrawerLiquidRotate.Angle = 0;
 
         if (_drawerMorphClosing)
@@ -898,20 +913,20 @@ public partial class MainWindow : Window
             DrawerMotionHost.IsHitTestVisible = true;
             DrawerMotionHost.BeginAnimation(
                 UIElement.OpacityProperty,
-                new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(145))
+                new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(115))
                 {
                     EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
                 });
             DrawerPanelContent.BeginAnimation(
                 OpacityProperty,
-                new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(175))
+                new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(120))
                 {
-                    BeginTime = TimeSpan.FromMilliseconds(25),
+                    BeginTime = TimeSpan.Zero,
                     EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
                 });
             DrawerLiquidShape.BeginAnimation(
                 UIElement.OpacityProperty,
-                new DoubleAnimation(1, 0, TimeSpan.FromMilliseconds(155))
+                new DoubleAnimation(1, 0, TimeSpan.FromMilliseconds(110))
                 {
                     EasingFunction = new CubicEase { EasingMode = EasingMode.EaseIn }
                 });
@@ -962,7 +977,7 @@ public partial class MainWindow : Window
         Canvas.SetTop(
             DrawerLiquidShape,
             _drawerTargetCenter.Y - _drawerTargetSize.Height / 2d);
-        DrawerLiquidShape.Data = CreateLiquidMorphGeometry(1);
+        UpdateDrawerLiquidGeometry(1);
         DrawerLiquidShape.Opacity = 0;
 
         DrawerBackdrop.BeginAnimation(
@@ -2140,7 +2155,7 @@ public partial class MainWindow : Window
         for (var index = 0; index < _cursorGlowTrailDots.Length; index++)
         {
             var target = index == 0 ? headTarget : _cursorGlowTrailPositions[index - 1];
-            var followRate = 60d - index * 2.2d;
+            var followRate = 92d - index * 1.25d;
             var smoothing = 1d - Math.Exp(-deltaSeconds * followRate);
             var current = _cursorGlowTrailPositions[index];
 
@@ -2163,7 +2178,7 @@ public partial class MainWindow : Window
             var position = _cursorGlowTrailPositions[index];
             Canvas.SetLeft(dot, position.X - dot.Width / 2d);
             Canvas.SetTop(dot, position.Y - dot.Height / 2d);
-            dot.Opacity = _cursorGlowTrailOpacity * (0.70d * Math.Pow(0.92d, index));
+            dot.Opacity = _cursorGlowTrailOpacity * (0.70d * Math.Pow(0.95d, index));
         }
 
         Canvas.SetLeft(CursorGlowHalo, _cursorGlowTarget.X - CursorGlowHalo.Width / 2d);
