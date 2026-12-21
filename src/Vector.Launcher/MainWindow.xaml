@@ -851,7 +851,7 @@
                         MouseLeftButtonDown="WindowDrag_MouseLeftButtonDown">
                     <Image x:Name="VectorLogoImage"
                            Source="pack://application:,,,/Vector.Launcher;component/Assets/Vector-Logo.png"
-                           Width="176" Height="56"
+                           Width="88" Height="22"
                            HorizontalAlignment="Left" VerticalAlignment="Center"
                            Stretch="Uniform" IsHitTestVisible="False"
                            SnapsToDevicePixels="True" />
@@ -1142,6 +1142,194 @@
                     </StackPanel>
                 </Border>
             </Grid>
+            <!-- Transparent ink layer covers the entire home screen only while drawing mode is enabled. -->
+            <InkCanvas x:Name="DrawingCanvas"
+                       Grid.RowSpan="3" Panel.ZIndex="20"
+                       Background="Transparent"
+                       EditingMode="None"
+                       IsHitTestVisible="False" />
+        </Grid>
+
+        <!-- Right-edge drawing dock, independent from launcher preferences. -->
+        <Grid x:Name="DrawingDockLayer" Panel.ZIndex="15">
+            <Border x:Name="DrawingDockPanel"
+                    Width="260" MaxHeight="560"
+                    HorizontalAlignment="Right" VerticalAlignment="Center"
+                    Margin="0,0,48,0"
+                    Background="#F2161616"
+                    BorderBrush="#50FFFFFF" BorderThickness="1"
+                    CornerRadius="20" Padding="15"
+                    Opacity="0" IsHitTestVisible="False">
+                <Border.RenderTransform>
+                    <TranslateTransform x:Name="DrawingDockTransform" X="278" />
+                </Border.RenderTransform>
+                <Border.Effect>
+                    <DropShadowEffect Color="#000000" BlurRadius="26"
+                                      ShadowDepth="2" Opacity="0.44" />
+                </Border.Effect>
+                <StackPanel>
+                    <Grid Margin="0,0,0,12">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel>
+                            <TextBlock Text="VECTOR CANVAS" FontSize="8"
+                                       Foreground="#A1A1A1" />
+                            <TextBlock Text="Рисование" FontSize="12"
+                                       FontWeight="SemiBold" Foreground="#F3F3F3"
+                                       Margin="0,5,0,0" />
+                        </StackPanel>
+                        <Button Grid.Column="1" Tag="NoMagnetic"
+                                Style="{StaticResource MagneticIconButtonStyle}"
+                                Width="28" Height="28" MinWidth="28" MinHeight="28"
+                                Background="#272727" BorderBrush="#555555"
+                                Click="ToggleDrawingDock_Click" ToolTip="Свернуть панель">
+                            <TextBlock Text="×" FontFamily="Segoe UI Symbol"
+                                       FontSize="14" HorizontalAlignment="Center"
+                                       VerticalAlignment="Center" />
+                        </Button>
+                    </Grid>
+
+                    <Button x:Name="DrawingModeButton" Tag="NoMagnetic"
+                            Content="Включить рисование"
+                            Style="{StaticResource DrawerPrimaryButtonStyle}"
+                            MinHeight="42" Click="DrawingModeButton_Click" />
+
+                    <Grid Margin="0,9,0,0">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <Button x:Name="DrawingBrushModeButton" Grid.Column="0"
+                                Tag="NoMagnetic" Content="Кисть"
+                                Style="{StaticResource DrawerSecondaryButtonStyle}"
+                                MinHeight="36" Margin="0,0,4,0"
+                                BorderBrush="#A5A5A5"
+                                Click="DrawingBrushModeButton_Click" />
+                        <Button x:Name="DrawingEraserModeButton" Grid.Column="1"
+                                Tag="NoMagnetic" Content="Ластик"
+                                Style="{StaticResource DrawerSecondaryButtonStyle}"
+                                MinHeight="36" Margin="4,0,0,0"
+                                Click="DrawingEraserModeButton_Click" />
+                    </Grid>
+
+                    <TextBlock Text="ЦВЕТ КИСТИ" FontSize="7.5"
+                               Foreground="#A5A5A5" Margin="2,15,0,7" />
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Left">
+                        <Button x:Name="DrawingWhiteSwatch" Tag="NoMagnetic"
+                                Width="27" Height="27" MinWidth="27" MinHeight="27"
+                                Padding="0" Margin="0,0,7,0" Background="#F5F5F5"
+                                BorderBrush="#FFFFFF" BorderThickness="2"
+                                ToolTip="#F5F5F5" Click="DrawingColorSwatch_Click" />
+                        <Button x:Name="DrawingCyanSwatch" Tag="NoMagnetic"
+                                Width="27" Height="27" MinWidth="27" MinHeight="27"
+                                Padding="0" Margin="0,0,7,0" Background="#5DDCEB"
+                                BorderBrush="#555555" ToolTip="#5DDCEB"
+                                Click="DrawingColorSwatch_Click" />
+                        <Button x:Name="DrawingVioletSwatch" Tag="NoMagnetic"
+                                Width="27" Height="27" MinWidth="27" MinHeight="27"
+                                Padding="0" Margin="0,0,7,0" Background="#B18BFF"
+                                BorderBrush="#555555" ToolTip="#B18BFF"
+                                Click="DrawingColorSwatch_Click" />
+                        <Button x:Name="DrawingRoseSwatch" Tag="NoMagnetic"
+                                Width="27" Height="27" MinWidth="27" MinHeight="27"
+                                Padding="0" Margin="0,0,7,0" Background="#FF7DA5"
+                                BorderBrush="#555555" ToolTip="#FF7DA5"
+                                Click="DrawingColorSwatch_Click" />
+                        <Button x:Name="DrawingAmberSwatch" Tag="NoMagnetic"
+                                Width="27" Height="27" MinWidth="27" MinHeight="27"
+                                Padding="0" Margin="0,0,7,0" Background="#FFBE60"
+                                BorderBrush="#555555" ToolTip="#FFBE60"
+                                Click="DrawingColorSwatch_Click" />
+                        <Button x:Name="DrawingMintSwatch" Tag="NoMagnetic"
+                                Width="27" Height="27" MinWidth="27" MinHeight="27"
+                                Padding="0" Background="#73E0AC"
+                                BorderBrush="#555555" ToolTip="#73E0AC"
+                                Click="DrawingColorSwatch_Click" />
+                    </StackPanel>
+
+                    <Grid Margin="0,8,0,0">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="48" />
+                        </Grid.ColumnDefinitions>
+                        <TextBox x:Name="DrawingColorHexBox" Text="#F5F5F5"
+                                 Grid.Column="0" Height="34" Padding="9,6"
+                                 Style="{StaticResource DrawerTextBoxStyle}"
+                                 ToolTip="HEX-цвет, например #7FD9FF" />
+                        <Button Grid.Column="1" Tag="NoMagnetic" Content="OK"
+                                Style="{StaticResource DrawerSecondaryButtonStyle}"
+                                MinHeight="34" Margin="6,0,0,0"
+                                Click="ApplyDrawingColor_Click" />
+                    </Grid>
+
+                    <Grid Margin="0,15,0,0">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Text="ТОЛЩИНА ЛИНИИ" FontSize="7"
+                                   Foreground="#B6B6B6" />
+                        <TextBlock x:Name="DrawingWidthValueText" Grid.Column="1"
+                                   Text="6 px" FontSize="7" Foreground="#F0F0F0" />
+                    </Grid>
+                    <Slider x:Name="DrawingWidthSlider" Style="{StaticResource AccentSliderStyle}"
+                            Minimum="1" Maximum="28" Value="6"
+                            ValueChanged="DrawingWidthSlider_ValueChanged" />
+
+                    <Grid Margin="0,10,0,0">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Text="РАССЕЯННОСТЬ / СВЕЧЕНИЕ" FontSize="7"
+                                   Foreground="#B6B6B6" />
+                        <TextBlock x:Name="DrawingSoftnessValueText" Grid.Column="1"
+                                   Text="45%" FontSize="7" Foreground="#F0F0F0" />
+                    </Grid>
+                    <Slider x:Name="DrawingSoftnessSlider" Style="{StaticResource AccentSliderStyle}"
+                            Minimum="0" Maximum="100" Value="45"
+                            ValueChanged="DrawingSoftnessSlider_ValueChanged" />
+
+                    <Grid Margin="0,10,0,0">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Text="РАЗМЕР ЛАСТИКА" FontSize="7"
+                                   Foreground="#B6B6B6" />
+                        <TextBlock x:Name="EraserSizeValueText" Grid.Column="1"
+                                   Text="28 px" FontSize="7" Foreground="#F0F0F0" />
+                    </Grid>
+                    <Slider x:Name="EraserSizeSlider" Style="{StaticResource AccentSliderStyle}"
+                            Minimum="8" Maximum="80" Value="28"
+                            ValueChanged="EraserSizeSlider_ValueChanged" />
+
+                    <Button Content="Очистить весь холст" Tag="NoMagnetic"
+                            Style="{StaticResource DrawerSecondaryButtonStyle}"
+                            MinHeight="38" Margin="0,14,0,0"
+                            Click="ClearDrawingCanvas_Click" />
+                    <TextBlock x:Name="DrawingStatusText"
+                               Text="Рисунок сохраняется отдельно от настроек лаунчера."
+                               FontSize="6.5" Foreground="#A7A7A7"
+                               TextWrapping="Wrap" Margin="2,9,0,0"
+                               LineHeight="12" LineStackingStrategy="BlockLineHeight" />
+                </StackPanel>
+            </Border>
+
+            <Button x:Name="DrawingDockToggleButton" Tag="NoMagnetic"
+                    Style="{StaticResource MagneticIconButtonStyle}"
+                    Width="42" Height="66" MinWidth="42" MinHeight="66"
+                    HorizontalAlignment="Right" VerticalAlignment="Center"
+                    Background="#E91A1A1A" BorderBrush="#66777777"
+                    BorderThickness="1" Padding="0"
+                    Click="ToggleDrawingDock_Click"
+                    ToolTip="Открыть режим рисования">
+                <TextBlock Text="&#xE70F;" FontFamily="Segoe MDL2 Assets"
+                           FontSize="17" Foreground="#F4F4F4"
+                           HorizontalAlignment="Center" VerticalAlignment="Center" />
+            </Button>
         </Grid>
 
         <!-- DRAWER OVERLAY -->
