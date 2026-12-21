@@ -1568,8 +1568,6 @@
 
                                 <Border Background="#191919" BorderBrush="#323232" BorderThickness="1"
                                         CornerRadius="13" Padding="13" Margin="0,22,0,0">
-                                <Border Background="#191919" BorderBrush="#323232" BorderThickness="1"
-                                        CornerRadius="13" Padding="13" Margin="0,22,0,0">
                                     <StackPanel>
                                         <TextBlock Text="ПРЕДПРОСМОТР" FontSize="10" FontWeight="Bold"
                                                    Foreground="#9A9A9A" />
