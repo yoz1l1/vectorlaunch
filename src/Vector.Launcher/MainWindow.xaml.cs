@@ -2626,6 +2626,9 @@ public partial class MainWindow : Window
 
     private async void AnalyzeLog_Click(object sender, RoutedEventArgs e)
     {
+        if (_isAiBusy)
+            return;
+
         var dialog = new OpenFileDialog
         {
             Title = "Выбери latest.log или crash-report",
@@ -2647,9 +2650,6 @@ public partial class MainWindow : Window
             var context = logText.Length > 60000
                 ? logText[^60000..]
                 : logText;
-
-            if (_isAiBusy)
-                return;
 
             SetAiBusy(true);
             AiWorkingText.Text = "Анализирую журнал…";
