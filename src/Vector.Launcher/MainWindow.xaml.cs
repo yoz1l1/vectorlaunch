@@ -3479,7 +3479,7 @@ public partial class MainWindow : Window
     private static byte[] CreateShutdownSoundWave()
     {
         const int sampleRate = 22050;
-        const int sampleCount = (int)(sampleRate * 0.68d);
+        const int sampleCount = (int)(sampleRate * 0.88d);
         const int bytesPerSample = 2;
         var dataLength = sampleCount * bytesPerSample;
         var wave = new byte[44 + dataLength];
@@ -3498,27 +3498,38 @@ public partial class MainWindow : Window
         Encoding.ASCII.GetBytes("data").CopyTo(wave, 36);
         BinaryPrimitives.WriteInt32LittleEndian(wave.AsSpan(40, 4), dataLength);
 
-        var upperPhase = 0d;
-        var lowerPhase = 0d;
+        // A quiet descending D-minor arpeggio: three rounded notes with no click,
+        // each entering gently and naturally fading into the next.
+        var notes = new[]
+        {
+            (Frequency: 440d, Start: 0.00d, Gain: 0.060d),
+            (Frequency: 349.23d, Start: 0.14d, Gain: 0.057d),
+            (Frequency: 293.66d, Start: 0.28d, Gain: 0.054d)
+        };
+
         for (var index = 0; index < sampleCount; index++)
         {
-            var progress = index / (double)(sampleCount - 1);
-            var attack = Math.Clamp(progress / 0.14d, 0d, 1d);
-            var attackEnvelope = Math.Sin(attack * Math.PI / 2d);
-            var releaseEnvelope = Math.Pow(1d - progress, 2.15d);
-            var envelope = attackEnvelope * releaseEnvelope;
+            var time = index / (double)sampleRate;
+            var mixedSample = 0d;
 
-            // A different, quieter descending two-note tone with a rounded attack.
-            var upperFrequency = 365d * Math.Pow(0.70d, progress);
-            var lowerFrequency = 245d * Math.Pow(0.74d, progress);
-            upperPhase += 2d * Math.PI * upperFrequency / sampleRate;
-            lowerPhase += 2d * Math.PI * lowerFrequency / sampleRate;
+            foreach (var note in notes)
+            {
+                var localTime = time - note.Start;
+                if (localTime < 0d)
+                    continue;
 
-            var softTone =
-                Math.Sin(upperPhase) * 0.23d +
-                Math.Sin(lowerPhase) * 0.13d +
-                Math.Sin(upperPhase * 2d) * 0.008d;
-            var sample = Math.Clamp(softTone * envelope * 0.30d, -0.18d, 0.18d);
+                var attack = 1d - Math.Exp(-localTime * 36d);
+                var release = Math.Exp(-localTime * 4.7d);
+                var envelope = attack * release;
+
+                // Slight pitch drift and a very quiet second harmonic soften the tone.
+                var glide = 1d - 0.035d * Math.Min(1d, localTime / 0.58d);
+                var phase = 2d * Math.PI * note.Frequency * glide * localTime;
+                var bellTone = Math.Sin(phase) + Math.Sin(phase * 2d) * 0.055d;
+                mixedSample += bellTone * envelope * note.Gain;
+            }
+
+            var sample = Math.Clamp(mixedSample, -0.16d, 0.16d);
             var pcm = (short)Math.Round(sample * short.MaxValue);
             BinaryPrimitives.WriteInt16LittleEndian(
                 wave.AsSpan(44 + index * bytesPerSample, bytesPerSample),
