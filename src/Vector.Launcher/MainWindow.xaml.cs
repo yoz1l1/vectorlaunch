@@ -71,6 +71,9 @@ public partial class MainWindow : Window
     private double _accentValue = 0.894d;
     private bool _isAccentSpectrumDragging;
     private bool _isAccentHueDragging;
+    private bool _accentPickerRefreshPending;
+    private bool _accentPickerRenderingSubscribed;
+    private bool _appearanceHasUnsavedChanges;
     private bool _isApplyingSettings;
     private bool _isDrawerOpen;
     private bool _isInstallingProfile;
@@ -209,6 +212,10 @@ public partial class MainWindow : Window
                 CompositionTarget.Rendering -= DrawerLiquidMorph_Rendering;
             if (_smoothScrollSubscribed)
                 CompositionTarget.Rendering -= SmoothScroll_Rendering;
+            if (_accentPickerRenderingSubscribed)
+                CompositionTarget.Rendering -= AccentPicker_Rendering;
+            _accentPickerRenderingSubscribed = false;
+            _accentPickerRefreshPending = false;
             _smoothScrollTargets.Clear();
             _saveNotificationTimer?.Stop();
 
@@ -725,6 +732,9 @@ public partial class MainWindow : Window
         var previous = _activeDrawerPanel;
         var next = GetDrawerPanel(page);
 
+        if (string.Equals(_activeDrawerPage, "Look", StringComparison.Ordinal))
+            DiscardUnsavedAppearanceDraft();
+
         // Only one ScrollViewer may be visible inside DrawerContentHost.
         if (previous is not null)
         {
@@ -808,33 +818,12 @@ public partial class MainWindow : Window
             brush.GradientStops.Add(new GradientStop(color, offset));
         }
 
+        // Frozen brushes are safe to share between controls. Replace them when the
+        // palette changes; never mutate a Freezable already consumed by WPF.
+        if (brush.CanFreeze)
+            brush.Freeze();
+
         return brush;
-    }
-
-    private static void SetAccentGradientStops(
-        LinearGradientBrush brush,
-        IReadOnlyList<Color> colors,
-        bool hover)
-    {
-        brush.GradientStops.Clear();
-        var sourceColors = colors.Count >= 2
-            ? colors
-            : new[] { Color.FromRgb(228, 228, 228), Color.FromRgb(228, 228, 228) };
-
-        for (var index = 0; index < sourceColors.Count; index++)
-        {
-            var color = sourceColors[index];
-            if (hover)
-            {
-                color = Color.FromRgb(
-                    (byte)Math.Min(255, color.R + 24),
-                    (byte)Math.Min(255, color.G + 24),
-                    (byte)Math.Min(255, color.B + 24));
-            }
-
-            var offset = sourceColors.Count <= 1 ? 0d : index / (double)(sourceColors.Count - 1);
-            brush.GradientStops.Add(new GradientStop(color, offset));
-        }
     }
 
     private void RefreshAccentResources()
@@ -848,17 +837,10 @@ public partial class MainWindow : Window
         Application.Current.Resources["AccentColor"] = effectiveAccent;
         Application.Current.Resources["AccentHoverColor"] = hoverAccent;
 
-        // Update the shared brushes in place so both StaticResource and DynamicResource
-        // consumers (including the main-screen buttons) receive every gradient edit.
-        if (Application.Current.Resources["AccentBrush"] is LinearGradientBrush accentBrush)
-            SetAccentGradientStops(accentBrush, _draftAccentGradientStops, hover: false);
-        else
-            Application.Current.Resources["AccentBrush"] = CreateAccentGradientBrush();
-
-        if (Application.Current.Resources["AccentHoverBrush"] is LinearGradientBrush hoverBrush)
-            SetAccentGradientStops(hoverBrush, _draftAccentGradientStops, hover: true);
-        else
-            Application.Current.Resources["AccentHoverBrush"] = CreateAccentGradientBrush(hover: true);
+        // DynamicResource consumers follow these replacements without mutating
+        // resource brushes that WPF may have frozen at load time.
+        Application.Current.Resources["AccentBrush"] = CreateAccentGradientBrush();
+        Application.Current.Resources["AccentHoverBrush"] = CreateAccentGradientBrush(hover: true);
     }
 
 
@@ -1072,6 +1054,7 @@ public partial class MainWindow : Window
     {
         _isAccentSpectrumDragging = false;
         AccentSpectrumSurface.ReleaseMouseCapture();
+        FlushAccentPickerRefresh();
         e.Handled = true;
     }
 
@@ -1093,6 +1076,7 @@ public partial class MainWindow : Window
     {
         _isAccentHueDragging = false;
         AccentHueSurface.ReleaseMouseCapture();
+        FlushAccentPickerRefresh();
         e.Handled = true;
     }
 
@@ -1123,7 +1107,47 @@ public partial class MainWindow : Window
         ColorToHsv(_accentColor, out _accentHue, out _accentSaturation, out _accentValue);
         _draftAccentGradientStops[_selectedAccentGradientStop] = _accentColor;
         _draftThemePreset = "Custom";
-        ApplyAccentPickerChange(markDirty: true);
+
+        // Mouse input can arrive much faster than the display refresh rate.
+        // Keep only the latest color and refresh once on the next rendered frame.
+        QueueAccentPickerRefresh();
+        MarkAppearanceDirty();
+    }
+
+    private void QueueAccentPickerRefresh()
+    {
+        _accentPickerRefreshPending = true;
+        if (_accentPickerRenderingSubscribed)
+            return;
+
+        _accentPickerRenderingSubscribed = true;
+        CompositionTarget.Rendering += AccentPicker_Rendering;
+    }
+
+    private void AccentPicker_Rendering(object? sender, EventArgs e)
+    {
+        if (_accentPickerRenderingSubscribed)
+            CompositionTarget.Rendering -= AccentPicker_Rendering;
+
+        _accentPickerRenderingSubscribed = false;
+        if (!_accentPickerRefreshPending)
+            return;
+
+        _accentPickerRefreshPending = false;
+        ApplyAccentPickerChange(markDirty: false);
+    }
+
+    private void FlushAccentPickerRefresh()
+    {
+        if (_accentPickerRenderingSubscribed)
+            CompositionTarget.Rendering -= AccentPicker_Rendering;
+
+        _accentPickerRenderingSubscribed = false;
+        if (!_accentPickerRefreshPending)
+            return;
+
+        _accentPickerRefreshPending = false;
+        ApplyAccentPickerChange(markDirty: false);
     }
 
     private void ApplyAccentPickerChange(bool markDirty)
@@ -1339,8 +1363,66 @@ public partial class MainWindow : Window
         if (!IsLoaded || _isApplyingSettings || AppearanceStatusText is null)
             return;
 
+        _appearanceHasUnsavedChanges = true;
         AppearanceStatusText.Text =
             "Есть несохранённые изменения. Нажми «Сохранить изменения».";
+    }
+
+    private void DiscardUnsavedAppearanceDraft()
+    {
+        FlushAccentPickerRefresh();
+        if (!_appearanceHasUnsavedChanges)
+            return;
+
+        _wallpaperPreviewTimer?.Stop();
+        Interlocked.Increment(ref _wallpaperPreviewVersion);
+        _wallpaperPreviewPending = false;
+        _wallpaperPreviewFullQualityPending = false;
+
+        _isApplyingSettings = true;
+        try
+        {
+            _draftWallpaperPath = _settings.WallpaperPath;
+            _draftButtonSoundPreset = _settings.ButtonSoundPreset;
+            ButtonSoundPresetComboBox.SelectedValue = _draftButtonSoundPreset;
+            _buttonSoundService?.SetPressPreset(_draftButtonSoundPreset);
+
+            BackgroundDimSlider.Value = Math.Clamp(_settings.BackgroundDimPercent, 10, 90);
+            WallpaperDepthSlider.Value = Math.Clamp(_settings.WallpaperDepthPercent, 0, 100);
+            WallpaperClaritySlider.Value = Math.Clamp(_settings.WallpaperClarityPercent, 0, 100);
+            WallpaperContrastSlider.Value = Math.Clamp(_settings.WallpaperContrastPercent, 50, 160);
+            WallpaperWarmthSlider.Value = Math.Clamp(_settings.WallpaperWarmthPercent, -50, 50);
+            WallpaperVignetteSlider.Value = Math.Clamp(_settings.WallpaperVignettePercent, 0, 100);
+            WallpaperSaturationSlider.Value = Math.Clamp(_settings.WallpaperSaturationPercent, 0, 160);
+            WallpaperZoomSlider.Value = Math.Clamp(_settings.WallpaperZoomPercent, 100, 180);
+            WallpaperOffsetXSlider.Value = Math.Clamp(_settings.WallpaperOffsetXPercent, -100, 100);
+            WallpaperOffsetYSlider.Value = Math.Clamp(_settings.WallpaperOffsetYPercent, -100, 100);
+            TabOpacitySlider.Value = Math.Clamp(100 - _settings.TabOpacityPercent, 0, 80);
+            DrawerBackgroundOpacitySlider.Value =
+                Math.Clamp(100 - _settings.DrawerBackgroundOpacityPercent, 0, 45);
+
+            WallpaperPathText.Text = string.IsNullOrWhiteSpace(_settings.WallpaperPath)
+                ? "Стандартный фон Vector"
+                : Path.GetFileName(_settings.WallpaperPath);
+
+            WallpaperShade.Opacity = BackgroundDimSlider.Value / 100d;
+            UpdateWallpaperEffectLabels();
+            UpdateWallpaperCropLabels();
+            UpdateDimLabel();
+            LoadAccentGradientSettings();
+            ApplyTopNavigationAppearance();
+            ApplyDrawerBackgroundAppearance();
+            ApplyWallpaperCropTransform();
+            AppearanceStatusText.Text = "Черновик отменён. Нажми «Сохранить изменения», чтобы записать новые настройки.";
+            _appearanceHasUnsavedChanges = false;
+        }
+        finally
+        {
+            _isApplyingSettings = false;
+        }
+
+        // The preview is discarded too, so leaving the drawer cannot look like an autosave.
+        _ = ApplyWallpaperAsync(_settings.WallpaperPath);
     }
 
     private void MarkProfileSettingsDirty()
@@ -1901,6 +1983,9 @@ public partial class MainWindow : Window
         if (!_isDrawerOpen || _isDrawerAnimating)
             return;
 
+        if (string.Equals(_activeDrawerPage, "Look", StringComparison.Ordinal))
+            DiscardUnsavedAppearanceDraft();
+
         _isDrawerOpen = false;
         _isDrawerAnimating = true;
         _saveNotificationTimer?.Stop();
@@ -2176,7 +2261,7 @@ public partial class MainWindow : Window
 
         try
         {
-            await _settingsService.SaveAsync(updatedSettings);
+            await _settingsService.SaveProfileSettingsAsync(updatedSettings);
 
             // Commit only this section after its explicit save button succeeds.
             _settings.MaximumRamMb = updatedSettings.MaximumRamMb;
@@ -2929,8 +3014,9 @@ public partial class MainWindow : Window
                 string.Join(";", _draftAccentGradientStops.Select(color => color.ToString()));
             updatedSettings.ButtonSoundPreset = _draftButtonSoundPreset;
 
-            await _settingsService.SaveAsync(updatedSettings);
+            await _settingsService.SaveAppearanceSettingsAsync(updatedSettings);
             CopyAppearanceSettings(updatedSettings, _settings);
+            _appearanceHasUnsavedChanges = false;
             AppearanceStatusText.Text = "Оформление сохранено.";
             return true;
         }
@@ -3393,7 +3479,7 @@ public partial class MainWindow : Window
     private static byte[] CreateShutdownSoundWave()
     {
         const int sampleRate = 22050;
-        const int sampleCount = (int)(sampleRate * 0.52d);
+        const int sampleCount = (int)(sampleRate * 0.68d);
         const int bytesPerSample = 2;
         var dataLength = sampleCount * bytesPerSample;
         var wave = new byte[44 + dataLength];
@@ -3417,22 +3503,22 @@ public partial class MainWindow : Window
         for (var index = 0; index < sampleCount; index++)
         {
             var progress = index / (double)(sampleCount - 1);
-            var attack = Math.Clamp(progress / 0.09d, 0d, 1d);
+            var attack = Math.Clamp(progress / 0.14d, 0d, 1d);
             var attackEnvelope = Math.Sin(attack * Math.PI / 2d);
-            var releaseEnvelope = Math.Pow(1d - progress, 1.9d);
+            var releaseEnvelope = Math.Pow(1d - progress, 2.15d);
             var envelope = attackEnvelope * releaseEnvelope;
 
-            // Lower, quieter harmonics keep the shutdown cue warm and subdued.
-            var upperFrequency = 420d * Math.Pow(0.76d, progress);
-            var lowerFrequency = 285d * Math.Pow(0.79d, progress);
+            // A different, quieter descending two-note tone with a rounded attack.
+            var upperFrequency = 365d * Math.Pow(0.70d, progress);
+            var lowerFrequency = 245d * Math.Pow(0.74d, progress);
             upperPhase += 2d * Math.PI * upperFrequency / sampleRate;
             lowerPhase += 2d * Math.PI * lowerFrequency / sampleRate;
 
-            var warmChime =
-                Math.Sin(upperPhase) * 0.29d +
-                Math.Sin(lowerPhase) * 0.19d +
-                Math.Sin(upperPhase * 2d) * 0.012d;
-            var sample = Math.Clamp(warmChime * envelope * 0.52d, -0.45d, 0.45d);
+            var softTone =
+                Math.Sin(upperPhase) * 0.23d +
+                Math.Sin(lowerPhase) * 0.13d +
+                Math.Sin(upperPhase * 2d) * 0.008d;
+            var sample = Math.Clamp(softTone * envelope * 0.30d, -0.18d, 0.18d);
             var pcm = (short)Math.Round(sample * short.MaxValue);
             BinaryPrimitives.WriteInt16LittleEndian(
                 wave.AsSpan(44 + index * bytesPerSample, bytesPerSample),

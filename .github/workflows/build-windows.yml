@@ -24,6 +24,26 @@ jobs:
         with:
           dotnet-version: 10.0.x
 
+      - name: Verify explicit settings-save boundaries
+        shell: pwsh
+        run: |
+          $mainWindow = Get-Content "src/Vector.Launcher/MainWindow.xaml.cs" -Raw
+          $profileWrites = [regex]::Matches($mainWindow, '_settingsService\.SaveProfileSettingsAsync\(updatedSettings\)')
+          $appearanceWrites = [regex]::Matches($mainWindow, '_settingsService\.SaveAppearanceSettingsAsync\(updatedSettings\)')
+          $legacyWrites = [regex]::Matches($mainWindow, '_settingsService\.SaveAsync\(')
+
+          if ($profileWrites.Count -ne 1 -or $appearanceWrites.Count -ne 1 -or $legacyWrites.Count -ne 0) {
+            throw "Launcher settings may only be written by the two explicit save flows."
+          }
+
+          if ([regex]::Matches($mainWindow, '(?<!\.)SaveProfileSettingsAsync\(').Count -ne 2) {
+            throw "Profile settings save must only be invoked by its explicit button handler."
+          }
+
+          if ([regex]::Matches($mainWindow, '(?<!\.)SaveAppearanceAsync\(').Count -ne 2) {
+            throw "Appearance settings save must only be invoked by its explicit button handler."
+          }
+
       - name: Restore
         run: dotnet restore src/Vector.Launcher/Vector.Launcher.csproj
 
@@ -31,12 +51,12 @@ jobs:
         run: dotnet build src/Vector.Launcher/Vector.Launcher.csproj --configuration Release --no-restore
 
       - name: Publish self-contained single-file app
-        run: dotnet publish src/Vector.Launcher/Vector.Launcher.csproj --configuration Release --runtime win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:DebugType=None -p:DebugSymbols=false --output publish/VectorLauncher-1.0.38-win-x64
+        run: dotnet publish src/Vector.Launcher/Vector.Launcher.csproj --configuration Release --runtime win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:DebugType=None -p:DebugSymbols=false --output publish/VectorLauncher-1.0.39-win-x64
 
       - name: Stage exactly one executable
         shell: pwsh
         run: |
-          $publishDir = "publish/VectorLauncher-1.0.38-win-x64"
+          $publishDir = "publish/VectorLauncher-1.0.39-win-x64"
           $exe = Join-Path $publishDir "Vector.Launcher.exe"
           if (!(Test-Path $exe)) {
             Write-Error "Single-file executable was not produced: $exe"
@@ -44,7 +64,7 @@ jobs:
             exit 1
           }
 
-          $stageDir = "artifacts/VectorLauncher-1.0.38-win-x64"
+          $stageDir = "artifacts/VectorLauncher-1.0.39-win-x64"
           New-Item -ItemType Directory -Force $stageDir | Out-Null
           Copy-Item $exe (Join-Path $stageDir "Vector.Launcher.exe") -Force
 
@@ -59,7 +79,7 @@ jobs:
       - name: Upload single EXE
         uses: actions/upload-artifact@v4
         with:
-          name: VectorLauncher-1.0.38-ONE-FILE-win-x64
-          path: artifacts/VectorLauncher-1.0.38-win-x64/Vector.Launcher.exe
+          name: VectorLauncher-1.0.39-ONE-FILE-win-x64
+          path: artifacts/VectorLauncher-1.0.39-win-x64/Vector.Launcher.exe
           if-no-files-found: error
           retention-days: 30
