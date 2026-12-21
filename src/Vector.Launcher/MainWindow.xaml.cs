@@ -2479,6 +2479,8 @@ public partial class MainWindow : Window
             var pack = await _modpackService.CreateFromFolderAsync(dialog.FolderName);
             _localModpacks.Insert(0, pack);
             ModpacksEmptyText.Visibility = Visibility.Collapsed;
+            QuickModpackEmptyText.Visibility = Visibility.Collapsed;
+            UpdateQuickModpackSelectionDisplay();
             SetStatus($"Архив сборки «{pack.Name}» создан.");
         }
         catch (Exception ex)
@@ -2505,6 +2507,8 @@ public partial class MainWindow : Window
             var pack = await _modpackService.ImportArchiveAsync(dialog.FileName);
             _localModpacks.Insert(0, pack);
             ModpacksEmptyText.Visibility = Visibility.Collapsed;
+            QuickModpackEmptyText.Visibility = Visibility.Collapsed;
+            UpdateQuickModpackSelectionDisplay();
             SetStatus($"Архив «{pack.Name}» импортирован.");
         }
         catch (Exception ex)
@@ -3222,8 +3226,12 @@ public partial class MainWindow : Window
 
     private void AttachMagneticButton(Button button)
     {
-        if (IsInsideDrawerOverlay(button) || _magneticStates.ContainsKey(button))
+        if (IsInsideDrawerOverlay(button) ||
+            string.Equals(button.Tag?.ToString(), "NoMagnetic", StringComparison.Ordinal) ||
+            _magneticStates.ContainsKey(button))
+        {
             return;
+        }
 
         var scale = new ScaleTransform(1, 1);
         var translation = new TranslateTransform();
