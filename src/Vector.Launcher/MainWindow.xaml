@@ -88,7 +88,7 @@
                                 <Setter TargetName="ButtonInnerOutline" Property="Opacity" Value="1" />
                             </Trigger>
                             <Trigger Property="Tag" Value="RoundWindowButton">
-                                <Setter TargetName="ButtonShell" Property="CornerRadius" Value="14" />
+                                <Setter TargetName="ButtonShell" Property="CornerRadius" Value="16" />
                             </Trigger>
                             <Trigger Property="IsMouseOver" Value="True">
                                 <Setter TargetName="ButtonShell" Property="BorderBrush" Value="#B0B0B0" />
@@ -315,7 +315,7 @@
                 <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
                     <Button x:Name="TopProfileButton" Tag="Profile"
                             Style="{StaticResource MagneticTabButtonStyle}"
-                            Click="TopNavigation_Click" Margin="0,0,6,0">
+                            Click="TopNavigation_Click" Margin="0,0,12,0">
                         <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                             <TextBlock Text="&#xE77B;" FontFamily="Segoe MDL2 Assets" FontSize="10"
                                        Margin="0,0,5,0" VerticalAlignment="Center" />
@@ -325,7 +325,7 @@
                     </Button>
                     <Button x:Name="TopPacksButton" Tag="Packs"
                             Style="{StaticResource MagneticTabButtonStyle}"
-                            Click="TopNavigation_Click" Margin="0,0,6,0">
+                            Click="TopNavigation_Click" Margin="0,0,12,0">
                         <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                             <Path Data="M2,5 L9,1.5 16,5 9,8.5 Z M2,5 V13 L9,16.5 V8.5 M16,5 V13 L9,16.5"
                                   Stroke="#EEEEEE" StrokeThickness="1.45" StrokeLineJoin="Round"
@@ -337,7 +337,8 @@
                     </Button>
                     <Button x:Name="TopAiButton" Tag="AI"
                             Style="{StaticResource MagneticTabButtonStyle}"
-                            Click="TopNavigation_Click" Margin="0,0,6,0">
+                            Width="96" MinWidth="96"
+                            Click="TopNavigation_Click" Margin="0,0,12,0">
                         <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                             <Path Data="M9,1 L11,6 L16,8 L11,10 L9,15 L7,10 L2,8 L7,6 Z M16.5,12 L18,15 L21,16.5 L18,18 L16.5,21 L15,18 L12,16.5 L15,15 Z"
                                   Fill="#EEEEEE" Width="12" Height="12" Stretch="Uniform"
@@ -349,22 +350,25 @@
                     <Button x:Name="TopLookButton" Tag="Look"
                             Style="{StaticResource MagneticIconButtonStyle}"
                             Width="32" Height="32" MinHeight="32"
-                            Click="TopNavigation_Click" Margin="0,0,12,0"
+                            Click="TopNavigation_Click" Margin="0,0,14,0"
                             ToolTip="Персонализация">
                         <TextBlock Text="&#xE70F;" FontFamily="Segoe MDL2 Assets" FontSize="14"
                                    HorizontalAlignment="Center" VerticalAlignment="Center"
                                    TextAlignment="Center" />
                     </Button>
                     <Button Tag="RoundWindowButton" Style="{StaticResource MagneticIconButtonStyle}"
-                            Width="28" Height="28" MinHeight="28" Margin="0,0,5,0"
+                            Width="32" Height="32" MinWidth="32" MinHeight="32" Margin="0,0,7,0"
                             Click="MinimizeWindow_Click" ToolTip="Свернуть">
-                        <TextBlock Text="−" FontFamily="Segoe UI Symbol" FontSize="14"
-                                   HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        <TextBlock Text="−" FontFamily="Segoe UI Symbol" FontSize="15"
+                                   HorizontalAlignment="Center" VerticalAlignment="Center"
+                                   TextAlignment="Center" />
                     </Button>
                     <Button Tag="RoundWindowButton" Style="{StaticResource MagneticIconButtonStyle}"
-                            Width="28" Height="28" MinHeight="28"
+                            Width="32" Height="32" MinWidth="32" MinHeight="32"
                             Click="CloseWindow_Click" ToolTip="Выключить лаунчер">
-                        <TextBlock Text="⏻" FontFamily="Segoe UI Symbol" FontSize="19" />
+                        <TextBlock Text="⏻" FontFamily="Segoe UI Symbol" FontSize="18"
+                                   HorizontalAlignment="Center" VerticalAlignment="Center"
+                                   TextAlignment="Center" />
                     </Button>
                 </StackPanel>
             </Grid>

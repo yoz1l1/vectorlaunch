@@ -2155,7 +2155,7 @@ public partial class MainWindow : Window
         }
         else
         {
-            var travelX = Math.Clamp(button.ActualWidth * 0.045, 2.2, 7.5);
+            var travelX = Math.Clamp(button.ActualWidth * 0.030, 2.2, 7.5);
             var travelY = Math.Clamp(button.ActualHeight * 0.12, 1.8, 4.8);
             state.TargetX = nx * travelX;
             state.TargetY = ny * travelY;
