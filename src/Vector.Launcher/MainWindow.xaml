@@ -1201,7 +1201,7 @@
                         </Grid>
 
                         <Button x:Name="DrawingModeButton" Tag="NoMagnetic"
-                                Content="Включить рисование"
+                                Content="Включить холст"
                                 Style="{StaticResource DrawerPrimaryButtonStyle}"
                                 MinHeight="42" Click="DrawingModeButton_Click" />
 
