@@ -1545,6 +1545,7 @@
                 <Border Width="3" Height="42" CornerRadius="2"
                         Background="#B8FFFFFF" />
             </Button>
+        </Grid>
         <!-- DRAWER OVERLAY -->
         <Grid x:Name="DrawerOverlay" Visibility="Collapsed" Panel.ZIndex="20">
             <Border x:Name="DrawerBackdrop" Background="#B8000000" Opacity="0"
