@@ -66,7 +66,7 @@
                                         <Style TargetType="{x:Type TextBlock}">
                                             <Setter Property="TextWrapping" Value="Wrap" />
                                             <Setter Property="TextAlignment" Value="Center" />
-                                            <Setter Property="FontFamily" Value="Segoe UI" />
+                                            <Setter Property="FontFamily" Value="pack://application:,,,/Vector.Launcher;component/Fonts/#Press Start 2P" />
                                         </Style>
                                     </ContentPresenter.Resources>
                                 </ContentPresenter>
@@ -149,11 +149,11 @@
         </Style>
 
         <Style x:Key="DrawerActionButtonStyle" TargetType="Button" BasedOn="{StaticResource MagneticButtonBaseStyle}">
-            <Setter Property="FontFamily" Value="Segoe UI" />
-            <Setter Property="FontSize" Value="13" />
-            <Setter Property="FontWeight" Value="SemiBold" />
-            <Setter Property="MinHeight" Value="46" />
-            <Setter Property="Padding" Value="12,10" />
+            <Setter Property="FontFamily" Value="pack://application:,,,/Vector.Launcher;component/Fonts/#Press Start 2P" />
+            <Setter Property="FontSize" Value="9" />
+            <Setter Property="FontWeight" Value="Normal" />
+            <Setter Property="MinHeight" Value="42" />
+            <Setter Property="Padding" Value="10,8" />
             <Setter Property="HorizontalAlignment" Value="Stretch" />
             <Setter Property="HorizontalContentAlignment" Value="Stretch" />
             <Setter Property="VerticalContentAlignment" Value="Center" />
@@ -173,6 +173,52 @@
             <Setter Property="Foreground" Value="#F1F1F1" />
             <Setter Property="Background" Value="#202020" />
             <Setter Property="BorderBrush" Value="#555555" />
+        </Style>
+
+        <Style x:Key="QuickNicknameTextBoxStyle" TargetType="TextBox" BasedOn="{StaticResource DarkTextBoxStyle}">
+            <Setter Property="FontFamily" Value="pack://application:,,,/Vector.Launcher;component/Fonts/#Press Start 2P" />
+            <Setter Property="FontSize" Value="8" />
+            <Setter Property="Height" Value="38" />
+            <Setter Property="Padding" Value="9,7" />
+            <Setter Property="VerticalContentAlignment" Value="Center" />
+            <Setter Property="Background" Value="#111111" />
+            <Setter Property="BorderBrush" Value="#4A4A4A" />
+        </Style>
+
+        <Style x:Key="QuickModpackItemStyle" TargetType="ListBoxItem">
+            <Setter Property="Foreground" Value="#F2F2F2" />
+            <Setter Property="Background" Value="#151515" />
+            <Setter Property="BorderBrush" Value="#373737" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="Padding" Value="10,8" />
+            <Setter Property="Margin" Value="0,0,0,6" />
+            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ListBoxItem">
+                        <Border x:Name="ItemSurface"
+                                Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}"
+                                CornerRadius="11"
+                                Padding="{TemplateBinding Padding}">
+                            <ContentPresenter />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsSelected" Value="True">
+                                <Setter TargetName="ItemSurface" Property="Background" Value="#303030" />
+                                <Setter TargetName="ItemSurface" Property="BorderBrush" Value="#A0A0A0" />
+                            </Trigger>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="ItemSurface" Property="Background" Value="#252525" />
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter Property="Opacity" Value="0.45" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
         </Style>
 
         <Style x:Key="MagneticIconButtonStyle" TargetType="Button" BasedOn="{StaticResource MagneticButtonBaseStyle}">
@@ -688,6 +734,166 @@
                     </Button>
                 </StackPanel>
             </Grid>
+
+            <!-- QUICK PLAYER PROFILE -->
+            <Border x:Name="QuickProfileCard"
+                    Grid.Row="2"
+                    Width="326"
+                    HorizontalAlignment="Left"
+                    VerticalAlignment="Bottom"
+                    Margin="26,0,0,32"
+                    Background="#E0181818"
+                    BorderBrush="#5AFFFFFF"
+                    BorderThickness="1"
+                    CornerRadius="22"
+                    Padding="13"
+                    Panel.ZIndex="4">
+                <StackPanel>
+                    <TextBlock Text="ИГРОВОЙ ПРОФИЛЬ"
+                               FontSize="8"
+                               Foreground="#A5A5A5"
+                               Margin="2,0,0,8" />
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="42" />
+                        </Grid.ColumnDefinitions>
+                        <TextBox x:Name="QuickNicknameBox"
+                                 Style="{StaticResource QuickNicknameTextBoxStyle}"
+                                 MaxLength="16"
+                                 ToolTip="Ник: 3–16 латинских букв, цифр или подчёркиваний"
+                                 LostFocus="QuickNicknameBox_LostFocus"
+                                 KeyDown="QuickNicknameBox_KeyDown" />
+                        <Button x:Name="QuickModpackButton"
+                                Grid.Column="1"
+                                Tag="RoundFolderButton"
+                                Style="{StaticResource MagneticIconButtonStyle}"
+                                Width="38" Height="38" MinWidth="38" MinHeight="38"
+                                Margin="5,0,0,0"
+                                Background="#262626"
+                                BorderBrush="#777777"
+                                Click="ToggleQuickModpackPicker_Click"
+                                ToolTip="Выбрать локальную сборку">
+                            <Path Data="M3,5 L9,2 L15,5 L9,8 Z M3,5 V12 L9,15 V8 M15,5 V12 L9,15 M6,3.5 L12,6.5"
+                                  Stroke="#F3F3F3"
+                                  StrokeThickness="1.25"
+                                  StrokeLineJoin="Round"
+                                  StrokeStartLineCap="Round"
+                                  StrokeEndLineCap="Round"
+                                  Fill="Transparent"
+                                  Width="17" Height="17"
+                                  Stretch="Uniform" />
+                        </Button>
+                    </Grid>
+                    <TextBlock x:Name="QuickSelectedPackText"
+                               Text="СБОРКА НЕ ВЫБРАНА"
+                               FontSize="7"
+                               Foreground="#A7A7A7"
+                               Margin="2,8,0,0"
+                               TextTrimming="CharacterEllipsis"
+                               ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}" />
+                </StackPanel>
+            </Border>
+
+            <!-- QUICK MODPACK PICKER -->
+            <Grid Grid.Row="2"
+                  HorizontalAlignment="Left"
+                  VerticalAlignment="Bottom"
+                  Margin="26,0,0,134"
+                  Panel.ZIndex="6">
+                <Border x:Name="QuickModpackPickerPanel"
+                        Width="326"
+                        MaxHeight="340"
+                        Visibility="Collapsed"
+                        Background="#F0181818"
+                        BorderBrush="#5AFFFFFF"
+                        BorderThickness="1"
+                        CornerRadius="24"
+                        Padding="14">
+                    <Border.Effect>
+                        <DropShadowEffect Color="#000000" BlurRadius="24" ShadowDepth="2" Opacity="0.48" />
+                    </Border.Effect>
+                    <StackPanel>
+                        <Grid Margin="1,0,0,12">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <StackPanel>
+                                <TextBlock Text="МОИ СБОРКИ" FontSize="9" Foreground="#A8A8A8" />
+                                <TextBlock Text="Выбери активную сборку" FontSize="8"
+                                           Foreground="#E8E8E8" Margin="0,5,0,0" />
+                            </StackPanel>
+                            <Button Grid.Column="1" Tag="NoMagnetic"
+                                    Style="{StaticResource MagneticIconButtonStyle}"
+                                    Width="28" Height="28" MinWidth="28" MinHeight="28"
+                                    Background="#242424" BorderBrush="#585858"
+                                    Click="CloseQuickModpackPicker_Click"
+                                    ToolTip="Закрыть список">
+                                <TextBlock Text="×" FontFamily="Segoe UI Symbol" FontSize="14"
+                                           HorizontalAlignment="Center" VerticalAlignment="Center" />
+                            </Button>
+                        </Grid>
+                        <ListBox x:Name="QuickModpackList"
+                                 Background="Transparent"
+                                 BorderThickness="0"
+                                 MaxHeight="190"
+                                 ScrollViewer.VerticalScrollBarVisibility="Auto"
+                                 SelectionMode="Single"
+                                 SelectionChanged="QuickModpackList_SelectionChanged"
+                                 ItemContainerStyle="{StaticResource QuickModpackItemStyle}">
+                            <ListBox.ItemTemplate>
+                                <DataTemplate>
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+                                        <StackPanel>
+                                            <TextBlock Text="{Binding Name}" FontSize="8"
+                                                       Foreground="#F3F3F3"
+                                                       TextTrimming="CharacterEllipsis" />
+                                            <TextBlock Text="{Binding DisplayFileName}" FontSize="7"
+                                                       Foreground="#8E8E8E"
+                                                       Margin="0,5,0,0"
+                                                       TextTrimming="CharacterEllipsis" />
+                                        </StackPanel>
+                                        <TextBlock Grid.Column="1" Text="{Binding DisplaySize}"
+                                                   FontSize="7" Foreground="#B6B6B6"
+                                                   VerticalAlignment="Center"
+                                                   Margin="8,0,0,0" />
+                                    </Grid>
+                                </DataTemplate>
+                            </ListBox.ItemTemplate>
+                        </ListBox>
+                        <TextBlock x:Name="QuickModpackEmptyText"
+                                   Text="Сборок пока нет. Создай или импортируй их в библиотеке."
+                                   FontSize="8"
+                                   Foreground="#A5A5A5"
+                                   TextWrapping="Wrap"
+                                   Margin="2,7,2,4"
+                                   Visibility="Collapsed" />
+                        <Grid Margin="0,12,0,0">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <Button Content="Без сборки" Tag="NoMagnetic"
+                                    Grid.Column="0"
+                                    Style="{StaticResource DrawerSecondaryButtonStyle}"
+                                    MinHeight="38"
+                                    Margin="0,0,5,0"
+                                    Click="ClearQuickModpackSelection_Click" />
+                            <Button Content="Библиотека" Tag="NoMagnetic"
+                                    Grid.Column="1"
+                                    Style="{StaticResource DrawerSecondaryButtonStyle}"
+                                    MinHeight="38"
+                                    Margin="5,0,0,0"
+                                    Click="OpenPacksFromQuickPicker_Click" />
+                        </Grid>
+                    </StackPanel>
+                </Border>
+            </Grid>
         </Grid>
 
         <!-- DRAWER OVERLAY -->
@@ -738,12 +944,12 @@
                         <ScrollViewer x:Name="ProfilePanel" Visibility="Collapsed"
                                       VerticalScrollBarVisibility="Auto"
                                       HorizontalScrollBarVisibility="Disabled"
-                                      CanContentScroll="True" PanningMode="VerticalOnly" FontFamily="Segoe UI" FontSize="13">
+                                      CanContentScroll="True" PanningMode="VerticalOnly" FontFamily="pack://application:,,,/Vector.Launcher;component/Fonts/#Press Start 2P" FontSize="10">
                                       <ScrollViewer.Resources>
                                           <Style TargetType="{x:Type TextBlock}">
-                                              <Setter Property="FontFamily" Value="Segoe UI" />
+                                              <Setter Property="FontFamily" Value="pack://application:,,,/Vector.Launcher;component/Fonts/#Press Start 2P" />
                                               <Setter Property="TextWrapping" Value="Wrap" />
-                                              <Setter Property="Margin" Value="0,0,0,5" />
+                                              <Setter Property="Margin" Value="0,0,0,8" />
                                           </Style>
                                       </ScrollViewer.Resources>
                             <StackPanel Margin="7,12,10,20">
@@ -818,11 +1024,11 @@
                                                FontSize="10" Foreground="#BCBCBC" TextWrapping="Wrap" />
                                 </Border>
                                 <Button Content="Сохранить профиль" Style="{StaticResource DrawerPrimaryButtonStyle}"
-                                        Click="SaveGameSettings_Click" MinHeight="48"
+                                        Click="SaveGameSettings_Click" MinHeight="42"
                                         HorizontalAlignment="Stretch" />
                                 <Button Content="Создать и установить профиль"
                                         Style="{StaticResource DrawerSecondaryButtonStyle}"
-                                        Click="CreateProfile_Click" MinHeight="48" Margin="0,9,0,0"
+                                        Click="CreateProfile_Click" MinHeight="43" Margin="0,8,0,0"
                                         HorizontalAlignment="Stretch" />
                                 <ProgressBar x:Name="ProfileInstallProgressBar" Height="5" Minimum="0" Maximum="100"
                                              Value="0" Background="#282828" Foreground="#808080" Margin="0,14,0,0" />
@@ -833,12 +1039,12 @@
 
                         <!-- PERSONALIZATION -->
                         <ScrollViewer x:Name="LookSettingsPanel" Visibility="Collapsed"
-                                      VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" CanContentScroll="True" PanningMode="VerticalOnly" FontFamily="Segoe UI" FontSize="13">
+                                      VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" CanContentScroll="True" PanningMode="VerticalOnly" FontFamily="pack://application:,,,/Vector.Launcher;component/Fonts/#Press Start 2P" FontSize="10">
                                       <ScrollViewer.Resources>
                                           <Style TargetType="{x:Type TextBlock}">
-                                              <Setter Property="FontFamily" Value="Segoe UI" />
+                                              <Setter Property="FontFamily" Value="pack://application:,,,/Vector.Launcher;component/Fonts/#Press Start 2P" />
                                               <Setter Property="TextWrapping" Value="Wrap" />
-                                              <Setter Property="Margin" Value="0,0,0,5" />
+                                              <Setter Property="Margin" Value="0,0,0,8" />
                                           </Style>
                                       </ScrollViewer.Resources>
                             <StackPanel Margin="7,12,10,20">
@@ -1099,7 +1305,7 @@
                                     </StackPanel>
                                 </Border>
                                 <Button Content="Сохранить изменения" Style="{StaticResource DrawerPrimaryButtonStyle}"
-                                        MinHeight="50" Margin="0,19,0,0"
+                                        MinHeight="43" Margin="0,16,0,0"
                                         HorizontalAlignment="Stretch" Click="SaveAppearance_Click" />
                                 <TextBlock x:Name="AppearanceStatusText" FontSize="11" Foreground="#BFBFBF"
                                            Margin="2,9,0,0" TextWrapping="Wrap" />
@@ -1108,12 +1314,12 @@
 
                         <!-- LOCAL MODPACK LIBRARY -->
                         <ScrollViewer x:Name="PacksPanel" Visibility="Collapsed"
-                                      VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" CanContentScroll="True" PanningMode="VerticalOnly" FontFamily="Segoe UI" FontSize="13">
+                                      VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" CanContentScroll="True" PanningMode="VerticalOnly" FontFamily="pack://application:,,,/Vector.Launcher;component/Fonts/#Press Start 2P" FontSize="10">
                                       <ScrollViewer.Resources>
                                           <Style TargetType="{x:Type TextBlock}">
-                                              <Setter Property="FontFamily" Value="Segoe UI" />
+                                              <Setter Property="FontFamily" Value="pack://application:,,,/Vector.Launcher;component/Fonts/#Press Start 2P" />
                                               <Setter Property="TextWrapping" Value="Wrap" />
-                                              <Setter Property="Margin" Value="0,0,0,5" />
+                                              <Setter Property="Margin" Value="0,0,0,8" />
                                           </Style>
                                       </ScrollViewer.Resources>
                             <StackPanel Margin="7,12,10,20">
@@ -1169,12 +1375,12 @@
 
                         <!-- QWEN AI ASSISTANT -->
                         <ScrollViewer x:Name="AiPanel" Visibility="Collapsed"
-                                      VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" CanContentScroll="True" PanningMode="VerticalOnly" FontFamily="Segoe UI" FontSize="13">
+                                      VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" CanContentScroll="True" PanningMode="VerticalOnly" FontFamily="pack://application:,,,/Vector.Launcher;component/Fonts/#Press Start 2P" FontSize="10">
                                       <ScrollViewer.Resources>
                                           <Style TargetType="{x:Type TextBlock}">
-                                              <Setter Property="FontFamily" Value="Segoe UI" />
+                                              <Setter Property="FontFamily" Value="pack://application:,,,/Vector.Launcher;component/Fonts/#Press Start 2P" />
                                               <Setter Property="TextWrapping" Value="Wrap" />
-                                              <Setter Property="Margin" Value="0,0,0,5" />
+                                              <Setter Property="Margin" Value="0,0,0,8" />
                                           </Style>
                                       </ScrollViewer.Resources>
                             <StackPanel Margin="7,12,10,20">

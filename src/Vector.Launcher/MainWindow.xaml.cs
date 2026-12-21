@@ -170,6 +170,7 @@ public partial class MainWindow : Window
         GameVersionCombo.ItemsSource = _releaseVersions;
         MainVersionCombo.ItemsSource = _releaseVersions;
         ModpacksItems.ItemsSource = _localModpacks;
+        QuickModpackList.ItemsSource = _localModpacks;
 
         Closed += (_, _) =>
         {
@@ -244,6 +245,7 @@ public partial class MainWindow : Window
             _settings = await _settingsService.LoadAsync();
 
             PlayerNicknameBox.Text = _settings.PlayerNickname;
+            QuickNicknameBox.Text = _settings.PlayerNickname;
             RamSlider.Value = Math.Clamp(_settings.MaximumRamMb, 1024, 16384);
             BackgroundDimSlider.Value = Math.Clamp(_settings.BackgroundDimPercent, 10, 90);
             WallpaperDepthSlider.Value = Math.Clamp(_settings.WallpaperDepthPercent, 0, 100);
@@ -356,6 +358,10 @@ public partial class MainWindow : Window
             ModpacksEmptyText.Visibility = _localModpacks.Count == 0
                 ? Visibility.Visible
                 : Visibility.Collapsed;
+            QuickModpackEmptyText.Visibility = _localModpacks.Count == 0
+                ? Visibility.Visible
+                : Visibility.Collapsed;
+            UpdateQuickModpackSelectionDisplay();
             }
         catch (Exception ex)
         {
@@ -1657,6 +1663,7 @@ public partial class MainWindow : Window
         try
         {
             _settings.PlayerNickname = nickname;
+            QuickNicknameBox.Text = nickname;
             _settings.SelectedVersionId = version.Id;
             _settings.SelectedLoader = GetSelectedLoader();
             _settings.MaximumRamMb = Math.Clamp(
@@ -2319,6 +2326,140 @@ public partial class MainWindow : Window
         {
             AppearanceStatusText.Text = "Не удалось сохранить: " + ex.Message;
             StartupLog.Write("Не удалось сохранить настройки персонализации.", ex);
+        }
+    }
+
+    private bool _isSyncingQuickModpackSelection;
+
+    private void UpdateQuickModpackSelectionDisplay()
+    {
+        var selected = _localModpacks.FirstOrDefault(pack =>
+            string.Equals(pack.Id, _settings.SelectedModpackId, StringComparison.Ordinal));
+
+        _isSyncingQuickModpackSelection = true;
+        try
+        {
+            QuickModpackList.SelectedItem = selected;
+            QuickSelectedPackText.Text = selected is null
+                ? "СБОРКА НЕ ВЫБРАНА"
+                : $"СБОРКА: {selected.Name}";
+            QuickModpackEmptyText.Visibility = _localModpacks.Count == 0
+                ? Visibility.Visible
+                : Visibility.Collapsed;
+        }
+        finally
+        {
+            _isSyncingQuickModpackSelection = false;
+        }
+    }
+
+    private void ToggleQuickModpackPicker_Click(object sender, RoutedEventArgs e)
+    {
+        if (QuickModpackPickerPanel.Visibility == Visibility.Visible)
+        {
+            QuickModpackPickerPanel.Visibility = Visibility.Collapsed;
+            return;
+        }
+
+        UpdateQuickModpackSelectionDisplay();
+        QuickModpackPickerPanel.Visibility = Visibility.Visible;
+    }
+
+    private void CloseQuickModpackPicker_Click(object sender, RoutedEventArgs e)
+    {
+        QuickModpackPickerPanel.Visibility = Visibility.Collapsed;
+    }
+
+    private async void QuickModpackList_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_isSyncingQuickModpackSelection ||
+            QuickModpackList.SelectedItem is not LocalModpack pack)
+        {
+            return;
+        }
+
+        _settings.SelectedModpackId = pack.Id;
+        QuickSelectedPackText.Text = $"СБОРКА: {pack.Name}";
+        QuickModpackPickerPanel.Visibility = Visibility.Collapsed;
+
+        try
+        {
+            await _settingsService.SaveAsync(_settings);
+        }
+        catch (Exception ex)
+        {
+            StartupLog.Write("Не удалось сохранить выбранную локальную сборку.", ex);
+            QuickSelectedPackText.Text = "ОШИБКА СОХРАНЕНИЯ СБОРКИ";
+        }
+    }
+
+    private async void ClearQuickModpackSelection_Click(object sender, RoutedEventArgs e)
+    {
+        _settings.SelectedModpackId = string.Empty;
+        UpdateQuickModpackSelectionDisplay();
+        QuickModpackPickerPanel.Visibility = Visibility.Collapsed;
+
+        try
+        {
+            await _settingsService.SaveAsync(_settings);
+        }
+        catch (Exception ex)
+        {
+            StartupLog.Write("Не удалось сбросить выбранную сборку.", ex);
+        }
+    }
+
+    private void OpenPacksFromQuickPicker_Click(object sender, RoutedEventArgs e)
+    {
+        QuickModpackPickerPanel.Visibility = Visibility.Collapsed;
+        if (_isDrawerOpen)
+            SwitchDrawerPage("Packs");
+        else
+            OpenDrawer("Packs", TopPacksButton);
+    }
+
+    private async void QuickNicknameBox_LostFocus(object sender, RoutedEventArgs e)
+    {
+        await SaveQuickNicknameAsync();
+    }
+
+    private async void QuickNicknameBox_KeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Key != Key.Enter)
+            return;
+
+        e.Handled = true;
+        await SaveQuickNicknameAsync();
+        Keyboard.ClearFocus();
+    }
+
+    private async Task SaveQuickNicknameAsync()
+    {
+        var nickname = QuickNicknameBox.Text.Trim();
+        if (nickname.Length is < 3 or > 16 ||
+            nickname.Any(c => !char.IsAsciiLetterOrDigit(c) && c != '_'))
+        {
+            QuickNicknameBox.Text = _settings.PlayerNickname;
+            QuickNicknameBox.ToolTip =
+                "Ник должен содержать 3–16 символов: латинские буквы, цифры и подчёркивание.";
+            return;
+        }
+
+        if (string.Equals(_settings.PlayerNickname, nickname, StringComparison.Ordinal))
+            return;
+
+        try
+        {
+            _settings.PlayerNickname = nickname;
+            PlayerNicknameBox.Text = nickname;
+            await _settingsService.SaveAsync(_settings);
+            QuickNicknameBox.ToolTip = $"Ник «{nickname}» сохранён.";
+        }
+        catch (Exception ex)
+        {
+            StartupLog.Write("Не удалось сохранить никнейм с главного экрана.", ex);
+            QuickNicknameBox.Text = _settings.PlayerNickname;
+            QuickNicknameBox.ToolTip = "Не удалось сохранить никнейм.";
         }
     }
 

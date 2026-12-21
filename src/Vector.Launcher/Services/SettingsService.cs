@@ -58,6 +58,9 @@ public sealed class SettingsService
             settings.SelectedLoader = settings.SelectedLoader is "Vanilla" or "Fabric" or "Forge" or "NeoForge" or "Quilt"
                 ? settings.SelectedLoader
                 : "Vanilla";
+            settings.SelectedModpackId = string.IsNullOrWhiteSpace(settings.SelectedModpackId)
+                ? string.Empty
+                : settings.SelectedModpackId.Trim();
             return settings;
         }
         catch (JsonException)
