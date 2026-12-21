@@ -2961,6 +2961,43 @@ public partial class MainWindow : Window
         var eraserSize = Math.Clamp(EraserSizeSlider.Value, 8d, 80d);
         EraserSizeValueText.Text = $"{eraserSize:0} px";
         DrawingCanvas.EraserShape = new EllipseStylusShape(eraserSize, eraserSize, 0d);
+        UpdateDrawingCursorPreview();
+    }
+
+    private void UpdateDrawingCursorPreview()
+    {
+        if (!_drawingModeEnabled || !DrawingCanvas.IsMouseOver || _drawingFillMode)
+        {
+            DrawingCursorPreview.Visibility = Visibility.Collapsed;
+            DrawingCanvas.Cursor = _drawingModeEnabled && _drawingFillMode
+                ? Cursors.Hand
+                : Cursors.Arrow;
+            return;
+        }
+
+        DrawingCanvas.Cursor = Cursors.None;
+        var diameter = _drawingEraserMode
+            ? Math.Clamp(EraserSizeSlider.Value, 8d, 80d)
+            : Math.Clamp(DrawingWidthSlider.Value, 1d, 28d);
+
+        // A minimum visual diameter keeps a fine brush cursor visible on bright wallpapers.
+        var visualDiameter = _drawingEraserMode
+            ? diameter
+            : Math.Max(12d, diameter + 5d);
+
+        DrawingCursorPreview.Width = visualDiameter;
+        DrawingCursorPreview.Height = visualDiameter;
+        DrawingCursorPreview.StrokeThickness = _drawingEraserMode ? 1.8d : 1.5d;
+        DrawingCursorPreview.Fill = new SolidColorBrush(
+            Color.FromArgb(_drawingEraserMode ? (byte)145 : (byte)120, 0, 0, 0));
+        DrawingCursorPreview.StrokeDashArray = _drawingEraserMode
+            ? new DoubleCollection { 2.2d, 1.4d }
+            : null;
+
+        var position = Mouse.GetPosition(DrawingCursorLayer);
+        Canvas.SetLeft(DrawingCursorPreview, position.X - visualDiameter / 2d);
+        Canvas.SetTop(DrawingCursorPreview, position.Y - visualDiameter / 2d);
+        DrawingCursorPreview.Visibility = Visibility.Visible;
     }
 
     private void ApplyDrawingColor(Color color)
@@ -3091,6 +3128,8 @@ public partial class MainWindow : Window
     {
         _drawingModeEnabled = enabled;
         DrawingCanvas.IsHitTestVisible = enabled;
+        DrawingCanvas.Cursor = enabled ? Cursors.None : Cursors.Arrow;
+        DrawingCursorPreview.Visibility = Visibility.Collapsed;
         UpdateDrawingEditingMode();
         DrawingModeToggle.IsChecked = enabled;
 
@@ -3115,18 +3154,39 @@ public partial class MainWindow : Window
 
     private void UpdateDrawingToolSelection()
     {
-        DrawingBrushModeButton.BorderBrush = new SolidColorBrush(
-            !_drawingEraserMode && !_drawingFillMode
-                ? Color.FromRgb(220, 220, 220)
-                : Color.FromRgb(70, 70, 70));
-        DrawingEraserModeButton.BorderBrush = new SolidColorBrush(
-            _drawingEraserMode
-                ? Color.FromRgb(220, 220, 220)
-                : Color.FromRgb(70, 70, 70));
-        DrawingFillModeButton.BorderBrush = new SolidColorBrush(
-            _drawingFillMode
-                ? Color.FromRgb(220, 220, 220)
-                : Color.FromRgb(70, 70, 70));
+        var inactiveBackground = new SolidColorBrush(Color.FromArgb(170, 30, 30, 30));
+        var activeBackground = new SolidColorBrush(Color.FromArgb(245, 91, 91, 91));
+        var inactiveBorder = new SolidColorBrush(Color.FromRgb(70, 70, 70));
+        var activeBorder = new SolidColorBrush(Color.FromRgb(255, 255, 255));
+
+        ApplyDrawingToolSelection(
+            DrawingBrushModeButton,
+            !_drawingEraserMode && !_drawingFillMode,
+            activeBackground, inactiveBackground, activeBorder, inactiveBorder);
+        ApplyDrawingToolSelection(
+            DrawingEraserModeButton,
+            _drawingEraserMode,
+            activeBackground, inactiveBackground, activeBorder, inactiveBorder);
+        ApplyDrawingToolSelection(
+            DrawingFillModeButton,
+            _drawingFillMode,
+            activeBackground, inactiveBackground, activeBorder, inactiveBorder);
+
+        UpdateDrawingCursorPreview();
+    }
+
+    private static void ApplyDrawingToolSelection(
+        Button button,
+        bool isSelected,
+        Brush activeBackground,
+        Brush inactiveBackground,
+        Brush activeBorder,
+        Brush inactiveBorder)
+    {
+        button.Background = isSelected ? activeBackground : inactiveBackground;
+        button.BorderBrush = isSelected ? activeBorder : inactiveBorder;
+        button.BorderThickness = new Thickness(isSelected ? 2d : 1d);
+        button.Opacity = isSelected ? 1d : 0.72d;
     }
 
     private void DrawingModeToggle_Checked(object sender, RoutedEventArgs e) =>
@@ -3184,6 +3244,7 @@ public partial class MainWindow : Window
     {
         _drawingDockOpen = true;
         DrawingDockToggleButton.Visibility = Visibility.Collapsed;
+        DrawingDockPaletteButton.Visibility = Visibility.Collapsed;
         DrawingDockPanel.IsHitTestVisible = true;
 
         DrawingDockTransform.BeginAnimation(
@@ -3208,6 +3269,7 @@ public partial class MainWindow : Window
         _drawingDockOpen = false;
         DrawingDockPanel.IsHitTestVisible = false;
         DrawingDockToggleButton.Visibility = Visibility.Visible;
+        DrawingDockPaletteButton.Visibility = Visibility.Visible;
         DrawingDockTransform.BeginAnimation(
             TranslateTransform.XProperty,
             new DoubleAnimation(DrawingDockTransform.X, 300d, TimeSpan.FromMilliseconds(285d))
@@ -4392,6 +4454,8 @@ public partial class MainWindow : Window
 
     private void Window_PreviewMouseMove(object sender, MouseEventArgs e)
     {
+        UpdateDrawingCursorPreview();
+
         if (!_cursorGlowEnabled ||
             CursorGlowCanvas.Visibility != Visibility.Visible ||
             CursorGlowCanvas.ActualWidth <= 0 ||
@@ -4542,6 +4606,9 @@ public partial class MainWindow : Window
 
     private void Window_PreviewMouseLeave(object sender, MouseEventArgs e)
     {
+        DrawingCursorPreview.Visibility = Visibility.Collapsed;
+        DrawingCanvas.Cursor = Cursors.Arrow;
+
         if (!_cursorGlowEnabled)
             return;
 
