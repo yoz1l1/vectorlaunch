@@ -1410,6 +1410,329 @@ public partial class MainWindow : Window
         DrawerBackdrop.BeginAnimation(OpacityProperty, null);
         _mainScreenBlur.BeginAnimation(BlurEffect.RadiusProperty, null);
 
+        DrawerMotionHost.Opacity = 0d;
+        DrawerPanelContent.Opacity = 0d;
+        DrawerBackdrop.Opacity = 0d;
+        DrawerOverlay.Visibility = Visibility.Collapsed;
+        DrawerBackdrop.IsHitTestVisible = false;
+        DrawerMotionHost.IsHitTestVisible = false;
+
+        _mainScreenBlur.Radius = 0d;
+
+        if (_activeDrawerPanel is not null)
+        {
+            _activeDrawerPanel.BeginAnimation(OpacityProperty, null);
+            _activeDrawerPanel.Opacity = 1d;
+            GetPanelTransform(_activeDrawerPanel).BeginAnimation(
+                TranslateTransform.YProperty, null);
+            GetPanelTransform(_activeDrawerPanel).Y = 0d;
+        }
+
+        RestoreDrawerSourceButton();
+        _activeDrawerPanel = null;
+        SetCursorGlowEnabled(true);
+        _isDrawerAnimating = false;
+    }
+
+    private void GameVersion_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_isSyncingVersionSelection ||
+            !ReferenceEquals(sender, MainVersionCombo) ||
+            MainVersionCombo.SelectedItem is not MinecraftVersion version)
+        {
+            return;
+        }
+
+        _settings.SelectedVersionId = version.Id;
+        PlayButton.ToolTip = $"Minecraft {version.Id}";
+        _ = SaveSelectedVersionAsync(version.Id);
+        UpdateMainSummary();
+    }
+
+    private async Task SaveSelectedVersionAsync(string versionId)
+    {
+        try
+        {
+            _settings.SelectedVersionId = versionId;
+            await _settingsService.SaveAsync(_settings);
+        }
+        catch (Exception ex)
+        {
+            StartupLog.Write("Не удалось сохранить выбранную версию Minecraft.", ex);
+        }
+    }
+
+    private void Loader_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_isApplyingSettings ||
+            _isSyncingLoaderSelection ||
+            !ReferenceEquals(sender, MainLoaderCombo))
+        {
+            return;
+        }
+
+        var loader = GetSelectedMainLoader();
+        _settings.SelectedLoader = loader;
+        UpdateMainSummary();
+        _ = SaveSelectedLoaderAsync(loader);
+    }
+
+    private string GetSelectedMainLoader()
+    {
+        return (MainLoaderCombo.SelectedItem as ComboBoxItem)?.Tag?.ToString() ?? "Vanilla";
+    }
+
+    private void SelectMainLoader(string? loader)
+    {
+        var selected = MainLoaderCombo.Items
+            .OfType<ComboBoxItem>()
+            .FirstOrDefault(item =>
+                string.Equals(item.Tag?.ToString(), loader, StringComparison.OrdinalIgnoreCase));
+
+        MainLoaderCombo.SelectedItem = selected ??
+            MainLoaderCombo.Items.OfType<ComboBoxItem>().FirstOrDefault();
+    }
+
+    private async Task SaveSelectedLoaderAsync(string loader)
+    {
+        try
+        {
+            _settings.SelectedLoader = loader;
+            await _settingsService.SaveAsync(_settings);
+        }
+        catch (Exception ex)
+        {
+            StartupLog.Write("Не удалось сохранить выбранный загрузчик Minecraft.", ex);
+        }
+    }
+
+    private void OpenMinecraftFolder_Click(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            var folderPath = _profileService.InstancesRoot;
+            Directory.CreateDirectory(folderPath);
+            var explorer = new ProcessStartInfo("explorer.exe")
+            {
+                UseShellExecute = true
+            };
+            explorer.ArgumentList.Add(folderPath);
+            Process.Start(explorer);
+        }
+        catch (Exception ex)
+        {
+            StartupLog.Write("Не удалось открыть корневую папку игровых профилей Minecraft.", ex);
+            SetStatus("Не удалось открыть папку Minecraft: " + ex.Message);
+        }
+    }
+
+    private void RamSlider_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
+    {
+        if (RamValueText is not null)
+            UpdateRamLabel();
+    }
+
+    private void UpdateRamLabel()
+    {
+        if (RamValueText is null)
+            return;
+
+        var mb = Math.Clamp((int)Math.Round(RamSlider.Value / 512d) * 512, 1024, 16384);
+        RamValueText.Text = $"{mb / 1024d:0.#} ГБ";
+    }
+
+    private void ResolutionSlider_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
+    {
+        if (ResolutionValueText is not null)
+            UpdateResolutionLabel();
+    }
+
+    private void UpdateResolutionLabel()
+    {
+        if (ResolutionValueText is null)
+            return;
+
+        var index = Math.Clamp((int)Math.Round(ResolutionSlider.Value), 0, ResolutionPresets.Length - 1);
+        var preset = ResolutionPresets[index];
+        ResolutionValueText.Text = $"{preset.Width} × {preset.Height}";
+    }
+
+    private void SelectResolution(int width, int height)
+    {
+        var index = Array.FindIndex(
+            ResolutionPresets,
+            item => item.Width == width && item.Height == height);
+
+        ResolutionSlider.Value = index >= 0 ? index : 1;
+        UpdateResolutionLabel();
+    }
+
+    private void BackgroundDimSlider_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
+    {
+        if (DimValueText is null)
+            return;
+
+        UpdateDimLabel();
+        WallpaperShade.Opacity = BackgroundDimSlider.Value / 100d;
+        ScheduleAppearanceSave();
+    }
+
+    private void UpdateDimLabel()
+    {
+        if (DimValueText is not null)
+            DimValueText.Text = $"{BackgroundDimSlider.Value:0}%";
+    }
+
+    private void MusicVolumeSlider_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
+    {
+        if (MusicVolumeText is null)
+            return;
+
+        UpdateMusicVolumeLabel();
+        if (!_isApplyingSettings)
+        {
+            _audioService?.SetMusicVolume(MusicVolumeSlider.Value / 100d);
+            ScheduleAppearanceSave();
+        }
+    }
+
+    private void UpdateMusicVolumeLabel()
+    {
+        if (MusicVolumeText is not null)
+            MusicVolumeText.Text = $"{MusicVolumeSlider.Value:0}%";
+    }
+
+    private async void AmbientMusic_Changed(object sender, RoutedEventArgs e)
+    {
+        // XAML can raise Checked/Unchecked while InitializeComponent is still
+        // constructing controls. Ignore those early events; settings are loaded
+        // explicitly after the window is ready.
+        if (!IsLoaded ||
+            _isApplyingSettings ||
+            AmbientMusicCheckBox is null ||
+            MusicVolumeSlider is null ||
+            AppearanceStatusText is null)
+        {
+            return;
+        }
+
+        _settings.AmbientMusicEnabled = AmbientMusicCheckBox.IsChecked == true;
+        _settings.MusicVolumePercent = (int)Math.Round(MusicVolumeSlider.Value);
+
+        try
+        {
+            if (_settings.AmbientMusicEnabled)
+            {
+                _audioService ??= new AmbientAudioService();
+                await _audioService.SetMusicEnabledAsync(
+                    true,
+                    _settings.MusicVolumePercent / 100d);
+            }
+            else if (_audioService is not null)
+            {
+                await _audioService.SetMusicEnabledAsync(
+                    false,
+                    _settings.MusicVolumePercent / 100d);
+            }
+
+            await _settingsService.SaveAsync(_settings);
+            if (AppearanceStatusText is not null)
+            {
+                AppearanceStatusText.Text = _settings.AmbientMusicEnabled
+                    ? "Фоновая музыка включена."
+                    : "Фоновая музыка выключена.";
+            }
+        }
+        catch (Exception ex)
+        {
+            if (AppearanceStatusText is not null)
+                AppearanceStatusText.Text = "Не удалось изменить музыку: " + ex.Message;
+
+            StartupLog.Write("Не удалось изменить настройку фоновой музыки.", ex);
+        }
+    }
+
+    private async Task<bool> SaveProfileSettingsAsync()
+    {
+        var presetIndex = Math.Clamp(
+            (int)Math.Round(ResolutionSlider.Value),
+            0,
+            ResolutionPresets.Length - 1);
+        var resolution = ResolutionPresets[presetIndex];
+
+        try
+        {
+            _settings.MaximumRamMb = Math.Clamp(
+                (int)Math.Round(RamSlider.Value / 512d) * 512,
+                1024,
+                16384);
+            _settings.GameWidth = resolution.Width;
+            _settings.GameHeight = resolution.Height;
+            _settings.IsFullscreen = FullscreenCheckBox.IsChecked == true;
+
+            await _settingsService.SaveAsync(_settings);
+            UpdateMainSummary();
+            return true;
+        }
+        catch (Exception ex)
+        {
+            GameSettingsStatusText.Text = "Не удалось сохранить: " + ex.Message;
+            return false;
+        }
+    }
+
+    private async void SaveGameSettings_Click(object sender, RoutedEventArgs e)
+    {
+        if (!await SaveProfileSettingsAsync())
+            return;
+
+        GameSettingsStatusText.Text = "Профиль сохранён на этом компьютере.";
+        SetStatus($"Сохранено: Minecraft {_settings.SelectedVersionId}, {_settings.MaximumRamMb / 1024d:0.#} ГБ.");
+    }
+
+    private async void CreateProfile_Click(object sender, RoutedEventArgs e)
+    {
+        if (_isInstallingProfile)
+            return;
+
+        if (!await SaveProfileSettingsAsync())
+            return;
+
+        if (MainVersionCombo.SelectedItem is not MinecraftVersion version)
+        {
+            GameSettingsStatusText.Text = "Сначала выбери версию Minecraft на главном экране.";
+            return;
+        }
+
+        _isInstallingProfile = true;
+        ProfileInstallProgressBar.Value = 0;
+        ProfileInstallProgressBar.IsIndeterminate = true;
+        GameSettingsStatusText.Text = $"Создаю профиль {_settings.SelectedLoader} для Minecraft {version.Id}...";
+
+        try
+        {
+            var loader = _settings.SelectedLoader;
+            var profile = await _profileService.CreateProfileAsync(
+                version,
+                loader,
+                loaderVersion: string.Empty,
+                maximumRamMb: _settings.MaximumRamMb);
+
+            var progress = new Progress<GameInstallProgress>(update =>
+            {
+                GameSettingsStatusText.Text = update.Message;
+
+                if (update.Percentage.HasValue)
+                {
+                    ProfileInstallProgressBar.IsIndeterminate = false;
+                    ProfileInstallProgressBar.Value = update.Percentage.Value;
+                }
+                else
+                {
+                    ProfileInstallProgressBar.IsIndeterminate = true;
+                }
+            });
+
             var installedId = await _gameService.InstallProfileAsync(profile, progress);
             profile.InstalledVersionId = installedId;
             profile.IsInstalled = true;
