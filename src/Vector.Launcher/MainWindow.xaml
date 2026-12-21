@@ -90,6 +90,9 @@
                             <Trigger Property="Tag" Value="RoundWindowButton">
                                 <Setter TargetName="ButtonShell" Property="CornerRadius" Value="16" />
                             </Trigger>
+                            <Trigger Property="Tag" Value="DrawerCloseButton">
+                                <Setter TargetName="ButtonShell" Property="CornerRadius" Value="17" />
+                            </Trigger>
                             <Trigger Property="IsMouseOver" Value="True">
                                 <Setter TargetName="ButtonShell" Property="BorderBrush" Value="#B0B0B0" />
                                 <Setter TargetName="ButtonShell" Property="Background" Value="#242424" />
@@ -387,11 +390,19 @@
                               Margin="0,0,0,10"
                               ToolTip="Версия Minecraft"
                               SelectionChanged="GameVersion_SelectionChanged" />
-                    <Button x:Name="PlayButton" Tag="PlayOutline" Content="▶  Играть"
+                    <Button x:Name="PlayButton" Tag="PlayOutline"
                             Style="{StaticResource MagneticPrimaryButtonStyle}"
                             Width="252" Height="60" HorizontalAlignment="Stretch"
                             FontSize="18" FontWeight="Bold"
-                            Click="Play_Click" />
+                            Click="Play_Click">
+                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Center"
+                                    VerticalAlignment="Center">
+                            <TextBlock Text="▶" FontFamily="Segoe UI Symbol" FontSize="18"
+                                       Margin="0,0,5,0" VerticalAlignment="Center" />
+                            <TextBlock Text="Играть" FontSize="18" FontWeight="Bold"
+                                       VerticalAlignment="Center" />
+                        </StackPanel>
+                    </Button>
                 </StackPanel>
             </Grid>
         </Grid>
@@ -428,9 +439,12 @@
                             <TextBlock x:Name="DrawerTitleText" Text="Профиль игрока"
                                        FontSize="20" FontWeight="SemiBold" Margin="0,3,0,0" />
                         </StackPanel>
-                        <Button Grid.Column="1" HorizontalAlignment="Right" VerticalAlignment="Center"
-                                Style="{StaticResource MagneticIconButtonStyle}" Width="34" Height="34"
-                                Content="×" FontSize="16" Click="CloseDrawer_Click" />
+                        <Button Grid.Column="1" Tag="DrawerCloseButton"
+                                HorizontalAlignment="Right" VerticalAlignment="Center"
+                                Style="{StaticResource MagneticIconButtonStyle}"
+                                Width="34" Height="34" MinWidth="34" MinHeight="34" Padding="0"
+                                Content="×" FontFamily="Segoe UI Symbol" FontSize="16"
+                                Click="CloseDrawer_Click" />
                     </Grid>
 
                     <Grid x:Name="DrawerContentHost" Grid.Row="1" ClipToBounds="True">

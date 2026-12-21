@@ -1,6 +1,6 @@
 # Vector Launcher
 
-**Vector 1.0.4** — минималистичный Minecraft profile manager для Windows на C# / WPF (.NET 10).
+**Vector 1.0.5** — минималистичный Minecraft profile manager для Windows на C# / WPF (.NET 10).
 
 ## Интерфейс
 
@@ -30,6 +30,6 @@
 
 ## Сборка
 
-GitHub Actions публикует self-contained single-file приложение для Windows x64. Артефакт: `VectorLauncher-1.0.4-ONE-FILE-win-x64`, внутри один `Vector.Launcher.exe`.
+GitHub Actions публикует self-contained single-file приложение для Windows x64. Артефакт: `VectorLauncher-1.0.5-ONE-FILE-win-x64`, внутри один `Vector.Launcher.exe`.
 
 Логи запуска: `%LocalAppData%\VectorLauncher\Logs\startup.log`.
