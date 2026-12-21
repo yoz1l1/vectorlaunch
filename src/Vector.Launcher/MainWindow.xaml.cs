@@ -905,7 +905,7 @@ public partial class MainWindow : Window
         {
             try
             {
-                if (new ColorConverter().ConvertFromString(token) is Color color)
+                if (ColorConverter.ConvertFromString(token) is Color color)
                     colors.Add(Color.FromRgb(color.R, color.G, color.B));
             }
             catch (FormatException)
@@ -1216,7 +1216,7 @@ public partial class MainWindow : Window
 
         try
         {
-            if (new ColorConverter().ConvertFromString(value) is not Color color)
+            if (ColorConverter.ConvertFromString(value) is not Color color)
                 throw new FormatException("Invalid color.");
 
             SetSelectedAccentColor(color);
