@@ -1385,7 +1385,6 @@ public partial class MainWindow : Window
         _isDrawerAnimating = true;
         DrawerBackdrop.IsHitTestVisible = false;
         DrawerMotionHost.IsHitTestVisible = false;
-        HideDrawerSourceButton();
 
         var collapseDuration = TimeSpan.FromMilliseconds(500d);
         var collapseEase = new CubicEase { EasingMode = EasingMode.EaseIn };
@@ -1457,6 +1456,8 @@ public partial class MainWindow : Window
             });
 
         SetTopNavigationState(string.Empty);
+        // Resetting navigation opacity can reveal the source tab; hide it again in the same frame.
+        HideDrawerSourceButton();
     }
 
     private void DrawerCloseAnimation_Completed(object? sender, EventArgs e)
