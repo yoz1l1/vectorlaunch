@@ -4526,6 +4526,20 @@ public partial class MainWindow : Window
         return false;
     }
 
+    private void Window_PreviewMouseDown(object sender, MouseButtonEventArgs e)
+    {
+        if (!_drawingDockOpen)
+            return;
+
+        var source = e.OriginalSource as DependencyObject;
+        if (source is not null && IsCursorOverElement(source, DrawingDockPanel))
+            return;
+
+        // Do not handle the click: the launcher control or drawing canvas underneath
+        // still receives it after the dock starts closing.
+        CloseDrawingDock();
+    }
+
     private void Window_PreviewMouseLeave(object sender, MouseEventArgs e)
     {
         if (!_cursorGlowEnabled)
