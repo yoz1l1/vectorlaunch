@@ -78,6 +78,7 @@ public partial class MainWindow : Window
     private Size _drawerSourceSize;
     private Size _drawerLiquidDropSize;
     private const double DrawerOpenSpeedFactor = 1.9008d;
+    private const double DrawerCloseSpeedFactor = 1.2d;
 
     private Size _drawerTargetSize;
     private Point _drawerMorphFromCenter;
@@ -90,6 +91,7 @@ public partial class MainWindow : Window
     private TimeSpan _lastRenderingTime;
     private BitmapSource? _wallpaperOriginalBitmap;
     private DispatcherTimer? _wallpaperPreviewTimer;
+    private DispatcherTimer? _saveNotificationTimer;
     private int _wallpaperPreviewVersion;
     private bool _wallpaperPreviewProcessing;
     private bool _wallpaperPreviewPending;
@@ -189,6 +191,7 @@ public partial class MainWindow : Window
             if (_smoothScrollSubscribed)
                 CompositionTarget.Rendering -= SmoothScroll_Rendering;
             _smoothScrollTargets.Clear();
+            _saveNotificationTimer?.Stop();
 
             _buttonSoundService?.Dispose();
             _shutdownSoundPlayer?.Stop();
@@ -339,8 +342,9 @@ public partial class MainWindow : Window
             WallpaperZoomSlider.Value = Math.Clamp(_settings.WallpaperZoomPercent, 100, 180);
             WallpaperOffsetXSlider.Value = Math.Clamp(_settings.WallpaperOffsetXPercent, -100, 100);
             WallpaperOffsetYSlider.Value = Math.Clamp(_settings.WallpaperOffsetYPercent, -100, 100);
-            TabOpacitySlider.Value = Math.Clamp(_settings.TabOpacityPercent, 20, 100);
-            DrawerBackgroundOpacitySlider.Value = Math.Clamp(_settings.DrawerBackgroundOpacityPercent, 55, 100);
+            // UI sliders represent transparency (right = more transparent); persisted values remain opacity for backwards compatibility.
+            TabOpacitySlider.Value = Math.Clamp(100 - _settings.TabOpacityPercent, 0, 80);
+            DrawerBackgroundOpacitySlider.Value = Math.Clamp(100 - _settings.DrawerBackgroundOpacityPercent, 0, 45);
             AccentIntensitySlider.Value = Math.Clamp(_settings.AccentIntensityPercent, 0, 150);
             UpdateWallpaperEffectLabels();
             UpdateWallpaperCropLabels();
@@ -783,7 +787,10 @@ public partial class MainWindow : Window
 
     private void ApplyTopNavigationAppearance()
     {
-        var opacityPercent = Math.Clamp((int)Math.Round(TabOpacitySlider.Value), 20, 100);
+        var opacityPercent = Math.Clamp(
+            (int)Math.Round(100d - TabOpacitySlider.Value),
+            20,
+            100);
         var alpha = (byte)Math.Round(opacityPercent * 255d / 100d);
         var activeAccent = GetEffectiveAccentColor();
 
@@ -894,8 +901,9 @@ public partial class MainWindow : Window
         if (DrawerPanel is null || DrawerBackgroundOpacitySlider is null)
             return;
 
+        // The slider is transparency, while the settings model keeps the legacy opacity value.
         var opacityPercent = Math.Clamp(
-            (int)Math.Round(DrawerBackgroundOpacitySlider.Value),
+            (int)Math.Round(100d - DrawerBackgroundOpacitySlider.Value),
             55,
             100);
         var alpha = (byte)Math.Round(opacityPercent * 255d / 100d);
@@ -931,6 +939,82 @@ public partial class MainWindow : Window
             "Есть несохранённые изменения. Нажми «Сохранить изменения».";
     }
 
+    private void MarkProfileSettingsDirty()
+    {
+        if (!IsLoaded || _isApplyingSettings || GameSettingsStatusText is null)
+            return;
+
+        GameSettingsStatusText.Text =
+            "Есть несохранённые изменения. Нажми «Сохранить профиль».";
+    }
+
+    private void ProfileSettings_ValueChanged(object sender, RoutedEventArgs e)
+    {
+        MarkProfileSettingsDirty();
+    }
+
+    private void ShowSavedNotification()
+    {
+        if (SaveNotificationBorder is null || SaveNotificationTransform is null)
+            return;
+
+        _saveNotificationTimer?.Stop();
+
+        SaveNotificationBorder.BeginAnimation(UIElement.OpacityProperty, null);
+        SaveNotificationTransform.BeginAnimation(TranslateTransform.YProperty, null);
+        SaveNotificationBorder.Visibility = Visibility.Visible;
+        SaveNotificationBorder.Opacity = 0d;
+        SaveNotificationTransform.Y = -42d;
+
+        var entrance = new DoubleAnimation(0d, 1d, TimeSpan.FromMilliseconds(185d))
+        {
+            EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
+        };
+        entrance.Completed += (_, _) =>
+        {
+            if (SaveNotificationBorder.Visibility == Visibility.Visible &&
+                _saveNotificationTimer is not null)
+            {
+                _saveNotificationTimer.Interval = TimeSpan.FromSeconds(2);
+                _saveNotificationTimer.Stop();
+                _saveNotificationTimer.Start();
+            }
+        };
+
+        SaveNotificationBorder.BeginAnimation(UIElement.OpacityProperty, entrance);
+        SaveNotificationTransform.BeginAnimation(
+            TranslateTransform.YProperty,
+            new DoubleAnimation(-42d, 0d, TimeSpan.FromMilliseconds(220d))
+            {
+                EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
+            });
+
+        _saveNotificationTimer ??= new DispatcherTimer();
+        _saveNotificationTimer.Tick -= SaveNotificationTimer_Tick;
+        _saveNotificationTimer.Tick += SaveNotificationTimer_Tick;
+    }
+
+    private void SaveNotificationTimer_Tick(object? sender, EventArgs e)
+    {
+        if (_saveNotificationTimer is null)
+            return;
+
+        _saveNotificationTimer.Stop();
+        SaveNotificationBorder.BeginAnimation(UIElement.OpacityProperty, null);
+
+        var fadeOut = new DoubleAnimation(1d, 0d, TimeSpan.FromMilliseconds(75d))
+        {
+            EasingFunction = new CubicEase { EasingMode = EasingMode.EaseIn }
+        };
+        fadeOut.Completed += (_, _) =>
+        {
+            SaveNotificationBorder.Visibility = Visibility.Collapsed;
+            SaveNotificationBorder.Opacity = 0d;
+            SaveNotificationTransform.Y = -42d;
+        };
+        SaveNotificationBorder.BeginAnimation(UIElement.OpacityProperty, fadeOut);
+    }
+
     private static void SetPanelOffset(FrameworkElement panel, double y)
     {
         GetPanelTransform(panel).Y = y;
@@ -948,6 +1032,9 @@ public partial class MainWindow : Window
 
     private static TimeSpan GetDrawerOpenDuration(double baseMilliseconds) =>
         TimeSpan.FromMilliseconds(baseMilliseconds / DrawerOpenSpeedFactor);
+
+    private static TimeSpan GetDrawerCloseDuration(double baseMilliseconds) =>
+        TimeSpan.FromMilliseconds(baseMilliseconds / DrawerCloseSpeedFactor);
 
     private static void AnimatePanelIn(FrameworkElement panel, TimeSpan beginTime = default)
     {
@@ -1365,12 +1452,12 @@ public partial class MainWindow : Window
         DrawerBackdrop.IsHitTestVisible = false;
         DrawerMotionHost.IsHitTestVisible = false;
 
-        var collapseDuration = TimeSpan.FromMilliseconds(500d);
+        var collapseDuration = GetDrawerCloseDuration(500d);
         var collapseEase = new CubicEase { EasingMode = EasingMode.EaseIn };
 
         DrawerPanelContent.BeginAnimation(
             OpacityProperty,
-            new DoubleAnimation(DrawerPanelContent.Opacity, 0d, TimeSpan.FromMilliseconds(155d))
+            new DoubleAnimation(DrawerPanelContent.Opacity, 0d, GetDrawerCloseDuration(155d))
             {
                 EasingFunction = new CubicEase { EasingMode = EasingMode.EaseIn }
             });
@@ -1379,7 +1466,7 @@ public partial class MainWindow : Window
         {
             _activeDrawerPanel.BeginAnimation(
                 OpacityProperty,
-                new DoubleAnimation(_activeDrawerPanel.Opacity, 0d, TimeSpan.FromMilliseconds(125d))
+                new DoubleAnimation(_activeDrawerPanel.Opacity, 0d, GetDrawerCloseDuration(125d))
                 {
                     EasingFunction = new CubicEase { EasingMode = EasingMode.EaseIn }
                 });
@@ -1387,25 +1474,24 @@ public partial class MainWindow : Window
 
         DrawerMotionHost.BeginAnimation(
             UIElement.OpacityProperty,
-            new DoubleAnimation(1d, 0.12d, TimeSpan.FromMilliseconds(365d))
+            new DoubleAnimation(1d, 0.12d, GetDrawerCloseDuration(365d))
             {
                 EasingFunction = new CubicEase { EasingMode = EasingMode.EaseIn }
             });
 
         DrawerBackdrop.BeginAnimation(
             OpacityProperty,
-            new DoubleAnimation(DrawerBackdrop.Opacity, 0d, TimeSpan.FromMilliseconds(390d))
+            new DoubleAnimation(DrawerBackdrop.Opacity, 0d, GetDrawerCloseDuration(390d))
             {
                 EasingFunction = collapseEase
             });
 
         _mainScreenBlur.BeginAnimation(
             BlurEffect.RadiusProperty,
-            new DoubleAnimation(_mainScreenBlur.Radius, 0d, TimeSpan.FromMilliseconds(420d))
+            new DoubleAnimation(_mainScreenBlur.Radius, 0d, GetDrawerCloseDuration(420d))
             {
                 EasingFunction = new CubicEase { EasingMode = EasingMode.EaseIn }
             });
-
 
         var collapseX = new DoubleAnimation(
             1d, _drawerSourceScaleX, collapseDuration)
@@ -1574,6 +1660,8 @@ public partial class MainWindow : Window
     {
         if (RamValueText is not null)
             UpdateRamLabel();
+
+        MarkProfileSettingsDirty();
     }
 
     private void UpdateRamLabel()
@@ -1589,6 +1677,8 @@ public partial class MainWindow : Window
     {
         if (ResolutionValueText is not null)
             UpdateResolutionLabel();
+
+        MarkProfileSettingsDirty();
     }
 
     private void UpdateResolutionLabel()
@@ -1634,19 +1724,29 @@ public partial class MainWindow : Window
             0,
             ResolutionPresets.Length - 1);
         var resolution = ResolutionPresets[presetIndex];
+        var updatedSettings = CloneSettings(_settings);
+
+        updatedSettings.MaximumRamMb = Math.Clamp(
+            (int)Math.Round(RamSlider.Value / 512d) * 512,
+            1024,
+            16384);
+        updatedSettings.GameWidth = resolution.Width;
+        updatedSettings.GameHeight = resolution.Height;
+        updatedSettings.IsFullscreen = FullscreenCheckBox.IsChecked == true;
 
         try
         {
-            _settings.MaximumRamMb = Math.Clamp(
-                (int)Math.Round(RamSlider.Value / 512d) * 512,
-                1024,
-                16384);
-            _settings.GameWidth = resolution.Width;
-            _settings.GameHeight = resolution.Height;
-            _settings.IsFullscreen = FullscreenCheckBox.IsChecked == true;
+            await _settingsService.SaveAsync(updatedSettings);
 
-            await _settingsService.SaveAsync(_settings);
+            // Commit the draft to the in-memory settings only after the disk write succeeds.
+            _settings.MaximumRamMb = updatedSettings.MaximumRamMb;
+            _settings.GameWidth = updatedSettings.GameWidth;
+            _settings.GameHeight = updatedSettings.GameHeight;
+            _settings.IsFullscreen = updatedSettings.IsFullscreen;
+
             UpdateMainSummary();
+            GameSettingsStatusText.Text = "Профиль сохранён на этом компьютере.";
+            ShowSavedNotification();
             return true;
         }
         catch (Exception ex)
@@ -2318,8 +2418,16 @@ public partial class MainWindow : Window
 
     private void ButtonSoundPreview_Click(object sender, RoutedEventArgs e)
     {
-        ButtonSoundPreviewStatusText.Text =
-            "Проверка: выбранный звук воспроизводится при нажатии на эту кнопку.";
+        if (_buttonSoundService is null)
+        {
+            ButtonSoundPreviewStatusText.Text = "Звук интерфейса сейчас недоступен.";
+            return;
+        }
+
+        _buttonSoundService.PlayPress();
+        var presetName = (ButtonSoundPresetComboBox.SelectedItem as ComboBoxItem)?.Content?.ToString()
+            ?? "выбранный звук";
+        ButtonSoundPreviewStatusText.Text = $"Проверен звук: {presetName}.";
     }
 
     private async void SaveAppearance_Click(object sender, RoutedEventArgs e)
@@ -2330,7 +2438,8 @@ public partial class MainWindow : Window
         AppearanceStatusText.Text = "Сохраняю изменения…";
         try
         {
-            await SaveAppearanceAsync();
+            if (await SaveAppearanceAsync())
+                ShowSavedNotification();
         }
         finally
         {
@@ -2339,12 +2448,11 @@ public partial class MainWindow : Window
         }
     }
 
-    private async Task SaveAppearanceAsync()
+    private async Task<bool> SaveAppearanceAsync()
     {
         try
         {
-            var updatedSettings = JsonSerializer.Deserialize<LauncherSettings>(
-                JsonSerializer.Serialize(_settings)) ?? new LauncherSettings();
+            var updatedSettings = CloneSettings(_settings);
 
             updatedSettings.WallpaperPath = WallpaperImage.Source is null
                 ? string.Empty
@@ -2360,21 +2468,28 @@ public partial class MainWindow : Window
             updatedSettings.WallpaperZoomPercent = (int)Math.Round(WallpaperZoomSlider.Value);
             updatedSettings.WallpaperOffsetXPercent = (int)Math.Round(WallpaperOffsetXSlider.Value);
             updatedSettings.WallpaperOffsetYPercent = (int)Math.Round(WallpaperOffsetYSlider.Value);
-            updatedSettings.TabOpacityPercent = (int)Math.Round(TabOpacitySlider.Value);
-            updatedSettings.DrawerBackgroundOpacityPercent = (int)Math.Round(DrawerBackgroundOpacitySlider.Value);
+            updatedSettings.TabOpacityPercent = (int)Math.Round(100d - TabOpacitySlider.Value);
+            updatedSettings.DrawerBackgroundOpacityPercent =
+                (int)Math.Round(100d - DrawerBackgroundOpacitySlider.Value);
             updatedSettings.AccentIntensityPercent = (int)Math.Round(AccentIntensitySlider.Value);
             updatedSettings.ButtonSoundPreset = _draftButtonSoundPreset;
 
             await _settingsService.SaveAsync(updatedSettings);
             CopyAppearanceSettings(updatedSettings, _settings);
             AppearanceStatusText.Text = "Оформление сохранено.";
+            return true;
         }
         catch (Exception ex)
         {
             AppearanceStatusText.Text = "Не удалось сохранить: " + ex.Message;
             StartupLog.Write("Не удалось сохранить настройки персонализации.", ex);
+            return false;
         }
     }
+
+    private static LauncherSettings CloneSettings(LauncherSettings settings) =>
+        JsonSerializer.Deserialize<LauncherSettings>(JsonSerializer.Serialize(settings))
+        ?? new LauncherSettings();
 
     private static void CopyAppearanceSettings(
         LauncherSettings source,
@@ -3335,14 +3450,19 @@ public partial class MainWindow : Window
 
     private void ButtonAudio_MouseDown(object sender, MouseButtonEventArgs e)
     {
-        if (sender is Button button && button.IsEnabled)
+        if (sender is Button button &&
+            button.IsEnabled &&
+            !ReferenceEquals(button, ButtonSoundPreviewButton))
+        {
             _buttonSoundService?.PlayPress();
+        }
     }
 
     private void ButtonAudio_PreviewKeyDown(object sender, KeyEventArgs e)
     {
         if (sender is Button button &&
             button.IsEnabled &&
+            !ReferenceEquals(button, ButtonSoundPreviewButton) &&
             e.Key is Key.Enter or Key.Space)
         {
             _buttonSoundService?.PlayPress();
