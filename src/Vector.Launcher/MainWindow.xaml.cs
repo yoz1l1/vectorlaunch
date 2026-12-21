@@ -2067,20 +2067,24 @@ public partial class MainWindow : Window
                     FileAccess.Read,
                     FileShare.ReadWrite | FileShare.Delete);
 
-                var image = new BitmapImage();
-                image.BeginInit();
-                image.CacheOption = BitmapCacheOption.OnLoad;
-                image.CreateOptions = BitmapCreateOptions.IgnoreImageCache;
-                image.DecodePixelWidth = 1600;
-                image.StreamSource = stream;
-                image.EndInit();
+                // BitmapImage with StreamSource can throw ArgumentNullException("key")
+                // when it is initialized on a worker thread. Use the WIC decoder directly
+                // so wallpaper decoding remains safe inside Task.Run.
+                var decoder = BitmapDecoder.Create(
+                    stream,
+                    BitmapCreateOptions.IgnoreImageCache,
+                    BitmapCacheOption.OnLoad);
 
-                if (image.PixelWidth <= 0 || image.PixelHeight <= 0)
-                    throw new InvalidDataException("В файле нет изображения с корректными размерами.");
+                if (decoder.Frames.Count == 0)
+                    throw new InvalidDataException("В файле нет доступных кадров изображения.");
 
-                image.Freeze();
-                var original = (BitmapSource)image;
-                var preview = ProcessWallpaper(ResizeWallpaperForPreview(original, 1600), effects);
+                var frame = decoder.Frames[0];
+                frame.Freeze();
+
+                // Keep the same 1600 px processing limit previously provided by
+                // BitmapImage.DecodePixelWidth to avoid retaining oversized wallpapers.
+                var original = ResizeWallpaperForPreview(frame, 1600);
+                var preview = ProcessWallpaper(original, effects);
                 return (Original: original, Preview: preview);
             });
 
