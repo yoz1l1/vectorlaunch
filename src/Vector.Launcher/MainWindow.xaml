@@ -190,12 +190,6 @@
                     </RadialGradientBrush>
                 </Setter.Value>
             </Setter>
-            <Setter Property="Effect">
-                <Setter.Value>
-                    <DropShadowEffect Color="#FFFFFF" BlurRadius="15"
-                                      ShadowDepth="0" Opacity="0.28" />
-                </Setter.Value>
-            </Setter>
             <Setter Property="IsHitTestVisible" Value="False" />
         </Style>
 
@@ -870,6 +864,15 @@
                     <ScaleTransform x:Name="CursorGlowAuraScale" ScaleX="1" ScaleY="1" />
                 </Ellipse.RenderTransform>
             </Ellipse>
+            <Path x:Name="CursorGlowRibbon"
+                  Stroke="#3EFFFFFF" StrokeThickness="19"
+                  StrokeStartLineCap="Round" StrokeEndLineCap="Round"
+                  StrokeLineJoin="Round" Opacity="0" IsHitTestVisible="False">
+                <Path.Effect>
+                    <DropShadowEffect Color="#FFFFFF" BlurRadius="25"
+                                      ShadowDepth="0" Opacity="0.30" />
+                </Path.Effect>
+            </Path>
             <Ellipse x:Name="CursorGlowTrailDot0" Width="34" Height="34"
                      Style="{StaticResource CursorGlowTrailDotStyle}" Opacity="0" />
             <Ellipse x:Name="CursorGlowTrailDot1" Width="33" Height="33"
