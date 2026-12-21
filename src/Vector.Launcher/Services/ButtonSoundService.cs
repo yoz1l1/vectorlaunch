@@ -37,13 +37,22 @@ public sealed class ButtonSoundService : IDisposable
     // There is no timer, artificial debounce, delayed dispatcher callback, or music player.
     public void PlayHover()
     {
+        if (_disposed)
+            return;
+
+        _hoverStream.Position = 0;
         PlayImmediately(_hoverPlayer);
     }
 
     public void PlayPress()
     {
-        if (_pressPlayers.TryGetValue(_selectedPreset, out var player))
-            PlayImmediately(player);
+        if (_disposed || !_pressPlayers.TryGetValue(_selectedPreset, out var player))
+            return;
+
+        if (_pressStreams.TryGetValue(_selectedPreset, out var stream))
+            stream.Position = 0;
+
+        PlayImmediately(player);
     }
 
     private void AddPressPreset(string preset)
@@ -104,35 +113,35 @@ public sealed class ButtonSoundService : IDisposable
         var durationMs = preset switch
         {
             "Glass" => 66,
-            "Pixel" => 36,
+            "Pixel" => 58,
             "Muted" => 70,
             _ => 56
         };
         var startFrequency = preset switch
         {
             "Glass" => 1780d,
-            "Pixel" => 980d,
+            "Pixel" => 1420d,
             "Muted" => 470d,
             _ => 1180d
         };
         var endFrequency = preset switch
         {
             "Glass" => 1390d,
-            "Pixel" => 560d,
+            "Pixel" => 760d,
             "Muted" => 355d,
             _ => 790d
         };
         var amplitude = preset switch
         {
             "Glass" => 0.048d,
-            "Pixel" => 0.060d,
+            "Pixel" => 0.125d,
             "Muted" => 0.092d,
             _ => 0.072d
         };
         var decay = preset switch
         {
             "Glass" => 44d,
-            "Pixel" => 83d,
+            "Pixel" => 48d,
             "Muted" => 46d,
             _ => 55d
         };
@@ -150,7 +159,12 @@ public sealed class ButtonSoundService : IDisposable
                 var frequency = startFrequency + (endFrequency - startFrequency) * progress;
                 phase += 2d * Math.PI * frequency / SampleRate;
 
-                var attackRate = preset == "Muted" ? 280d : 720d;
+                var attackRate = preset switch
+                {
+                    "Muted" => 280d,
+                    "Pixel" => 1250d,
+                    _ => 720d
+                };
                 var attack = 1d - Math.Exp(-time * attackRate);
                 var envelope = attack * Math.Exp(-time * decay);
                 var fundamental = Math.Sin(phase);
@@ -160,7 +174,8 @@ public sealed class ButtonSoundService : IDisposable
                 var tone = preset switch
                 {
                     "Glass" => fundamental * 0.72d + overtone * 0.20d + third * 0.08d,
-                    "Pixel" => Math.Tanh((fundamental * 0.8d + overtone * 0.2d) * 2.2d),
+                    "Pixel" => (Math.Sin(phase) >= -0.15d ? 0.78d : -0.78d) * 0.72d
+                        + Math.Sin(phase * 0.5d) * 0.28d,
                     "Muted" => fundamental * 0.88d + overtone * 0.12d,
                     _ => fundamental * 0.84d + overtone * 0.16d
                 };
