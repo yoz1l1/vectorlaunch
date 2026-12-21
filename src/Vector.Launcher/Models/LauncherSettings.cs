@@ -49,6 +49,21 @@ public sealed class LauncherSettings
     [JsonPropertyName("wallpaperSaturationPercent")]
     public int WallpaperSaturationPercent { get; set; } = 100;
 
+    [JsonPropertyName("wallpaperZoomPercent")]
+    public int WallpaperZoomPercent { get; set; } = 100;
+
+    [JsonPropertyName("wallpaperOffsetXPercent")]
+    public int WallpaperOffsetXPercent { get; set; }
+
+    [JsonPropertyName("wallpaperOffsetYPercent")]
+    public int WallpaperOffsetYPercent { get; set; }
+
+    [JsonPropertyName("themePreset")]
+    public string ThemePreset { get; set; } = "Graphite";
+
+    [JsonPropertyName("tabOpacityPercent")]
+    public int TabOpacityPercent { get; set; } = 88;
+
     [JsonPropertyName("ambientMusicEnabled")]
     public bool AmbientMusicEnabled { get; set; } = true;
 

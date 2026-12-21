@@ -51,6 +51,8 @@ public partial class MainWindow : Window
     private bool _isInstallingProfile;
     private bool _renderSubscribed;
     private string _activeDrawerPage = "Profile";
+    private string _topNavigationActivePage = string.Empty;
+    private Color _accentColor = Color.FromRgb(228, 228, 228);
     private FrameworkElement? _activeDrawerPanel;
     private bool _isDrawerAnimating;
     private Button? _drawerSourceButton;
@@ -229,7 +231,20 @@ public partial class MainWindow : Window
             WallpaperWarmthSlider.Value = Math.Clamp(_settings.WallpaperWarmthPercent, -50, 50);
             WallpaperVignetteSlider.Value = Math.Clamp(_settings.WallpaperVignettePercent, 0, 100);
             WallpaperSaturationSlider.Value = Math.Clamp(_settings.WallpaperSaturationPercent, 0, 160);
+            WallpaperZoomSlider.Value = Math.Clamp(_settings.WallpaperZoomPercent, 100, 180);
+            WallpaperOffsetXSlider.Value = Math.Clamp(_settings.WallpaperOffsetXPercent, -100, 100);
+            WallpaperOffsetYSlider.Value = Math.Clamp(_settings.WallpaperOffsetYPercent, -100, 100);
+            TabOpacitySlider.Value = Math.Clamp(_settings.TabOpacityPercent, 25, 100);
+            ThemePresetCombo.SelectedItem = ThemePresetCombo.Items
+                .OfType<ComboBoxItem>()
+                .FirstOrDefault(item => string.Equals(
+                    item.Tag?.ToString(), _settings.ThemePreset, StringComparison.Ordinal))
+                ?? ThemePresetCombo.Items.OfType<ComboBoxItem>().FirstOrDefault();
             UpdateWallpaperEffectLabels();
+            UpdateWallpaperCropLabels();
+            ApplyThemePreset(_settings.ThemePreset);
+            ApplyTopNavigationAppearance();
+            ApplyWallpaperCropTransform();
             FullscreenCheckBox.IsChecked = _settings.IsFullscreen;
 
             SelectResolution(_settings.GameWidth, _settings.GameHeight);
@@ -245,7 +260,8 @@ public partial class MainWindow : Window
                 : Path.GetFileName(_settings.WallpaperPath);
 
             await ApplyWallpaperAsync(_settings.WallpaperPath);
-                UpdateRamLabel();
+            ApplyWallpaperCropTransform();
+            UpdateRamLabel();
             UpdateResolutionLabel();
             UpdateDimLabel();
             UpdateMusicVolumeLabel();
@@ -520,7 +536,7 @@ public partial class MainWindow : Window
             toSize: _drawerTargetSize,
             fromRotation: 0,
             toRotation: 0,
-            duration: TimeSpan.FromMilliseconds(330));
+            duration: TimeSpan.FromMilliseconds(440));
     }
 
     private void SwitchDrawerPage(string page)
@@ -581,16 +597,79 @@ public partial class MainWindow : Window
 
     private void SetTopNavigationState(string page)
     {
+        _topNavigationActivePage = page;
+        ApplyTopNavigationAppearance();
+    }
+
+    private void ApplyTopNavigationAppearance()
+    {
+        var opacityPercent = Math.Clamp((int)Math.Round(TabOpacitySlider.Value), 25, 100);
+        var alpha = (byte)Math.Round(opacityPercent * 255d / 100d);
+
         foreach (var button in new[] { TopAiButton, TopPacksButton, TopLookButton, TopProfileButton })
         {
-            var selected = string.Equals(button.Tag?.ToString(), page, StringComparison.Ordinal);
-            button.Background = selected
-                ? new SolidColorBrush(Color.FromRgb(58, 58, 58))
-                : new SolidColorBrush(Color.FromRgb(21, 21, 21));
-            button.BorderBrush = selected
-                ? new SolidColorBrush(Color.FromRgb(190, 190, 190))
-                : new SolidColorBrush(Color.FromRgb(54, 54, 54));
+            var selected = string.Equals(
+                button.Tag?.ToString(), _topNavigationActivePage, StringComparison.Ordinal);
+            var surface = selected
+                ? Color.FromArgb(alpha, 58, 58, 58)
+                : Color.FromArgb(alpha, 31, 31, 31);
+
+            button.Background = new SolidColorBrush(surface);
+            button.BorderBrush = new SolidColorBrush(
+                selected ? _accentColor : Color.FromRgb(88, 88, 88));
+            button.Foreground = Brushes.White;
         }
+    }
+
+    private void ApplyThemePreset(string preset)
+    {
+        _accentColor = preset switch
+        {
+            "Ice" => Color.FromRgb(112, 199, 255),
+            "Violet" => Color.FromRgb(183, 153, 255),
+            "Emerald" => Color.FromRgb(112, 214, 174),
+            "Amber" => Color.FromRgb(242, 190, 112),
+            _ => Color.FromRgb(228, 228, 228)
+        };
+
+        var hover = Color.FromRgb(
+            (byte)Math.Min(255, _accentColor.R + 20),
+            (byte)Math.Min(255, _accentColor.G + 20),
+            (byte)Math.Min(255, _accentColor.B + 20));
+
+        Application.Current.Resources["AccentColor"] = _accentColor;
+        Application.Current.Resources["AccentHoverColor"] = hover;
+        if (Application.Current.Resources["AccentBrush"] is SolidColorBrush accentBrush)
+            accentBrush.Color = _accentColor;
+        if (Application.Current.Resources["AccentHoverBrush"] is SolidColorBrush hoverBrush)
+            hoverBrush.Color = hover;
+
+        ApplyTopNavigationAppearance();
+    }
+
+    private void ThemePreset_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (!IsLoaded || _isApplyingSettings)
+            return;
+
+        if (ThemePresetCombo.SelectedItem is ComboBoxItem item &&
+            item.Tag is string preset)
+        {
+            _settings.ThemePreset = preset;
+            ApplyThemePreset(preset);
+        }
+    }
+
+    private void TabOpacitySlider_ValueChanged(
+        object sender,
+        RoutedPropertyChangedEventArgs<double> e)
+    {
+        if (TabOpacityValueText is null)
+            return;
+
+        TabOpacityValueText.Text = $"{TabOpacitySlider.Value:0}%";
+        if (!_isApplyingSettings && IsLoaded)
+            ApplyTopNavigationAppearance();
     }
 
     private static void SetPanelOffset(FrameworkElement panel, double y)
@@ -888,8 +967,24 @@ public partial class MainWindow : Window
         UpdateDrawerLiquidGeometry(shapeProgress);
         DrawerLiquidRotate.Angle = 0;
 
-        if (!_drawerMorphClosing && !_drawerMorphBlendStarted && progress >= 0.56d)
-            BeginDrawerPanelBlend(opening: true);
+        // Crossfade the liquid shell and real panel on this same frame timeline.
+        // The panel appears only during the last quarter of the morph, avoiding an end snap.
+        if (_drawerMorphClosing)
+        {
+            var blend = SmootherStep(progress / 0.22d);
+            DrawerMotionHost.Opacity = 1d - blend;
+            DrawerPanelContent.Opacity = 1d - blend;
+            DrawerLiquidShape.Opacity = blend;
+            DrawerMotionHost.IsHitTestVisible = false;
+        }
+        else
+        {
+            var blend = SmootherStep((progress - 0.76d) / 0.24d);
+            DrawerMotionHost.Opacity = blend;
+            DrawerPanelContent.Opacity = blend;
+            DrawerLiquidShape.Opacity = 1d - blend;
+            DrawerMotionHost.IsHitTestVisible = progress >= 0.96d;
+        }
 
         if (progress < 1d)
             return;
@@ -930,59 +1025,6 @@ public partial class MainWindow : Window
         _isDrawerAnimating = false;
     }
 
-    private void BeginDrawerPanelBlend(bool opening)
-    {
-        if (_drawerMorphBlendStarted)
-            return;
-
-        _drawerMorphBlendStarted = true;
-        if (opening)
-        {
-            DrawerMotionHost.IsHitTestVisible = true;
-            DrawerMotionHost.BeginAnimation(
-                UIElement.OpacityProperty,
-                new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(95))
-                {
-                    EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
-                });
-            DrawerPanelContent.BeginAnimation(
-                OpacityProperty,
-                new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(95))
-                {
-                    BeginTime = TimeSpan.Zero,
-                    EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
-                });
-            DrawerLiquidShape.BeginAnimation(
-                UIElement.OpacityProperty,
-                new DoubleAnimation(1, 0, TimeSpan.FromMilliseconds(95))
-                {
-                    EasingFunction = new CubicEase { EasingMode = EasingMode.EaseIn }
-                });
-        }
-        else
-        {
-            DrawerMotionHost.IsHitTestVisible = false;
-            DrawerMotionHost.BeginAnimation(
-                UIElement.OpacityProperty,
-                new DoubleAnimation(DrawerMotionHost.Opacity, 0, TimeSpan.FromMilliseconds(105))
-                {
-                    EasingFunction = new CubicEase { EasingMode = EasingMode.EaseIn }
-                });
-            DrawerPanelContent.BeginAnimation(
-                OpacityProperty,
-                new DoubleAnimation(DrawerPanelContent.Opacity, 0, TimeSpan.FromMilliseconds(95))
-                {
-                    EasingFunction = new CubicEase { EasingMode = EasingMode.EaseIn }
-                });
-            DrawerLiquidShape.BeginAnimation(
-                UIElement.OpacityProperty,
-                new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(115))
-                {
-                    EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
-                });
-        }
-    }
-
     private static double Lerp(double from, double to, double progress) =>
         from + (to - from) * progress;
 
@@ -1006,16 +1048,18 @@ public partial class MainWindow : Window
         UpdateDrawerLiquidBounds(_drawerTargetSize.Width, _drawerTargetSize.Height, _drawerTargetCenter);
         UpdateDrawerLiquidGeometry(1);
         DrawerLiquidShape.Opacity = 0;
+        DrawerMotionHost.IsHitTestVisible = false;
+        DrawerMotionHost.Opacity = 1;
+        DrawerPanelContent.Opacity = 1;
 
         DrawerBackdrop.BeginAnimation(
             OpacityProperty,
-            new DoubleAnimation(DrawerBackdrop.Opacity, 0, TimeSpan.FromMilliseconds(370))
+            new DoubleAnimation(DrawerBackdrop.Opacity, 0, TimeSpan.FromMilliseconds(410))
             {
                 EasingFunction = new CubicEase { EasingMode = EasingMode.EaseIn }
             });
 
         _drawerMorphBlendStarted = false;
-        BeginDrawerPanelBlend(opening: false);
         StartDrawerLiquidAnimation(
             closing: true,
             fromCenter: _drawerTargetCenter,
@@ -1024,7 +1068,7 @@ public partial class MainWindow : Window
             toSize: _drawerSourceSize,
             fromRotation: 0,
             toRotation: 0,
-            duration: TimeSpan.FromMilliseconds(350));
+            duration: TimeSpan.FromMilliseconds(450));
 
         SetTopNavigationState(string.Empty);
     }
@@ -1435,6 +1479,62 @@ public partial class MainWindow : Window
         }
     }
 
+    private void MainRoot_SizeChanged(object sender, SizeChangedEventArgs e)
+    {
+        if (IsLoaded)
+            ApplyWallpaperCropTransform();
+    }
+
+    private void ToggleWallpaperCropEditor_Click(object sender, RoutedEventArgs e)
+    {
+        if (WallpaperImage.Source is null)
+        {
+            AppearanceStatusText.Text = "Сначала выбери фотографию для фона.";
+            return;
+        }
+
+        WallpaperCropEditor.Visibility =
+            WallpaperCropEditor.Visibility == Visibility.Visible
+                ? Visibility.Collapsed
+                : Visibility.Visible;
+
+        if (WallpaperCropEditor.Visibility == Visibility.Visible)
+            WallpaperZoomSlider.Focus();
+    }
+
+    private void WallpaperCrop_ValueChanged(
+        object sender,
+        RoutedPropertyChangedEventArgs<double> e)
+    {
+        if (!IsLoaded || _isApplyingSettings)
+            return;
+
+        UpdateWallpaperCropLabels();
+        ApplyWallpaperCropTransform();
+    }
+
+    private void UpdateWallpaperCropLabels()
+    {
+        WallpaperZoomValueText.Text = $"{WallpaperZoomSlider.Value:0}%";
+        WallpaperOffsetXValueText.Text = $"{WallpaperOffsetXSlider.Value:+0;-0;0}";
+        WallpaperOffsetYValueText.Text = $"{WallpaperOffsetYSlider.Value:+0;-0;0}";
+    }
+
+    private void ApplyWallpaperCropTransform()
+    {
+        if (MainRoot.ActualWidth <= 0 || MainRoot.ActualHeight <= 0)
+            return;
+
+        var scale = Math.Clamp(WallpaperZoomSlider.Value / 100d, 1d, 1.8d);
+        WallpaperCropScale.ScaleX = scale;
+        WallpaperCropScale.ScaleY = scale;
+
+        var maxOffsetX = MainRoot.ActualWidth * (scale - 1d) / 2d;
+        var maxOffsetY = MainRoot.ActualHeight * (scale - 1d) / 2d;
+        WallpaperCropTranslate.X = maxOffsetX * Math.Clamp(WallpaperOffsetXSlider.Value / 100d, -1d, 1d);
+        WallpaperCropTranslate.Y = maxOffsetY * Math.Clamp(WallpaperOffsetYSlider.Value / 100d, -1d, 1d);
+    }
+
     private async void BrowseWallpaper_Click(object sender, RoutedEventArgs e)
     {
         var dialog = new OpenFileDialog
@@ -1529,6 +1629,10 @@ public partial class MainWindow : Window
         WallpaperImage.BeginAnimation(OpacityProperty, null);
         WallpaperImage.Source = null;
         WallpaperImage.Opacity = 0;
+        WallpaperThumbnail.Source = null;
+        WallpaperThumbnail.Visibility = Visibility.Collapsed;
+        WallpaperPlaceholderText.Visibility = Visibility.Visible;
+        EditWallpaperButton.IsEnabled = false;
         WallpaperPathText.Text = "Стандартный фон Vector";
         _settings.WallpaperPath = string.Empty;
         AppearanceStatusText.Text = "Возвращён стандартный фон. Нажми «Сохранить оформление».";
@@ -1646,6 +1750,10 @@ public partial class MainWindow : Window
             WallpaperImage.BeginAnimation(OpacityProperty, null);
             WallpaperImage.Source = null;
             WallpaperImage.Opacity = 0;
+            WallpaperThumbnail.Source = null;
+            WallpaperThumbnail.Visibility = Visibility.Collapsed;
+            WallpaperPlaceholderText.Visibility = Visibility.Visible;
+            EditWallpaperButton.IsEnabled = false;
             return;
         }
 
@@ -1681,6 +1789,10 @@ public partial class MainWindow : Window
             WallpaperImage.BeginAnimation(OpacityProperty, null);
             WallpaperImage.Source = null;
             WallpaperImage.Opacity = 0;
+            WallpaperThumbnail.Source = null;
+            WallpaperThumbnail.Visibility = Visibility.Collapsed;
+            WallpaperPlaceholderText.Visibility = Visibility.Visible;
+            EditWallpaperButton.IsEnabled = false;
 
             if (AppearanceStatusText is not null)
                 AppearanceStatusText.Text = "Не удалось открыть изображение: " + ex.Message;
@@ -1726,6 +1838,10 @@ public partial class MainWindow : Window
                 WallpaperImage.BeginAnimation(OpacityProperty, null);
                 WallpaperImage.Source = preview;
                 WallpaperImage.Opacity = 1;
+                WallpaperThumbnail.Source = preview;
+                WallpaperThumbnail.Visibility = Visibility.Visible;
+                WallpaperPlaceholderText.Visibility = Visibility.Collapsed;
+                EditWallpaperButton.IsEnabled = true;
             }
         }
         catch (Exception ex)
@@ -1899,6 +2015,12 @@ public partial class MainWindow : Window
             _settings.WallpaperWarmthPercent = (int)Math.Round(WallpaperWarmthSlider.Value);
             _settings.WallpaperVignettePercent = (int)Math.Round(WallpaperVignetteSlider.Value);
             _settings.WallpaperSaturationPercent = (int)Math.Round(WallpaperSaturationSlider.Value);
+            _settings.WallpaperZoomPercent = (int)Math.Round(WallpaperZoomSlider.Value);
+            _settings.WallpaperOffsetXPercent = (int)Math.Round(WallpaperOffsetXSlider.Value);
+            _settings.WallpaperOffsetYPercent = (int)Math.Round(WallpaperOffsetYSlider.Value);
+            _settings.ThemePreset = (ThemePresetCombo.SelectedItem as ComboBoxItem)?.Tag?.ToString()
+                ?? "Graphite";
+            _settings.TabOpacityPercent = (int)Math.Round(TabOpacitySlider.Value);
             _settings.AmbientMusicEnabled = AmbientMusicCheckBox.IsChecked == true;
             _settings.MusicVolumePercent = (int)Math.Round(MusicVolumeSlider.Value);
 

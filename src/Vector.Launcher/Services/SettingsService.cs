@@ -46,6 +46,13 @@ public sealed class SettingsService
             settings.WallpaperWarmthPercent = Math.Clamp(settings.WallpaperWarmthPercent, -50, 50);
             settings.WallpaperVignettePercent = Math.Clamp(settings.WallpaperVignettePercent, 0, 100);
             settings.WallpaperSaturationPercent = Math.Clamp(settings.WallpaperSaturationPercent, 0, 160);
+            settings.WallpaperZoomPercent = Math.Clamp(settings.WallpaperZoomPercent, 100, 180);
+            settings.WallpaperOffsetXPercent = Math.Clamp(settings.WallpaperOffsetXPercent, -100, 100);
+            settings.WallpaperOffsetYPercent = Math.Clamp(settings.WallpaperOffsetYPercent, -100, 100);
+            settings.TabOpacityPercent = Math.Clamp(settings.TabOpacityPercent, 25, 100);
+            settings.ThemePreset = settings.ThemePreset is "Graphite" or "Ice" or "Violet" or "Emerald" or "Amber"
+                ? settings.ThemePreset
+                : "Graphite";
             settings.MusicVolumePercent = Math.Clamp(settings.MusicVolumePercent, 0, 30);
             settings.SelectedLoader = settings.SelectedLoader is "Vanilla" or "Fabric" or "Forge" or "NeoForge" or "Quilt"
                 ? settings.SelectedLoader

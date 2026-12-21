@@ -176,8 +176,9 @@
             <Setter Property="Height" Value="36" />
             <Setter Property="MinWidth" Value="114" />
             <Setter Property="MinHeight" Value="36" />
-            <Setter Property="Background" Value="#171717" />
-            <Setter Property="BorderBrush" Value="#2E2E2E" />
+            <Setter Property="Foreground" Value="#FFFFFF" />
+            <Setter Property="Background" Value="#202020" />
+            <Setter Property="BorderBrush" Value="#585858" />
             <Setter Property="Padding" Value="8,6" />
             <Setter Property="FontSize" Value="10" />
         </Style>
@@ -413,9 +414,18 @@
     </Window.Resources>
 
     <Grid x:Name="MainRoot" ClipToBounds="True" AllowDrop="True"
-          PreviewDragOver="Wallpaper_DragOver" Drop="Wallpaper_Drop">
+          PreviewDragOver="Wallpaper_DragOver" Drop="Wallpaper_Drop"
+          SizeChanged="MainRoot_SizeChanged">
         <!-- Default atmospheric background. Users may replace it in Personalization. -->
-        <Image x:Name="WallpaperImage" Stretch="UniformToFill" Opacity="0" CacheMode="BitmapCache" />
+        <Image x:Name="WallpaperImage" Stretch="UniformToFill" Opacity="0"
+               CacheMode="BitmapCache" RenderTransformOrigin="0.5,0.5">
+            <Image.RenderTransform>
+                <TransformGroup>
+                    <ScaleTransform x:Name="WallpaperCropScale" ScaleX="1" ScaleY="1" />
+                    <TranslateTransform x:Name="WallpaperCropTranslate" X="0" Y="0" />
+                </TransformGroup>
+            </Image.RenderTransform>
+        </Image>
         <Grid IsHitTestVisible="False" CacheMode="BitmapCache">
             <Rectangle Fill="#18090909" />
             <Ellipse Width="920" Height="720" HorizontalAlignment="Right" VerticalAlignment="Top"
@@ -452,7 +462,7 @@
             <Grid.RowDefinitions>
                 <RowDefinition Height="76" />
                 <RowDefinition Height="*" />
-                <RowDefinition Height="168" />
+                <RowDefinition Height="194" />
             </Grid.RowDefinitions>
 
             <!-- TOP BAR: tabs only -->
@@ -501,6 +511,7 @@
                     <Button x:Name="TopLookButton" Tag="Look"
                             Style="{StaticResource MagneticIconButtonStyle}"
                             Width="32" Height="32" MinHeight="32"
+                            Background="#202020" BorderBrush="#585858" Foreground="#FFFFFF"
                             Click="TopNavigation_Click" Margin="0,0,14,0"
                             ToolTip="Персонализация">
                         <TextBlock Text="&#xE70F;" FontFamily="Segoe MDL2 Assets" FontSize="14"
@@ -527,14 +538,25 @@
             <!-- EMPTY CANVAS: wallpaper only -->
             <Grid Grid.Row="1" />
 
-            <!-- VERSION / LOADER ABOVE PLAY -->
-            <Grid Grid.Row="2" Margin="26,0,124,50">
-                <StackPanel HorizontalAlignment="Right" VerticalAlignment="Bottom" Width="316">
+            <!-- MINECRAFT VERSION / LOADER ABOVE PLAY -->
+            <Grid Grid.Row="2" Margin="26,0,42,32">
+                <StackPanel HorizontalAlignment="Right" VerticalAlignment="Bottom" Width="346">
+                    <Grid Margin="0,0,0,5">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="144" />
+                            <ColumnDefinition Width="132" />
+                            <ColumnDefinition Width="44" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Grid.Column="0" Text="ВЕРСИЯ" FontSize="8" FontWeight="Bold"
+                                   Foreground="#F0F0F0" Margin="3,0,0,0" />
+                        <TextBlock Grid.Column="1" Text="ЗАГРУЗЧИК" FontSize="8" FontWeight="Bold"
+                                   Foreground="#F0F0F0" Margin="7,0,0,0" />
+                    </Grid>
                     <Grid Margin="0,0,0,10">
                         <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="142" />
-                            <ColumnDefinition Width="110" />
-                            <ColumnDefinition Width="40" />
+                            <ColumnDefinition Width="144" />
+                            <ColumnDefinition Width="132" />
+                            <ColumnDefinition Width="44" />
                         </Grid.ColumnDefinitions>
                         <ComboBox x:Name="MainVersionCombo"
                                   Grid.Column="0"
@@ -546,8 +568,8 @@
                                   SelectionChanged="GameVersion_SelectionChanged" />
                         <ComboBox x:Name="MainLoaderCombo"
                                   Grid.Column="1"
-                                  Margin="7,0,0,0"
-                                  Width="110"
+                                  Margin="6,0,0,0"
+                                  Width="132"
                                   Style="{StaticResource HomeComboBoxStyle}"
                                   ItemContainerStyle="{StaticResource HomeComboBoxItemStyle}"
                                   ToolTip="Загрузчик Minecraft"
@@ -561,8 +583,8 @@
                                 Grid.Column="2"
                                 Tag="RoundFolderButton"
                                 Style="{StaticResource MagneticIconButtonStyle}"
-                                Width="40" Height="40" MinWidth="40" MinHeight="40"
-                                Margin="7,0,0,0"
+                                Width="44" Height="44" MinWidth="44" MinHeight="44"
+                                Margin="6,0,0,0"
                                 Click="OpenMinecraftFolder_Click"
                                 ToolTip="Открыть корневую папку игровых профилей Minecraft">
                             <Path Data="M2,5.5 L2,4.4 C2,3.63 2.63,3 3.4,3 H8.1 L10.2,5.1 H16.6 C17.37,5.1 18,5.73 18,6.5 V14.8 C18,15.57 17.37,16.2 16.6,16.2 H3.4 C2.63,16.2 2,15.57 2,14.8 Z"
@@ -578,7 +600,7 @@
                     </Grid>
                     <Button x:Name="PlayButton" Tag="PlayOutline"
                             Style="{StaticResource MagneticPrimaryButtonStyle}"
-                            Width="316" Height="60" HorizontalAlignment="Stretch"
+                            Width="346" Height="60" HorizontalAlignment="Stretch"
                             FontSize="18" FontWeight="Bold"
                             Click="Play_Click">
                         <StackPanel Orientation="Horizontal" HorizontalAlignment="Center"
@@ -733,13 +755,79 @@
                                            Foreground="#9A9A9A" />
                                 <TextBlock Text="Твоя атмосфера" FontSize="22" FontWeight="SemiBold" Margin="0,5,0,4" />
                                 <TextBlock Text="Сделай главный экран таким, каким хочешь его видеть."
-                                           Foreground="#A4A4A4" FontSize="10" Margin="0,0,0,20" TextWrapping="Wrap" />
+                                           Foreground="#A4A4A4" FontSize="10" Margin="0,0,0,16" TextWrapping="Wrap" />
+
+                                <Border Background="#191919" BorderBrush="#393939" BorderThickness="1"
+                                        CornerRadius="13" Padding="13" Margin="0,0,0,16">
+                                    <StackPanel>
+                                        <TextBlock Text="ЦВЕТОВАЯ ТЕМА" FontSize="9" FontWeight="Bold"
+                                                   Foreground="#A4A4A4" />
+                                        <ComboBox x:Name="ThemePresetCombo"
+                                                  Style="{StaticResource DrawerComboBoxStyle}"
+                                                  ItemContainerStyle="{StaticResource DrawerComboBoxItemStyle}"
+                                                  Margin="0,8,0,0" SelectedIndex="0"
+                                                  SelectionChanged="ThemePreset_SelectionChanged">
+                                            <ComboBoxItem Content="Графит" Tag="Graphite" />
+                                            <ComboBoxItem Content="Лёд" Tag="Ice" />
+                                            <ComboBoxItem Content="Фиолетовый" Tag="Violet" />
+                                            <ComboBoxItem Content="Изумруд" Tag="Emerald" />
+                                            <ComboBoxItem Content="Янтарь" Tag="Amber" />
+                                        </ComboBox>
+                                        <TextBlock Text="Меняет акцент кнопок, подсветки и ползунков."
+                                                   FontSize="9" Foreground="#858585" Margin="0,6,0,0"
+                                                   TextWrapping="Wrap" />
+                                        <Grid Margin="0,14,0,3">
+                                            <TextBlock Text="ПРОЗРАЧНОСТЬ ВКЛАДОК" FontSize="9"
+                                                       FontWeight="Bold" Foreground="#A4A4A4" />
+                                            <TextBlock x:Name="TabOpacityValueText" Text="88%" FontSize="10"
+                                                       Foreground="#F0F0F0" HorizontalAlignment="Right" />
+                                        </Grid>
+                                        <Slider x:Name="TabOpacitySlider" Style="{StaticResource AccentSliderStyle}"
+                                                Minimum="25" Maximum="100" Value="88"
+                                                ValueChanged="TabOpacitySlider_ValueChanged" />
+                                    </StackPanel>
+                                </Border>
 
                                 <TextBlock Text="ФОН ЛАУНЧЕРА" FontSize="9" FontWeight="Bold" Foreground="#A4A4A4" />
                                 <Border Background="#121212" BorderBrush="#383838" BorderThickness="1"
-                                        CornerRadius="10" Padding="11" Margin="0,7,0,10">
-                                    <TextBlock x:Name="WallpaperPathText" Text="Стандартный фон Vector"
-                                               FontSize="10" Foreground="#D2D2D2" TextTrimming="CharacterEllipsis" />
+                                        CornerRadius="10" Padding="9" Margin="0,7,0,10">
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="78" />
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+                                        <Border Width="72" Height="54" CornerRadius="8"
+                                                Background="#202020" BorderBrush="#414141"
+                                                BorderThickness="1" ClipToBounds="True">
+                                            <Grid>
+                                                <Image x:Name="WallpaperThumbnail" Stretch="UniformToFill"
+                                                       Visibility="Collapsed" />
+                                                <TextBlock x:Name="WallpaperPlaceholderText" Text="PHOTO"
+                                                           FontFamily="Segoe UI" FontSize="8"
+                                                           Foreground="#858585" HorizontalAlignment="Center"
+                                                           VerticalAlignment="Center" />
+                                            </Grid>
+                                        </Border>
+                                        <StackPanel Grid.Column="1" VerticalAlignment="Center"
+                                                    Margin="9,0,6,0">
+                                            <TextBlock x:Name="WallpaperPathText" Text="Стандартный фон Vector"
+                                                       FontSize="9" Foreground="#F0F0F0"
+                                                       TextTrimming="CharacterEllipsis" />
+                                            <TextBlock Text="Фон и его кадрирование"
+                                                       FontSize="8" Foreground="#929292" Margin="0,4,0,0" />
+                                        </StackPanel>
+                                        <Button x:Name="EditWallpaperButton" Grid.Column="2"
+                                                Style="{StaticResource MagneticIconButtonStyle}"
+                                                Width="34" Height="34" MinWidth="34" MinHeight="34"
+                                                Background="#292929" BorderBrush="#666666"
+                                                IsEnabled="False" Click="ToggleWallpaperCropEditor_Click"
+                                                ToolTip="Редактировать кадрирование фотографии">
+                                            <TextBlock Text="&#xE70F;" FontFamily="Segoe MDL2 Assets"
+                                                       FontSize="13" HorizontalAlignment="Center"
+                                                       VerticalAlignment="Center" />
+                                        </Button>
+                                    </Grid>
                                 </Border>
                                 <Grid>
                                     <Grid.ColumnDefinitions>
@@ -751,6 +839,49 @@
                                     <Button Grid.Column="1" Content="Сбросить" Style="{StaticResource MagneticSecondaryButtonStyle}"
                                             Click="ResetWallpaper_Click" Height="42" MinWidth="94" />
                                 </Grid>
+
+                                <Border x:Name="WallpaperCropEditor" Background="#191919"
+                                        BorderBrush="#444444" BorderThickness="1" CornerRadius="12"
+                                        Padding="12" Margin="0,10,0,0" Visibility="Collapsed">
+                                    <StackPanel>
+                                        <TextBlock Text="КАДРИРОВАНИЕ ФОТО" FontSize="9"
+                                                   FontWeight="Bold" Foreground="#DADADA"
+                                                   Margin="0,0,0,8" />
+                                        <Grid Margin="0,0,0,3">
+                                            <TextBlock Text="МАСШТАБ" FontSize="8" FontWeight="Bold"
+                                                       Foreground="#A4A4A4" />
+                                            <TextBlock x:Name="WallpaperZoomValueText" Text="100%"
+                                                       FontSize="9" Foreground="#F0F0F0"
+                                                       HorizontalAlignment="Right" />
+                                        </Grid>
+                                        <Slider x:Name="WallpaperZoomSlider" Style="{StaticResource AccentSliderStyle}"
+                                                Minimum="100" Maximum="180" Value="100"
+                                                ValueChanged="WallpaperCrop_ValueChanged" />
+                                        <Grid Margin="0,9,0,3">
+                                            <TextBlock Text="СМЕЩЕНИЕ ПО ГОРИЗОНТАЛИ" FontSize="8"
+                                                       FontWeight="Bold" Foreground="#A4A4A4" />
+                                            <TextBlock x:Name="WallpaperOffsetXValueText" Text="0"
+                                                       FontSize="9" Foreground="#F0F0F0"
+                                                       HorizontalAlignment="Right" />
+                                        </Grid>
+                                        <Slider x:Name="WallpaperOffsetXSlider" Style="{StaticResource AccentSliderStyle}"
+                                                Minimum="-100" Maximum="100" Value="0"
+                                                ValueChanged="WallpaperCrop_ValueChanged" />
+                                        <Grid Margin="0,9,0,3">
+                                            <TextBlock Text="СМЕЩЕНИЕ ПО ВЕРТИКАЛИ" FontSize="8"
+                                                       FontWeight="Bold" Foreground="#A4A4A4" />
+                                            <TextBlock x:Name="WallpaperOffsetYValueText" Text="0"
+                                                       FontSize="9" Foreground="#F0F0F0"
+                                                       HorizontalAlignment="Right" />
+                                        </Grid>
+                                        <Slider x:Name="WallpaperOffsetYSlider" Style="{StaticResource AccentSliderStyle}"
+                                                Minimum="-100" Maximum="100" Value="0"
+                                                ValueChanged="WallpaperCrop_ValueChanged" />
+                                        <TextBlock Text="Оригинал фотографии не изменяется."
+                                                   FontSize="8" Foreground="#858585"
+                                                   Margin="0,5,0,0" />
+                                    </StackPanel>
+                                </Border>
 
                                 <Grid Margin="0,18,0,5">
                                     <TextBlock Text="ЗАТЕМНЕНИЕ ФОНА" FontSize="9" FontWeight="Bold"
