@@ -60,7 +60,6 @@ public partial class MainWindow : Window
     private TimeSpan _drawerMorphStartTime;
     private TimeSpan _drawerMorphDuration;
     private Point _drawerSourceCenter;
-    private Point _drawerDropStartCenter;
     private Point _drawerTargetCenter;
     private Size _drawerSourceSize;
     private Size _drawerLiquidDropSize;
@@ -349,30 +348,15 @@ public partial class MainWindow : Window
         _drawerSourcePresenterOpacity = presenter?.Opacity ?? 1;
 
         if (presenter is null)
-        {
             StartupLog.Write("Не удалось найти визуальный слой текста вкладки; открываю меню без отдельного затухания подписи.");
-            BeginDrawerMorph(sourceButton);
-            return;
-        }
 
-        // Hide the label first while the tab itself stays completely still.
-        var fadeLabel = new DoubleAnimation(
-            presenter.Opacity,
-            0,
-            TimeSpan.FromMilliseconds(90))
+        // Start on the same input frame as the tab click, without a separate label-fade delay.
+        if (presenter is not null)
         {
-            EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
-        };
-        fadeLabel.Completed += (_, _) =>
-        {
-            if (!_isDrawerOpen)
-                return;
-
             presenter.BeginAnimation(UIElement.OpacityProperty, null);
             presenter.Opacity = 0;
-            BeginDrawerMorph(sourceButton);
-        };
-        presenter.BeginAnimation(UIElement.OpacityProperty, fadeLabel);
+        }
+        BeginDrawerMorph(sourceButton);
     }
 
     private void BeginDrawerMorph(Button sourceButton)
@@ -423,14 +407,10 @@ public partial class MainWindow : Window
         _drawerSourceSize = new Size(
             Math.Max(1, sourceButton.ActualWidth),
             Math.Max(1, sourceButton.ActualHeight));
-        // A clearly upright drop, narrow at the pointed top and round at the base.
+        // First morph the rounded tab into a compact teardrop, then expand it into the panel.
         _drawerLiquidDropSize = new Size(
-            Math.Max(1, _drawerSourceSize.Width * 0.70d),
-            Math.Max(1, _drawerSourceSize.Height * 1.55d));
-        // The droplet tip starts exactly at the tab centre and its body grows downward.
-        _drawerDropStartCenter = new Point(
-            _drawerSourceCenter.X,
-            _drawerSourceCenter.Y + _drawerLiquidDropSize.Height / 2d);
+            Math.Max(1, _drawerSourceSize.Width * 0.82d),
+            Math.Max(1, _drawerSourceSize.Height * 2.05d));
 
         _drawerTargetSize = new Size(
             Math.Min(590, Math.Max(1, DrawerCanvas.ActualWidth - 68)),
@@ -449,10 +429,10 @@ public partial class MainWindow : Window
         DrawerPanelContent.Opacity = 0;
 
         DrawerLiquidShape.BeginAnimation(OpacityProperty, null);
-        DrawerLiquidShape.Width = _drawerLiquidDropSize.Width;
-        DrawerLiquidShape.Height = _drawerLiquidDropSize.Height;
-        Canvas.SetLeft(DrawerLiquidShape, _drawerSourceCenter.X - _drawerLiquidDropSize.Width / 2d);
-        Canvas.SetTop(DrawerLiquidShape, _drawerDropStartCenter.Y - _drawerLiquidDropSize.Height / 2d);
+        DrawerLiquidShape.Width = _drawerSourceSize.Width;
+        DrawerLiquidShape.Height = _drawerSourceSize.Height;
+        Canvas.SetLeft(DrawerLiquidShape, _drawerSourceCenter.X - _drawerSourceSize.Width / 2d);
+        Canvas.SetTop(DrawerLiquidShape, _drawerSourceCenter.Y - _drawerSourceSize.Height / 2d);
         DrawerLiquidShape.Data = CreateLiquidMorphGeometry(0);
 
         _drawerLiquidRotation = 0;
@@ -482,7 +462,7 @@ public partial class MainWindow : Window
             new ColorAnimation(
                 sourceStroke,
                 Color.FromArgb(76, 255, 255, 255),
-                TimeSpan.FromMilliseconds(300))
+                TimeSpan.FromMilliseconds(245))
             {
                 EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
             });
@@ -502,13 +482,13 @@ public partial class MainWindow : Window
 
         StartDrawerLiquidAnimation(
             closing: false,
-            fromCenter: _drawerDropStartCenter,
+            fromCenter: _drawerSourceCenter,
             toCenter: _drawerTargetCenter,
-            fromSize: _drawerLiquidDropSize,
+            fromSize: _drawerSourceSize,
             toSize: _drawerTargetSize,
             fromRotation: 0,
             toRotation: 0,
-            duration: TimeSpan.FromMilliseconds(520));
+            duration: TimeSpan.FromMilliseconds(390));
     }
 
     private void SwitchDrawerPage(string page)
@@ -623,6 +603,35 @@ public partial class MainWindow : Window
             CloseDrawer();
     }
 
+    private static readonly Point[] LiquidTabControlPoints =
+    [
+        new Point(0.5, 0),
+        new Point(0.64, 0),
+        new Point(0.78, 0),
+        new Point(0.84, 0),
+        new Point(0.928, 0),
+        new Point(1, 0.22),
+        new Point(1, 0.5),
+        new Point(1, 0.78),
+        new Point(0.928, 1),
+        new Point(0.84, 1),
+        new Point(0.72, 1),
+        new Point(0.61, 1),
+        new Point(0.5, 1),
+        new Point(0.39, 1),
+        new Point(0.28, 1),
+        new Point(0.16, 1),
+        new Point(0.072, 1),
+        new Point(0, 0.78),
+        new Point(0, 0.5),
+        new Point(0, 0.22),
+        new Point(0.072, 0),
+        new Point(0.16, 0),
+        new Point(0.28, 0),
+        new Point(0.39, 0),
+        new Point(0.5, 0)
+    ];
+
     private static readonly Point[] LiquidDropControlPoints =
     [
         new Point(0.5, 0),
@@ -655,29 +664,29 @@ public partial class MainWindow : Window
     private static readonly Point[] LiquidPanelControlPoints =
     [
         new Point(0.5, 0),
-        new Point(0.68, 0),
-        new Point(0.84, 0),
-        new Point(0.94, 0),
-        new Point(0.973, 0),
-        new Point(1, 0.027),
-        new Point(1, 0.06),
-        new Point(1, 0.35),
-        new Point(1, 0.65),
-        new Point(1, 0.94),
-        new Point(1, 0.973),
-        new Point(0.973, 1),
-        new Point(0.94, 1),
-        new Point(0.65, 1),
-        new Point(0.35, 1),
-        new Point(0.06, 1),
-        new Point(0.027, 1),
-        new Point(0, 0.973),
-        new Point(0, 0.94),
-        new Point(0, 0.65),
-        new Point(0, 0.35),
-        new Point(0, 0.06),
-        new Point(0, 0.027),
-        new Point(0.027, 0),
+        new Point(0.66, 0),
+        new Point(0.82, 0),
+        new Point(0.92, 0),
+        new Point(0.965, 0),
+        new Point(1, 0.035),
+        new Point(1, 0.08),
+        new Point(1, 0.34),
+        new Point(1, 0.66),
+        new Point(1, 0.92),
+        new Point(1, 0.965),
+        new Point(0.965, 1),
+        new Point(0.92, 1),
+        new Point(0.66, 1),
+        new Point(0.34, 1),
+        new Point(0.08, 1),
+        new Point(0.035, 1),
+        new Point(0, 0.965),
+        new Point(0, 0.92),
+        new Point(0, 0.66),
+        new Point(0, 0.34),
+        new Point(0, 0.08),
+        new Point(0, 0.035),
+        new Point(0.035, 0),
         new Point(0.5, 0)
     ];
 
@@ -700,15 +709,35 @@ public partial class MainWindow : Window
     private static Geometry CreateLiquidMorphGeometry(double progress)
     {
         progress = Math.Clamp(progress, 0, 1);
-        var points = new Point[LiquidDropControlPoints.Length];
 
+        Point[] fromPoints;
+        Point[] toPoints;
+        double phaseProgress;
+
+        if (progress < 0.22d)
+        {
+            fromPoints = LiquidTabControlPoints;
+            toPoints = LiquidDropControlPoints;
+            phaseProgress = progress / 0.22d;
+        }
+        else
+        {
+            fromPoints = LiquidDropControlPoints;
+            toPoints = LiquidPanelControlPoints;
+            phaseProgress = (progress - 0.22d) / 0.78d;
+        }
+
+        phaseProgress = Math.Clamp(phaseProgress, 0, 1);
+        phaseProgress = phaseProgress * phaseProgress * (3d - 2d * phaseProgress);
+
+        var points = new Point[fromPoints.Length];
         for (var index = 0; index < points.Length; index++)
         {
-            var from = LiquidDropControlPoints[index];
-            var to = LiquidPanelControlPoints[index];
+            var from = fromPoints[index];
+            var to = toPoints[index];
             points[index] = new Point(
-                from.X + (to.X - from.X) * progress,
-                from.Y + (to.Y - from.Y) * progress);
+                from.X + (to.X - from.X) * phaseProgress,
+                from.Y + (to.Y - from.Y) * phaseProgress);
         }
 
         var figure = new PathFigure
@@ -774,32 +803,47 @@ public partial class MainWindow : Window
             0d,
             1d);
 
-        // A single interpolation parameter controls both axes: the centre cannot arc or jump.
-        // Smoothstep keeps the droplet motion continuous at both ends.
+        // Move the tab toward the centre while its silhouette changes on the same timeline.
         var eased = progress * progress * (3d - 2d * progress);
-        // Use the same smoothstep for position, size and shape so the first frame cannot jerk.
-        var growth = eased;
+        var shapeProgress = _drawerMorphClosing ? 1d - eased : eased;
         var center = new Point(
             Lerp(_drawerMorphFromCenter.X, _drawerMorphToCenter.X, eased),
             Lerp(_drawerMorphFromCenter.Y, _drawerMorphToCenter.Y, eased));
 
-        // A restrained liquid swell adds a soft droplet pulse without a sudden expansion.
-        var swell = Math.Sin(Math.PI * progress) * Math.Exp(-1.25d * progress);
-        var width = Lerp(_drawerMorphFromSize.Width, _drawerMorphToSize.Width, growth) *
-                    (1d + 0.045d * swell);
-        var height = Lerp(_drawerMorphFromSize.Height, _drawerMorphToSize.Height, growth) *
-                     (1d + 0.09d * swell);
+        // The first 22% creates a compact drop; the remaining motion expands it into the menu.
+        var sourceSize = _drawerMorphClosing ? _drawerMorphToSize : _drawerMorphFromSize;
+        var panelSize = _drawerMorphClosing ? _drawerMorphFromSize : _drawerMorphToSize;
+        var sizeProgress = shapeProgress;
+        double width;
+        double height;
+
+        if (sizeProgress <= 0.22d)
+        {
+            var phase = sizeProgress / 0.22d;
+            phase = phase * phase * (3d - 2d * phase);
+            width = Lerp(sourceSize.Width, _drawerLiquidDropSize.Width, phase);
+            height = Lerp(sourceSize.Height, _drawerLiquidDropSize.Height, phase);
+        }
+        else
+        {
+            var phase = (sizeProgress - 0.22d) / 0.78d;
+            phase = phase * phase * (3d - 2d * phase);
+            width = Lerp(_drawerLiquidDropSize.Width, panelSize.Width, phase);
+            height = Lerp(_drawerLiquidDropSize.Height, panelSize.Height, phase);
+        }
+
+        var swell = Math.Sin(Math.PI * sizeProgress) * Math.Exp(-1.35d * sizeProgress);
+        width *= 1d + 0.025d * swell;
+        height *= 1d + 0.05d * swell;
 
         DrawerLiquidShape.Width = Math.Max(1, width);
         DrawerLiquidShape.Height = Math.Max(1, height);
         Canvas.SetLeft(DrawerLiquidShape, center.X - width / 2d);
         Canvas.SetTop(DrawerLiquidShape, center.Y - height / 2d);
-
-        var shapeProgress = _drawerMorphClosing ? 1d - eased : eased;
         DrawerLiquidShape.Data = CreateLiquidMorphGeometry(shapeProgress);
         DrawerLiquidRotate.Angle = 0;
 
-        if (!_drawerMorphClosing && !_drawerMorphBlendStarted && progress >= 0.80d)
+        if (!_drawerMorphClosing && !_drawerMorphBlendStarted && progress >= 0.74d)
             BeginDrawerPanelBlend(opening: true);
 
         if (progress < 1d)
@@ -810,8 +854,8 @@ public partial class MainWindow : Window
 
         DrawerLiquidShape.BeginAnimation(UIElement.OpacityProperty, null);
         DrawerLiquidShape.Opacity = 0;
-        var finalCenter = _drawerMorphClosing ? _drawerDropStartCenter : _drawerTargetCenter;
-        var finalSize = _drawerMorphClosing ? _drawerLiquidDropSize : _drawerTargetSize;
+        var finalCenter = _drawerMorphClosing ? _drawerSourceCenter : _drawerTargetCenter;
+        var finalSize = _drawerMorphClosing ? _drawerSourceSize : _drawerTargetSize;
         DrawerLiquidShape.Width = finalSize.Width;
         DrawerLiquidShape.Height = finalSize.Height;
         Canvas.SetLeft(DrawerLiquidShape, finalCenter.X - finalSize.Width / 2d);
@@ -933,12 +977,12 @@ public partial class MainWindow : Window
         StartDrawerLiquidAnimation(
             closing: true,
             fromCenter: _drawerTargetCenter,
-            toCenter: _drawerDropStartCenter,
+            toCenter: _drawerSourceCenter,
             fromSize: _drawerTargetSize,
-            toSize: _drawerLiquidDropSize,
+            toSize: _drawerSourceSize,
             fromRotation: 0,
             toRotation: 0,
-            duration: TimeSpan.FromMilliseconds(440));
+            duration: TimeSpan.FromMilliseconds(350));
 
         SetTopNavigationState(string.Empty);
     }
@@ -2090,13 +2134,13 @@ public partial class MainWindow : Window
         var directionX = Math.Cos(angle);
         var directionY = Math.Sin(angle);
         var headTarget = new Point(
-            _cursorGlowTarget.X - directionX * 12d,
-            _cursorGlowTarget.Y - directionY * 12d);
+            _cursorGlowTarget.X - directionX * 18d,
+            _cursorGlowTarget.Y - directionY * 18d);
 
         for (var index = 0; index < _cursorGlowTrailDots.Length; index++)
         {
             var target = index == 0 ? headTarget : _cursorGlowTrailPositions[index - 1];
-            var followRate = 76d - index * 2.6d;
+            var followRate = 60d - index * 2.2d;
             var smoothing = 1d - Math.Exp(-deltaSeconds * followRate);
             var current = _cursorGlowTrailPositions[index];
 
@@ -2119,7 +2163,7 @@ public partial class MainWindow : Window
             var position = _cursorGlowTrailPositions[index];
             Canvas.SetLeft(dot, position.X - dot.Width / 2d);
             Canvas.SetTop(dot, position.Y - dot.Height / 2d);
-            dot.Opacity = _cursorGlowTrailOpacity * (0.68d * Math.Pow(0.82d, index));
+            dot.Opacity = _cursorGlowTrailOpacity * (0.70d * Math.Pow(0.92d, index));
         }
 
         Canvas.SetLeft(CursorGlowHalo, _cursorGlowTarget.X - CursorGlowHalo.Width / 2d);
