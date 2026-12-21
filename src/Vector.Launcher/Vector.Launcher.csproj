@@ -9,7 +9,7 @@
     <RootNamespace>Vector.Launcher</RootNamespace>
     <AssemblyName>Vector.Launcher</AssemblyName>
     <ApplicationManifest>app.manifest</ApplicationManifest>
-    <Version>1.0.39</Version>
+    <Version>1.0.40</Version>
     <PublishSingleFile>true</PublishSingleFile>
     <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
     <DebugType>none</DebugType>
@@ -26,6 +26,7 @@
   <ItemGroup>
     <Resource Include="Fonts\PressStart2P-Regular.ttf" />
     <Resource Include="Fonts\OFL.txt" />
+    <Resource Include="Assets\Vector-Logo.png" />
   </ItemGroup>
 
 </Project>

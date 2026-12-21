@@ -848,7 +848,14 @@
                     <ColumnDefinition Width="Auto" />
                 </Grid.ColumnDefinitions>
                 <Border Grid.Column="0" Background="Transparent"
-                        MouseLeftButtonDown="WindowDrag_MouseLeftButtonDown" />
+                        MouseLeftButtonDown="WindowDrag_MouseLeftButtonDown">
+                    <Image x:Name="VectorLogoImage"
+                           Source="pack://application:,,,/Vector.Launcher;component/Assets/Vector-Logo.png"
+                           Width="176" Height="56"
+                           HorizontalAlignment="Left" VerticalAlignment="Center"
+                           Stretch="Uniform" IsHitTestVisible="False"
+                           SnapsToDevicePixels="True" />
+                </Border>
                 <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
                     <Button x:Name="TopProfileButton" Tag="Profile"
                             Style="{StaticResource MagneticTabButtonStyle}"
