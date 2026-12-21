@@ -70,8 +70,8 @@ public sealed class LauncherSettings
     [JsonPropertyName("drawerBackgroundOpacityPercent")]
     public int DrawerBackgroundOpacityPercent { get; set; } = 94;
 
-    [JsonPropertyName("accentIntensityPercent")]
-    public int AccentIntensityPercent { get; set; } = 100;
+    [JsonPropertyName("accentGradientStops")]
+    public string AccentGradientStops { get; set; } = string.Empty;
 
     [JsonPropertyName("buttonSoundPreset")]
     public string ButtonSoundPreset { get; set; } = "SoftTouch";

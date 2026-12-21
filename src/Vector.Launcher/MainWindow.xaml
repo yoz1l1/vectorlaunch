@@ -397,6 +397,7 @@
                         <Grid SnapsToDevicePixels="True">
                             <ToggleButton IsChecked="{Binding IsDropDownOpen, Mode=TwoWay, RelativeSource={RelativeSource TemplatedParent}}"
                                           ClickMode="Press" Focusable="False"
+                                          Foreground="#FFFFFF"
                                           Background="Transparent" BorderThickness="0"
                                           Padding="0" FocusVisualStyle="{x:Null}">
                                 <ToggleButton.Template>
@@ -414,6 +415,7 @@
                                         <ContentPresenter Margin="0,0,22,0"
                                                           VerticalAlignment="Center"
                                                           HorizontalAlignment="Left"
+                                                          TextElement.Foreground="#FFFFFF"
                                                           Content="{TemplateBinding SelectionBoxItem}"
                                                           ContentTemplate="{TemplateBinding SelectionBoxItemTemplate}"
                                                           ContentStringFormat="{TemplateBinding SelectionBoxItemStringFormat}"
@@ -476,7 +478,7 @@
         </Style>
 
         <Style x:Key="DrawerComboBoxItemStyle" TargetType="ComboBoxItem">
-            <Setter Property="Foreground" Value="#EEEEEE" />
+            <Setter Property="Foreground" Value="#FFFFFF" />
             <Setter Property="Background" Value="#1B1B1B" />
             <Setter Property="Padding" Value="10,8" />
             <Setter Property="HorizontalContentAlignment" Value="Stretch" />
@@ -489,6 +491,7 @@
                                 Padding="{TemplateBinding Padding}"
                                 Margin="2,1">
                             <ContentPresenter ContentSource="Content"
+                                              TextElement.Foreground="{TemplateBinding Foreground}"
                                               VerticalAlignment="Center"
                                               HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" />
                         </Border>
@@ -1154,39 +1157,6 @@
                         <RowDefinition Height="76" />
                         <RowDefinition Height="*" />
                     </Grid.RowDefinitions>
-                    <Border x:Name="SaveNotificationBorder"
-                            Grid.RowSpan="2"
-                            Panel.ZIndex="100"
-                            HorizontalAlignment="Center"
-                            VerticalAlignment="Top"
-                            Margin="0,10,0,0"
-                            Visibility="Collapsed"
-                            Opacity="0"
-                            IsHitTestVisible="False">
-                        <Border.RenderTransform>
-                            <TranslateTransform x:Name="SaveNotificationTransform" Y="-42" />
-                        </Border.RenderTransform>
-                        <Border Background="#C91B2510"
-                                BorderBrush="#BBD5FF38"
-                                BorderThickness="1"
-                                CornerRadius="10"
-                                Padding="14,9">
-                            <Border.Effect>
-                                <DropShadowEffect Color="#B8EE42" BlurRadius="16"
-                                                  ShadowDepth="0" Opacity="0.22" />
-                            </Border.Effect>
-                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                <TextBlock Text="✓" FontFamily="Segoe UI Symbol"
-                                           FontSize="12" Foreground="#DAFF76"
-                                           Margin="0,0,8,0" />
-                                <TextBlock Text="ИЗМЕНЕНИЯ СОХРАНЕНЫ"
-                                           FontSize="8" FontWeight="SemiBold"
-                                           Foreground="#E2FF83"
-                                           VerticalAlignment="Center" />
-                            </StackPanel>
-                        </Border>
-                    </Border>
-
                     <Grid Grid.Row="0">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="*" />
@@ -1346,7 +1316,7 @@
                                 </Border>
                                 <Border Background="#1E1E1E" BorderBrush="#414141" BorderThickness="1"
                                         CornerRadius="12" Padding="12" Margin="0,0,0,14">
-                                    <TextBlock Text="Параметры сохраняются локально и используются при подготовке игрового профиля."
+                                    <TextBlock Text="Изменения вступят в настройки лаунчера только после нажатия «Сохранить профиль». Создание профиля игры не сохраняет эти параметры."
                                                FontSize="7" Foreground="#BCBCBC" TextWrapping="Wrap" LineHeight="13" LineStackingStrategy="BlockLineHeight" />
                                 </Border>
                                 <Button Content="Сохранить профиль" Style="{StaticResource DrawerPrimaryButtonStyle}"
@@ -1430,15 +1400,153 @@
                                         <Slider x:Name="DrawerBackgroundOpacitySlider" Style="{StaticResource AccentSliderStyle}"
                                                 Minimum="0" Maximum="45" Value="6"
                                                 ValueChanged="DrawerBackgroundOpacitySlider_ValueChanged" />
-                                        <Grid Margin="0,12,0,3">
-                                            <TextBlock Text="ИНТЕНСИВНОСТЬ АКЦЕНТА" FontSize="8.5"
-                                                       FontWeight="Bold" Foreground="#A4A4A4" />
-                                            <TextBlock x:Name="AccentIntensityValueText" Text="100%" FontSize="7"
-                                                       Foreground="#F0F0F0" HorizontalAlignment="Right" />
+                                        <TextBlock Text="ВЫБОР ЦВЕТА" FontSize="8.5"
+                                                   FontWeight="Bold" Foreground="#A4A4A4"
+                                                   Margin="0,14,0,6" />
+                                        <Border Background="#101010" BorderBrush="#414141"
+                                                BorderThickness="1" CornerRadius="10"
+                                                Padding="4">
+                                            <Grid x:Name="AccentSpectrumSurface"
+                                                  Height="116" ClipToBounds="True"
+                                                  Background="Transparent"
+                                                  Cursor="Cross"
+                                                  MouseLeftButtonDown="AccentSpectrum_MouseLeftButtonDown"
+                                                  MouseMove="AccentSpectrum_MouseMove"
+                                                  MouseLeftButtonUp="AccentSpectrum_MouseLeftButtonUp"
+                                                  SizeChanged="AccentPickerSurface_SizeChanged">
+                                                <Rectangle x:Name="AccentSpectrumBase" Fill="#E4E4E4" />
+                                                <Rectangle IsHitTestVisible="False">
+                                                    <Rectangle.Fill>
+                                                        <LinearGradientBrush StartPoint="0,0.5" EndPoint="1,0.5">
+                                                            <GradientStop Color="#FFFFFFFF" Offset="0" />
+                                                            <GradientStop Color="#00FFFFFF" Offset="1" />
+                                                        </LinearGradientBrush>
+                                                    </Rectangle.Fill>
+                                                </Rectangle>
+                                                <Rectangle IsHitTestVisible="False">
+                                                    <Rectangle.Fill>
+                                                        <LinearGradientBrush StartPoint="0.5,0" EndPoint="0.5,1">
+                                                            <GradientStop Color="#00000000" Offset="0" />
+                                                            <GradientStop Color="#FF000000" Offset="1" />
+                                                        </LinearGradientBrush>
+                                                    </Rectangle.Fill>
+                                                </Rectangle>
+                                                <Ellipse x:Name="AccentSpectrumSelector"
+                                                         Width="18" Height="18"
+                                                         HorizontalAlignment="Left"
+                                                         VerticalAlignment="Top"
+                                                         Fill="#26000000"
+                                                         Stroke="#FFFFFF" StrokeThickness="2"
+                                                         IsHitTestVisible="False">
+                                                    <Ellipse.Effect>
+                                                        <DropShadowEffect Color="#000000" BlurRadius="5"
+                                                                          ShadowDepth="0" Opacity="0.85" />
+                                                    </Ellipse.Effect>
+                                                    <Ellipse.RenderTransform>
+                                                        <TranslateTransform x:Name="AccentSpectrumSelectorTransform" />
+                                                    </Ellipse.RenderTransform>
+                                                </Ellipse>
+                                            </Grid>
+                                        </Border>
+                                        <TextBlock Text="ОТТЕНОК" FontSize="7.5"
+                                                   FontWeight="Bold" Foreground="#858585"
+                                                   Margin="0,10,0,4" />
+                                        <Grid x:Name="AccentHueSurface" Height="20"
+                                              Background="Transparent"
+                                              Cursor="Hand"
+                                              MouseLeftButtonDown="AccentHue_MouseLeftButtonDown"
+                                              MouseMove="AccentHue_MouseMove"
+                                              MouseLeftButtonUp="AccentHue_MouseLeftButtonUp"
+                                              SizeChanged="AccentPickerSurface_SizeChanged">
+                                            <Border CornerRadius="7" BorderBrush="#454545"
+                                                    BorderThickness="1">
+                                                <Border.Background>
+                                                    <LinearGradientBrush StartPoint="0,0.5" EndPoint="1,0.5">
+                                                        <GradientStop Color="#FFFF0000" Offset="0" />
+                                                        <GradientStop Color="#FFFFFF00" Offset="0.1667" />
+                                                        <GradientStop Color="#FF00FF00" Offset="0.3333" />
+                                                        <GradientStop Color="#FF00FFFF" Offset="0.5" />
+                                                        <GradientStop Color="#FF0000FF" Offset="0.6667" />
+                                                        <GradientStop Color="#FFFF00FF" Offset="0.8333" />
+                                                        <GradientStop Color="#FFFF0000" Offset="1" />
+                                                    </LinearGradientBrush>
+                                                </Border.Background>
+                                            </Border>
+                                            <Border x:Name="AccentHueMarker" Width="6" Height="22"
+                                                    HorizontalAlignment="Left"
+                                                    Background="#33000000" BorderBrush="#FFFFFF"
+                                                    BorderThickness="1.5" CornerRadius="2"
+                                                    VerticalAlignment="Center"
+                                                    IsHitTestVisible="False">
+                                                <Border.RenderTransform>
+                                                    <TranslateTransform x:Name="AccentHueMarkerTransform" />
+                                                </Border.RenderTransform>
+                                            </Border>
                                         </Grid>
-                                        <Slider x:Name="AccentIntensitySlider" Style="{StaticResource AccentSliderStyle}"
-                                                Minimum="0" Maximum="150" Value="100"
-                                                ValueChanged="AccentIntensitySlider_ValueChanged" />
+                                        <Grid Margin="0,10,0,0">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="Auto" />
+                                                <ColumnDefinition Width="*" />
+                                            </Grid.ColumnDefinitions>
+                                            <TextBlock Text="HEX" FontSize="7.5"
+                                                       FontWeight="Bold" Foreground="#858585"
+                                                       VerticalAlignment="Center" Margin="0,0,10,0" />
+                                            <TextBox x:Name="AccentHexTextBox" Grid.Column="1"
+                                                     Style="{StaticResource DrawerTextBoxStyle}"
+                                                     Height="32" Padding="8,4"
+                                                     Text="#E4E4E4"
+                                                     LostKeyboardFocus="AccentHexTextBox_LostKeyboardFocus" />
+                                        </Grid>
+                                        <TextBlock Text="ГРАДИЕНТ · ОТ 2 ДО 5 ЦВЕТОВ" FontSize="7.5"
+                                                   FontWeight="Bold" Foreground="#858585"
+                                                   Margin="0,12,0,5" />
+                                        <Border x:Name="AccentGradientPreview" Height="24"
+                                                CornerRadius="7" BorderBrush="#555555"
+                                                BorderThickness="1" Background="#E4E4E4" />
+                                        <UniformGrid Columns="5" HorizontalAlignment="Left"
+                                                     Margin="0,8,0,0">
+                                            <Button x:Name="AccentGradientStop0" Tag="0"
+                                                    Style="{StaticResource AccentSwatchButtonStyle}"
+                                                    Background="#E4E4E4" ToolTip="Точка 1"
+                                                    Click="AccentGradientStop_Click" />
+                                            <Button x:Name="AccentGradientStop1" Tag="1"
+                                                    Style="{StaticResource AccentSwatchButtonStyle}"
+                                                    Background="#E4E4E4" ToolTip="Точка 2"
+                                                    Click="AccentGradientStop_Click" />
+                                            <Button x:Name="AccentGradientStop2" Tag="2"
+                                                    Style="{StaticResource AccentSwatchButtonStyle}"
+                                                    Background="#E4E4E4" ToolTip="Точка 3"
+                                                    Visibility="Collapsed"
+                                                    Click="AccentGradientStop_Click" />
+                                            <Button x:Name="AccentGradientStop3" Tag="3"
+                                                    Style="{StaticResource AccentSwatchButtonStyle}"
+                                                    Background="#E4E4E4" ToolTip="Точка 4"
+                                                    Visibility="Collapsed"
+                                                    Click="AccentGradientStop_Click" />
+                                            <Button x:Name="AccentGradientStop4" Tag="4"
+                                                    Style="{StaticResource AccentSwatchButtonStyle}"
+                                                    Background="#E4E4E4" ToolTip="Точка 5"
+                                                    Visibility="Collapsed"
+                                                    Click="AccentGradientStop_Click" />
+                                        </UniformGrid>
+                                        <Grid Margin="0,8,0,0">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="*" />
+                                            </Grid.ColumnDefinitions>
+                                            <Button x:Name="AddAccentGradientStopButton"
+                                                    Grid.Column="0" Margin="0,0,4,0"
+                                                    Content="+ ДОБАВИТЬ ЦВЕТ"
+                                                    Style="{StaticResource DrawerSecondaryButtonStyle}"
+                                                    MinHeight="34"
+                                                    Click="AddAccentGradientStop_Click" />
+                                            <Button x:Name="RemoveAccentGradientStopButton"
+                                                    Grid.Column="1" Margin="4,0,0,0"
+                                                    Content="− УДАЛИТЬ ТОЧКУ"
+                                                    Style="{StaticResource DrawerSecondaryButtonStyle}"
+                                                    MinHeight="34"
+                                                    Click="RemoveAccentGradientStop_Click" />
+                                        </Grid>
                                     </StackPanel>
                                 </Border>
 
@@ -1873,6 +1981,37 @@
                     </Grid>
                 </Grid>
             </Border>
+                    <Border x:Name="SaveNotificationBorder"
+                            Panel.ZIndex="100"
+                            HorizontalAlignment="Center"
+                            VerticalAlignment="Top"
+                            Margin="0,-24,0,0"
+                            Visibility="Collapsed"
+                            Opacity="0"
+                            IsHitTestVisible="False">
+                        <Border.RenderTransform>
+                            <TranslateTransform x:Name="SaveNotificationTransform" Y="-42" />
+                        </Border.RenderTransform>
+                        <Border Background="#C91B2510"
+                                BorderBrush="#BBD5FF38"
+                                BorderThickness="1"
+                                CornerRadius="10"
+                                Padding="14,9">
+                            <Border.Effect>
+                                <DropShadowEffect Color="#B8EE42" BlurRadius="16"
+                                                  ShadowDepth="0" Opacity="0.22" />
+                            </Border.Effect>
+                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                <TextBlock Text="✓" FontFamily="Segoe UI Symbol"
+                                           FontSize="12" Foreground="#DAFF76"
+                                           Margin="0,0,8,0" />
+                                <TextBlock Text="ИЗМЕНЕНИЯ СОХРАНЕНЫ"
+                                           FontSize="8" FontWeight="SemiBold"
+                                           Foreground="#E2FF83"
+                                           VerticalAlignment="Center" />
+                            </StackPanel>
+                        </Border>
+                    </Border>
                 </Grid>
                 <Path x:Name="DrawerLiquidShape"
                       Width="760" Height="620" Stretch="Fill"

@@ -51,8 +51,7 @@ public sealed class SettingsService
             settings.WallpaperOffsetYPercent = Math.Clamp(settings.WallpaperOffsetYPercent, -100, 100);
             settings.TabOpacityPercent = Math.Clamp(settings.TabOpacityPercent, 20, 100);
             settings.DrawerBackgroundOpacityPercent = Math.Clamp(settings.DrawerBackgroundOpacityPercent, 55, 100);
-            settings.AccentIntensityPercent = Math.Clamp(settings.AccentIntensityPercent, 0, 150);
-            settings.ThemePreset = settings.ThemePreset is "Graphite" or "Ice" or "Violet" or "Emerald" or "Amber" or "Rose" or "Ocean"
+            settings.ThemePreset = settings.ThemePreset is "Graphite" or "Ice" or "Violet" or "Emerald" or "Amber" or "Rose" or "Ocean" or "Custom"
                 ? settings.ThemePreset
                 : "Graphite";
             settings.ButtonSoundPreset = settings.ButtonSoundPreset is "SoftTouch" or "Glass" or "Pixel" or "Muted"
