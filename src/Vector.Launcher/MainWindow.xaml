@@ -219,12 +219,47 @@
 
         <Style x:Key="QuickNicknameTextBoxStyle" TargetType="TextBox" BasedOn="{StaticResource DarkTextBoxStyle}">
             <Setter Property="FontFamily" Value="pack://application:,,,/Vector.Launcher;component/Fonts/#Press Start 2P" />
-            <Setter Property="FontSize" Value="9" />
-            <Setter Property="Height" Value="42" />
-            <Setter Property="Padding" Value="9,7" />
+            <Setter Property="FontSize" Value="9.5" />
+            <Setter Property="Height" Value="44" />
+            <Setter Property="Padding" Value="10,7" />
             <Setter Property="VerticalContentAlignment" Value="Center" />
-            <Setter Property="Background" Value="#111111" />
-            <Setter Property="BorderBrush" Value="#4A4A4A" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderBrush" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="CaretBrush" Value="#FFFFFF" />
+            <Setter Property="Foreground" Value="#FFFFFF" />
+        </Style>
+
+        <Style x:Key="AccentSwatchButtonStyle" TargetType="Button">
+            <Setter Property="Width" Value="27" />
+            <Setter Property="Height" Value="27" />
+            <Setter Property="MinWidth" Value="27" />
+            <Setter Property="MinHeight" Value="27" />
+            <Setter Property="Padding" Value="2" />
+            <Setter Property="Background" Value="#E4E4E4" />
+            <Setter Property="BorderBrush" Value="#555555" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="SwatchRing" CornerRadius="14"
+                                BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}"
+                                Padding="2" Background="Transparent">
+                            <Ellipse Fill="{TemplateBinding Background}" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="SwatchRing" Property="BorderBrush" Value="#FFFFFF" />
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="SwatchRing" Property="Opacity" Value="0.72" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
         </Style>
 
         <Style x:Key="QuickModpackItemStyle" TargetType="ListBoxItem">
@@ -500,7 +535,7 @@
                             </Trigger>
                             <Trigger Property="IsKeyboardFocusWithin" Value="True">
                                 <Setter TargetName="ComboSurface" Property="BorderBrush" Value="#D0D0D0" />
-                                <Setter TargetName="ComboGlow" Property="Opacity" Value="0.34" />
+                                <Setter TargetName="ComboGlow" Property="Opacity" Value="0.22" />
                             </Trigger>
                             <Trigger Property="IsEnabled" Value="False">
                                 <Setter TargetName="ComboSurface" Property="Opacity" Value="0.45" />
@@ -582,7 +617,7 @@
                                     <RepeatButton Command="Slider.DecreaseLarge" IsTabStop="False">
                                         <RepeatButton.Template>
                                             <ControlTemplate TargetType="RepeatButton">
-                                                <Border Height="5" Background="#7B7B7B" CornerRadius="3" />
+                                                <Border Height="5" Background="{DynamicResource AccentBrush}" CornerRadius="3" />
                                             </ControlTemplate>
                                         </RepeatButton.Template>
                                     </RepeatButton>
@@ -601,7 +636,7 @@
                                         <Thumb.Template>
                                             <ControlTemplate TargetType="Thumb">
                                                 <Border x:Name="ThumbCore" Width="16" Height="16"
-                                                        Background="#F6F6F6" BorderBrush="#8A8A8A"
+                                                        Background="{DynamicResource AccentBrush}" BorderBrush="{DynamicResource AccentHoverBrush}"
                                                         BorderThickness="3" CornerRadius="9">
                                                 </Border>
                                                 <ControlTemplate.Triggers>
@@ -827,59 +862,53 @@
                 </StackPanel>
             </Grid>
 
-            <!-- QUICK PLAYER PROFILE -->
-            <Border x:Name="QuickProfileCard"
-                    Grid.Row="2"
-                    Width="326"
-                    Height="62"
-                    HorizontalAlignment="Left"
-                    VerticalAlignment="Bottom"
-                    Margin="26,0,0,32"
-                    Background="#E0181818"
-                    BorderBrush="#5AFFFFFF"
-                    BorderThickness="1"
-                    CornerRadius="21"
-                    Padding="9"
-                    Panel.ZIndex="4">
-                <Grid VerticalAlignment="Center">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="*" />
-                        <ColumnDefinition Width="48" />
-                    </Grid.ColumnDefinitions>
+            <!-- QUICK PLAYER PROFILE: separate nickname pill + independent circular collection button -->
+            <Grid x:Name="QuickProfileCard"
+                  Grid.Row="2" Width="370" Height="54"
+                  HorizontalAlignment="Left" VerticalAlignment="Bottom"
+                  Margin="26,0,0,32" Panel.ZIndex="4">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="58" />
+                </Grid.ColumnDefinitions>
+                <Border x:Name="QuickNicknameSurface" Tag="MagneticNicknameField"
+                        Grid.Column="0" Height="52"
+                        Background="#292929" BorderBrush="#777777"
+                        BorderThickness="1" CornerRadius="20"
+                        Padding="4" VerticalAlignment="Center">
+                    <Border.Effect>
+                        <DropShadowEffect Color="#A8D8FF" BlurRadius="17"
+                                          ShadowDepth="0" Opacity="0.12" />
+                    </Border.Effect>
                     <TextBox x:Name="QuickNicknameBox"
                              Style="{StaticResource QuickNicknameTextBoxStyle}"
                              MaxLength="25"
                              ToolTip="Ник: 3–25 латинских букв, цифр или подчёркиваний"
+                             GotFocus="QuickNicknameBox_GotFocus"
                              LostFocus="QuickNicknameBox_LostFocus"
                              KeyDown="QuickNicknameBox_KeyDown" />
-                    <Button x:Name="QuickModpackButton"
-                            Grid.Column="1"
-                            Tag="RoundFolderButton"
-                            Style="{StaticResource MagneticIconButtonStyle}"
-                            Width="42" Height="42" MinWidth="42" MinHeight="42"
-                            Margin="6,0,0,0"
-                            Background="#262626"
-                            BorderBrush="#777777"
-                            Click="ToggleQuickModpackPicker_Click"
-                            ToolTip="Выбрать локальную сборку">
-                        <Path Data="M3,5 L9,2 L15,5 L9,8 Z M3,5 V12 L9,15 V8 M15,5 V12 L9,15 M6,3.5 L12,6.5"
-                              Stroke="#F3F3F3"
-                              StrokeThickness="1.25"
-                              StrokeLineJoin="Round"
-                              StrokeStartLineCap="Round"
-                              StrokeEndLineCap="Round"
-                              Fill="Transparent"
-                              Width="17" Height="17"
-                              Stretch="Uniform" />
-                    </Button>
-                </Grid>
-            </Border>
+                </Border>
+                <Button x:Name="QuickModpackButton"
+                        Grid.Column="1" Tag="RoundFolderButton"
+                        Style="{StaticResource MagneticIconButtonStyle}"
+                        Width="48" Height="48" MinWidth="48" MinHeight="48"
+                        Margin="10,0,0,0" Background="#262626"
+                        BorderBrush="#777777"
+                        Click="ToggleQuickModpackPicker_Click"
+                        ToolTip="Выбрать локальную сборку">
+                    <Path Data="M3,5 L9,2 L15,5 L9,8 Z M3,5 V12 L9,15 V8 M15,5 V12 L9,15 M6,3.5 L12,6.5"
+                          Stroke="#F3F3F3" StrokeThickness="1.25"
+                          StrokeLineJoin="Round" StrokeStartLineCap="Round"
+                          StrokeEndLineCap="Round" Fill="Transparent"
+                          Width="17" Height="17" Stretch="Uniform" />
+                </Button>
+            </Grid>
 
             <!-- QUICK MODPACK PICKER -->
             <Grid Grid.Row="2"
                   HorizontalAlignment="Left"
                   VerticalAlignment="Bottom"
-                  Margin="26,0,0,134"
+                  Margin="26,0,0,96"
                   Panel.ZIndex="6">
                 <Border x:Name="QuickModpackPickerPanel"
                         Width="326"
@@ -1034,7 +1063,7 @@
                             </Style>
                             <Style x:Key="DrawerScrollThumbStyle" TargetType="Thumb">
                                 <Setter Property="MinHeight" Value="28" />
-                                <Setter Property="Background" Value="#555555" />
+                                <Setter Property="Background" Value="#414141" />
                                 <Setter Property="Template">
                                     <Setter.Value>
                                         <ControlTemplate TargetType="Thumb">
@@ -1044,10 +1073,10 @@
                                                     Margin="1,1,1,1" />
                                             <ControlTemplate.Triggers>
                                                 <Trigger Property="IsMouseOver" Value="True">
-                                                    <Setter TargetName="ScrollThumbSurface" Property="Background" Value="#777777" />
+                                                    <Setter TargetName="ScrollThumbSurface" Property="Background" Value="#5D5D5D" />
                                                 </Trigger>
                                                 <Trigger Property="IsDragging" Value="True">
-                                                    <Setter TargetName="ScrollThumbSurface" Property="Background" Value="#999999" />
+                                                    <Setter TargetName="ScrollThumbSurface" Property="Background" Value="#777777" />
                                                 </Trigger>
                                             </ControlTemplate.Triggers>
                                         </ControlTemplate>
@@ -1055,9 +1084,9 @@
                                 </Setter>
                             </Style>
                             <Style TargetType="{x:Type ScrollBar}">
-                                <Setter Property="Width" Value="5" />
+                                <Setter Property="Width" Value="3" />
                                 <Setter Property="Background" Value="Transparent" />
-                                <Setter Property="Opacity" Value="0.34" />
+                                <Setter Property="Opacity" Value="0.22" />
                                 <Setter Property="Template">
                                     <Setter.Value>
                                         <ControlTemplate TargetType="ScrollBar">
@@ -1080,7 +1109,7 @@
                                             </Grid>
                                             <ControlTemplate.Triggers>
                                                 <Trigger Property="IsMouseOver" Value="True">
-                                                    <Setter Property="Opacity" Value="0.65" />
+                                                    <Setter Property="Opacity" Value="0.48" />
                                                 </Trigger>
                                             </ControlTemplate.Triggers>
                                         </ControlTemplate>
@@ -1092,7 +1121,7 @@
                         <ScrollViewer x:Name="ProfilePanel" Visibility="Collapsed"
                                       VerticalScrollBarVisibility="Auto"
                                       HorizontalScrollBarVisibility="Disabled"
-                                      CanContentScroll="True" PanningMode="VerticalOnly" FontFamily="pack://application:,,,/Vector.Launcher;component/Fonts/#Press Start 2P" FontSize="10">
+                                      CanContentScroll="False" PanningMode="VerticalOnly" FontFamily="pack://application:,,,/Vector.Launcher;component/Fonts/#Press Start 2P" FontSize="10" PreviewMouseWheel="DrawerScrollViewer_PreviewMouseWheel">
                                       <ScrollViewer.Resources>
                                           <Style TargetType="{x:Type TextBlock}">
                                               <Setter Property="FontFamily" Value="pack://application:,,,/Vector.Launcher;component/Fonts/#Press Start 2P" />
@@ -1157,7 +1186,7 @@
 
                         <!-- PERSONALIZATION -->
                         <ScrollViewer x:Name="LookSettingsPanel" Visibility="Collapsed"
-                                      VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" CanContentScroll="True" PanningMode="VerticalOnly" FontFamily="pack://application:,,,/Vector.Launcher;component/Fonts/#Press Start 2P" FontSize="10">
+                                      VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" CanContentScroll="False" PanningMode="VerticalOnly" FontFamily="pack://application:,,,/Vector.Launcher;component/Fonts/#Press Start 2P" FontSize="10" PreviewMouseWheel="DrawerScrollViewer_PreviewMouseWheel">
                                       <ScrollViewer.Resources>
                                           <Style TargetType="{x:Type TextBlock}">
                                               <Setter Property="FontFamily" Value="pack://application:,,,/Vector.Launcher;component/Fonts/#Press Start 2P" />
@@ -1169,44 +1198,55 @@
                                 <TextBlock Text="ПЕРСОНАЛИЗАЦИЯ" FontSize="10" FontWeight="Bold"
                                            Foreground="#9A9A9A" />
                                 <TextBlock Text="Твоя атмосфера" FontSize="22" FontWeight="SemiBold" Margin="0,5,0,4" />
-                                <TextBlock Text="Сделай главный экран таким, каким хочешь его видеть."
-                                           Foreground="#A4A4A4" FontSize="7.5" Margin="0,0,0,7" TextWrapping="Wrap" LineHeight="12.5" LineStackingStrategy="BlockLineHeight" />
+                                <TextBlock Text="Настрой оформление главного экрана."
+                                           Foreground="#A4A4A4" FontSize="6.5" Margin="0,0,0,7" TextWrapping="Wrap" LineHeight="12.5" LineStackingStrategy="BlockLineHeight" />
                                 <TextBlock Text="Изменения применяются сразу и автоматически сохраняются на этом компьютере."
-                                           Foreground="#BDBDBD" FontSize="7" Margin="0,0,0,14" TextWrapping="Wrap" LineHeight="12.5" LineStackingStrategy="BlockLineHeight" />
+                                           Foreground="#BDBDBD" FontSize="6.5" Margin="0,0,0,12" TextWrapping="Wrap" LineHeight="12.5" LineStackingStrategy="BlockLineHeight" />
 
                                 <Border Background="#191919" BorderBrush="#393939" BorderThickness="1"
-                                        CornerRadius="13" Padding="13" Margin="0,0,0,16">
+                                        CornerRadius="13" Padding="12" Margin="0,0,0,14">
                                     <StackPanel>
-                                        <TextBlock Text="ЦВЕТОВАЯ ТЕМА" FontSize="10" FontWeight="Bold"
-                                                   Foreground="#A4A4A4" />
-                                        <ComboBox x:Name="ThemePresetCombo"
-                                                  Style="{StaticResource DrawerComboBoxStyle}"
-                                                  ItemContainerStyle="{StaticResource DrawerComboBoxItemStyle}"
-                                                  Margin="0,8,0,0" SelectedIndex="0"
-                                                  SelectionChanged="ThemePreset_SelectionChanged">
-                                            <ComboBoxItem Content="Графит" Tag="Graphite" />
-                                            <ComboBoxItem Content="Лёд" Tag="Ice" />
-                                            <ComboBoxItem Content="Фиолетовый" Tag="Violet" />
-                                            <ComboBoxItem Content="Изумруд" Tag="Emerald" />
-                                            <ComboBoxItem Content="Янтарь" Tag="Amber" />
-                                        </ComboBox>
-                                        <TextBlock Text="Меняет акцент кнопок, подсветки и ползунков."
-                                                   FontSize="7" Foreground="#858585" Margin="0,6,0,0"
+                                        <Grid>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="28" />
+                                                <ColumnDefinition Width="*" />
+                                            </Grid.ColumnDefinitions>
+                                            <Grid Width="21" Height="21" VerticalAlignment="Center">
+                                                <Ellipse Margin="1" Stroke="#B8B8B8" StrokeThickness="1.2" Fill="Transparent" />
+                                                <Ellipse Width="5" Height="5" Fill="#70C7FF" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="4,4,0,0" />
+                                                <Ellipse Width="5" Height="5" Fill="#B799FF" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,4,4,0" />
+                                                <Ellipse Width="5" Height="5" Fill="#70D6AE" HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="4,0,0,4" />
+                                                <Ellipse Width="5" Height="5" Fill="#F2BE70" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,4,4" />
+                                            </Grid>
+                                            <TextBlock Grid.Column="1" Text="ЦВЕТОВОЙ АКЦЕНТ" FontSize="9"
+                                                       FontWeight="Bold" Foreground="#A4A4A4" VerticalAlignment="Center" />
+                                        </Grid>
+                                        <UniformGrid Columns="7" HorizontalAlignment="Left" Margin="0,10,0,2">
+                                            <Button x:Name="AccentGraphiteButton" Tag="Graphite" Style="{StaticResource AccentSwatchButtonStyle}" Background="#E4E4E4" ToolTip="Графит" Click="AccentSwatch_Click" />
+                                            <Button x:Name="AccentIceButton" Tag="Ice" Style="{StaticResource AccentSwatchButtonStyle}" Background="#70C7FF" ToolTip="Лёд" Click="AccentSwatch_Click" />
+                                            <Button x:Name="AccentVioletButton" Tag="Violet" Style="{StaticResource AccentSwatchButtonStyle}" Background="#B799FF" ToolTip="Фиолетовый" Click="AccentSwatch_Click" />
+                                            <Button x:Name="AccentEmeraldButton" Tag="Emerald" Style="{StaticResource AccentSwatchButtonStyle}" Background="#70D6AE" ToolTip="Изумруд" Click="AccentSwatch_Click" />
+                                            <Button x:Name="AccentAmberButton" Tag="Amber" Style="{StaticResource AccentSwatchButtonStyle}" Background="#F2BE70" ToolTip="Янтарь" Click="AccentSwatch_Click" />
+                                            <Button x:Name="AccentRoseButton" Tag="Rose" Style="{StaticResource AccentSwatchButtonStyle}" Background="#FF86A5" ToolTip="Розовый" Click="AccentSwatch_Click" />
+                                            <Button x:Name="AccentOceanButton" Tag="Ocean" Style="{StaticResource AccentSwatchButtonStyle}" Background="#55D6D0" ToolTip="Океан" Click="AccentSwatch_Click" />
+                                        </UniformGrid>
+                                        <TextBlock Text="Цвет меняется сразу; выбор сохраняется автоматически."
+                                                   FontSize="6.5" Foreground="#858585" Margin="0,3,0,0"
                                                    TextWrapping="Wrap" LineHeight="12.5" LineStackingStrategy="BlockLineHeight" />
-                                        <Grid Margin="0,14,0,3">
-                                            <TextBlock Text="ПРОЗРАЧНОСТЬ ВКЛАДОК" FontSize="10"
+                                        <Grid Margin="0,12,0,3">
+                                            <TextBlock Text="ПРОЗРАЧНОСТЬ ВКЛАДОК" FontSize="9"
                                                        FontWeight="Bold" Foreground="#A4A4A4" />
-                                            <TextBlock x:Name="TabOpacityValueText" Text="88%" FontSize="7.5"
-                                                       Foreground="#F0F0F0" HorizontalAlignment="Right" LineHeight="12.5" LineStackingStrategy="BlockLineHeight" />
+                                            <TextBlock x:Name="TabOpacityValueText" Text="88%" FontSize="7"
+                                                       Foreground="#F0F0F0" HorizontalAlignment="Right" />
                                         </Grid>
                                         <Slider x:Name="TabOpacitySlider" Style="{StaticResource AccentSliderStyle}"
-                                                Minimum="25" Maximum="100" Value="88"
+                                                Minimum="20" Maximum="100" Value="88"
                                                 ValueChanged="TabOpacitySlider_ValueChanged" />
-                                        <Grid Margin="0,15,0,3">
-                                            <TextBlock Text="ИНТЕНСИВНОСТЬ ЦВЕТОВОГО АКЦЕНТА" FontSize="9"
+                                        <Grid Margin="0,12,0,3">
+                                            <TextBlock Text="ИНТЕНСИВНОСТЬ АКЦЕНТА" FontSize="8.5"
                                                        FontWeight="Bold" Foreground="#A4A4A4" />
-                                            <TextBlock x:Name="AccentIntensityValueText" Text="100%" FontSize="7.5"
-                                                       Foreground="#F0F0F0" HorizontalAlignment="Right" LineHeight="12.5" LineStackingStrategy="BlockLineHeight" />
+                                            <TextBlock x:Name="AccentIntensityValueText" Text="100%" FontSize="7"
+                                                       Foreground="#F0F0F0" HorizontalAlignment="Right" />
                                         </Grid>
                                         <Slider x:Name="AccentIntensitySlider" Style="{StaticResource AccentSliderStyle}"
                                                 Minimum="0" Maximum="150" Value="100"
@@ -1248,7 +1288,7 @@
                                                 Width="34" Height="34" MinWidth="34" MinHeight="34"
                                                 Background="#292929" BorderBrush="#666666"
                                                 IsEnabled="False" Click="ToggleWallpaperCropEditor_Click"
-                                                ToolTip="Редактировать кадрирование фотографии">
+                                                ToolTip="Редактировать фотографию">
                                             <TextBlock Text="&#xE70F;" FontFamily="Segoe MDL2 Assets"
                                                        FontSize="8.5" HorizontalAlignment="Center"
                                                        VerticalAlignment="Center" LineHeight="12.5" LineStackingStrategy="BlockLineHeight" />
@@ -1266,18 +1306,66 @@
                                             Click="ResetWallpaper_Click" MinHeight="46" MinWidth="94" />
                                 </Grid>
 
-                                <Border x:Name="WallpaperCropEditor" Background="#191919"
+                                <Popup x:Name="WallpaperCropPopup"
+                                       PlacementTarget="{Binding ElementName=EditWallpaperButton}"
+                                       Placement="Left" HorizontalOffset="-12" VerticalOffset="0"
+                                       StaysOpen="False" AllowsTransparency="True" PopupAnimation="Fade">
+                                    <Border Width="316" MaxHeight="480"
+                                            Background="#F0181818" BorderBrush="#696969"
+                                            BorderThickness="1" CornerRadius="16" Padding="10">
+                                        <Border.Effect>
+                                            <DropShadowEffect Color="#000000" BlurRadius="24"
+                                                              ShadowDepth="2" Opacity="0.55" />
+                                        </Border.Effect>
+                                        <Grid>
+                                            <Grid.RowDefinitions>
+                                                <RowDefinition Height="Auto" />
+                                                <RowDefinition Height="*" />
+                                            </Grid.RowDefinitions>
+                                            <Grid Margin="1,0,0,8">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="*" />
+                                                    <ColumnDefinition Width="28" />
+                                                </Grid.ColumnDefinitions>
+                                                <StackPanel>
+                                                    <TextBlock Text="РЕДАКТОР ФОТО" FontSize="8.5"
+                                                               FontWeight="Bold" Foreground="#E0E0E0" />
+                                                    <TextBlock Text="Кадрирование, свет и цветокоррекция"
+                                                               FontSize="6" Foreground="#8B8B8B" Margin="0,3,0,0" />
+                                                </StackPanel>
+                                                <Button Grid.Column="1" Tag="NoMagnetic"
+                                                        Width="26" Height="26" MinWidth="26" MinHeight="26"
+                                                        Padding="0" Background="#242424" BorderBrush="#555555"
+                                                        Click="CloseWallpaperCropPopup_Click" ToolTip="Закрыть">
+                                                    <TextBlock Text="×" FontFamily="Segoe UI Symbol" FontSize="13"
+                                                               HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                                </Button>
+                                            </Grid>
+                                            <ScrollViewer Grid.Row="1" MaxHeight="430"
+                                                          VerticalScrollBarVisibility="Auto"
+                                                          HorizontalScrollBarVisibility="Disabled"
+                                                          CanContentScroll="False"
+                                                          PreviewMouseWheel="DrawerScrollViewer_PreviewMouseWheel">
+                                                <ScrollViewer.Resources>
+                                                    <Style TargetType="{x:Type ScrollBar}">
+                                                        <Setter Property="Width" Value="3" />
+                                                        <Setter Property="Opacity" Value="0.22" />
+                                                        <Setter Property="Background" Value="Transparent" />
+                                                    </Style>
+                                                </ScrollViewer.Resources>
+                                                <StackPanel>
+                                <Border Background="#191919"
                                         BorderBrush="#444444" BorderThickness="1" CornerRadius="12"
-                                        Padding="12" Margin="0,10,0,0" Visibility="Collapsed">
+                                        Padding="9" Margin="0,0,0,7">
                                     <StackPanel>
-                                        <TextBlock Text="КАДРИРОВАНИЕ ФОТО" FontSize="10"
+                                        <TextBlock Text="КАДРИРОВАНИЕ" FontSize="10"
                                                    FontWeight="Bold" Foreground="#DADADA"
                                                    Margin="0,0,0,8" />
                                         <Grid Margin="0,0,0,3">
                                             <TextBlock Text="МАСШТАБ" FontSize="9" FontWeight="Bold"
                                                        Foreground="#A4A4A4" />
                                             <TextBlock x:Name="WallpaperZoomValueText" Text="100%"
-                                                       FontSize="7" Foreground="#F0F0F0"
+                                                       FontSize="6.5" Foreground="#F0F0F0"
                                                        HorizontalAlignment="Right" LineHeight="12.5" LineStackingStrategy="BlockLineHeight" />
                                         </Grid>
                                         <Slider x:Name="WallpaperZoomSlider" Style="{StaticResource AccentSliderStyle}"
@@ -1287,7 +1375,7 @@
                                             <TextBlock Text="СМЕЩЕНИЕ ПО ГОРИЗОНТАЛИ" FontSize="9"
                                                        FontWeight="Bold" Foreground="#A4A4A4" />
                                             <TextBlock x:Name="WallpaperOffsetXValueText" Text="0"
-                                                       FontSize="7" Foreground="#F0F0F0"
+                                                       FontSize="6.5" Foreground="#F0F0F0"
                                                        HorizontalAlignment="Right" LineHeight="12.5" LineStackingStrategy="BlockLineHeight" />
                                         </Grid>
                                         <Slider x:Name="WallpaperOffsetXSlider" Style="{StaticResource AccentSliderStyle}"
@@ -1297,7 +1385,7 @@
                                             <TextBlock Text="СМЕЩЕНИЕ ПО ВЕРТИКАЛИ" FontSize="9"
                                                        FontWeight="Bold" Foreground="#A4A4A4" />
                                             <TextBlock x:Name="WallpaperOffsetYValueText" Text="0"
-                                                       FontSize="7" Foreground="#F0F0F0"
+                                                       FontSize="6.5" Foreground="#F0F0F0"
                                                        HorizontalAlignment="Right" LineHeight="12.5" LineStackingStrategy="BlockLineHeight" />
                                         </Grid>
                                         <Slider x:Name="WallpaperOffsetYSlider" Style="{StaticResource AccentSliderStyle}"
@@ -1312,24 +1400,24 @@
                                 <Grid Margin="0,18,0,5">
                                     <TextBlock Text="ЗАТЕМНЕНИЕ ФОНА" FontSize="10" FontWeight="Bold"
                                                Foreground="#A4A4A4" />
-                                    <TextBlock x:Name="DimValueText" Text="42%" FontSize="7.5"
+                                    <TextBlock x:Name="DimValueText" Text="42%" FontSize="6.5"
                                                Foreground="#D5D5D5" HorizontalAlignment="Right" LineHeight="12.5" LineStackingStrategy="BlockLineHeight" />
                                 </Grid>
                                 <Slider x:Name="BackgroundDimSlider" Style="{StaticResource AccentSliderStyle}"
                                         Minimum="10" Maximum="90" Value="42" TickFrequency="1"
                                         ValueChanged="BackgroundDimSlider_ValueChanged" />
                                 <TextBlock Text="Сделай изображение темнее или светлее, не меняя оригинальный файл."
-                                           FontSize="7.5" Foreground="#888888" TextWrapping="Wrap" Margin="0,3,0,0" LineHeight="12.5" LineStackingStrategy="BlockLineHeight" />
+                                           FontSize="6.5" Foreground="#888888" TextWrapping="Wrap" Margin="0,3,0,0" LineHeight="12.5" LineStackingStrategy="BlockLineHeight" />
 
                                 <Border Background="#191919" BorderBrush="#393939" BorderThickness="1"
-                                        CornerRadius="13" Padding="13" Margin="0,14,0,0">
+                                        CornerRadius="13" Padding="9" Margin="0,0,0,7">
                                     <StackPanel>
                                         <TextBlock Text="НАСТРОЙКА ИЗОБРАЖЕНИЯ" FontSize="10" FontWeight="Bold"
                                                    Foreground="#9A9A9A" Margin="0,0,0,10" />
 
                                         <Grid Margin="0,0,0,2">
-                                            <TextBlock Text="ГЛУБИНА СВЕТА" FontSize="10" FontWeight="Bold" Foreground="#A4A4A4" />
-                                            <TextBlock x:Name="WallpaperDepthValueText" Text="24%" FontSize="7.5"
+                                            <TextBlock Text="ГЛУБИНА СВЕТА" FontSize="8" FontWeight="Bold" Foreground="#A4A4A4" />
+                                            <TextBlock x:Name="WallpaperDepthValueText" Text="24%" FontSize="6.5"
                                                        Foreground="#D5D5D5" HorizontalAlignment="Right" LineHeight="12.5" LineStackingStrategy="BlockLineHeight" />
                                         </Grid>
                                         <Slider x:Name="WallpaperDepthSlider" Style="{StaticResource AccentSliderStyle}"
@@ -1337,8 +1425,8 @@
                                                 ValueChanged="WallpaperEffect_ValueChanged" PreviewMouseLeftButtonDown="WallpaperSlider_DragStarted" PreviewMouseLeftButtonUp="WallpaperSlider_DragCompleted" KeyUp="WallpaperSlider_DragCompleted" />
 
                                         <Grid Margin="0,9,0,2">
-                                            <TextBlock Text="МИКРОКОНТРАСТ" FontSize="10" FontWeight="Bold" Foreground="#A4A4A4" />
-                                            <TextBlock x:Name="WallpaperClarityValueText" Text="28%" FontSize="7.5"
+                                            <TextBlock Text="МИКРОКОНТРАСТ" FontSize="8" FontWeight="Bold" Foreground="#A4A4A4" />
+                                            <TextBlock x:Name="WallpaperClarityValueText" Text="28%" FontSize="6.5"
                                                        Foreground="#D5D5D5" HorizontalAlignment="Right" LineHeight="12.5" LineStackingStrategy="BlockLineHeight" />
                                         </Grid>
                                         <Slider x:Name="WallpaperClaritySlider" Style="{StaticResource AccentSliderStyle}"
@@ -1346,8 +1434,8 @@
                                                 ValueChanged="WallpaperEffect_ValueChanged" PreviewMouseLeftButtonDown="WallpaperSlider_DragStarted" PreviewMouseLeftButtonUp="WallpaperSlider_DragCompleted" KeyUp="WallpaperSlider_DragCompleted" />
 
                                         <Grid Margin="0,9,0,2">
-                                            <TextBlock Text="КОНТРАСТ" FontSize="10" FontWeight="Bold" Foreground="#A4A4A4" />
-                                            <TextBlock x:Name="WallpaperContrastValueText" Text="100%" FontSize="7.5"
+                                            <TextBlock Text="КОНТРАСТ" FontSize="8" FontWeight="Bold" Foreground="#A4A4A4" />
+                                            <TextBlock x:Name="WallpaperContrastValueText" Text="100%" FontSize="6.5"
                                                        Foreground="#D5D5D5" HorizontalAlignment="Right" LineHeight="12.5" LineStackingStrategy="BlockLineHeight" />
                                         </Grid>
                                         <Slider x:Name="WallpaperContrastSlider" Style="{StaticResource AccentSliderStyle}"
@@ -1355,8 +1443,8 @@
                                                 ValueChanged="WallpaperEffect_ValueChanged" PreviewMouseLeftButtonDown="WallpaperSlider_DragStarted" PreviewMouseLeftButtonUp="WallpaperSlider_DragCompleted" KeyUp="WallpaperSlider_DragCompleted" />
 
                                         <Grid Margin="0,9,0,2">
-                                            <TextBlock Text="ТЕПЛОТА / ХОЛОД" FontSize="10" FontWeight="Bold" Foreground="#A4A4A4" />
-                                            <TextBlock x:Name="WallpaperWarmthValueText" Text="0" FontSize="7.5"
+                                            <TextBlock Text="ТЕПЛОТА / ХОЛОД" FontSize="8" FontWeight="Bold" Foreground="#A4A4A4" />
+                                            <TextBlock x:Name="WallpaperWarmthValueText" Text="0" FontSize="6.5"
                                                        Foreground="#D5D5D5" HorizontalAlignment="Right" LineHeight="12.5" LineStackingStrategy="BlockLineHeight" />
                                         </Grid>
                                         <Slider x:Name="WallpaperWarmthSlider" Style="{StaticResource AccentSliderStyle}"
@@ -1364,8 +1452,8 @@
                                                 ValueChanged="WallpaperEffect_ValueChanged" PreviewMouseLeftButtonDown="WallpaperSlider_DragStarted" PreviewMouseLeftButtonUp="WallpaperSlider_DragCompleted" KeyUp="WallpaperSlider_DragCompleted" />
 
                                         <Grid Margin="0,9,0,2">
-                                            <TextBlock Text="ВИНЬЕТКА" FontSize="10" FontWeight="Bold" Foreground="#A4A4A4" />
-                                            <TextBlock x:Name="WallpaperVignetteValueText" Text="30%" FontSize="7.5"
+                                            <TextBlock Text="ВИНЬЕТКА" FontSize="8" FontWeight="Bold" Foreground="#A4A4A4" />
+                                            <TextBlock x:Name="WallpaperVignetteValueText" Text="30%" FontSize="6.5"
                                                        Foreground="#D5D5D5" HorizontalAlignment="Right" LineHeight="12.5" LineStackingStrategy="BlockLineHeight" />
                                         </Grid>
                                         <Slider x:Name="WallpaperVignetteSlider" Style="{StaticResource AccentSliderStyle}"
@@ -1373,8 +1461,8 @@
                                                 ValueChanged="WallpaperEffect_ValueChanged" PreviewMouseLeftButtonDown="WallpaperSlider_DragStarted" PreviewMouseLeftButtonUp="WallpaperSlider_DragCompleted" KeyUp="WallpaperSlider_DragCompleted" />
 
                                         <Grid Margin="0,9,0,2">
-                                            <TextBlock Text="НАСЫЩЕННОСТЬ" FontSize="10" FontWeight="Bold" Foreground="#A4A4A4" />
-                                            <TextBlock x:Name="WallpaperSaturationValueText" Text="100%" FontSize="7.5"
+                                            <TextBlock Text="НАСЫЩЕННОСТЬ" FontSize="8" FontWeight="Bold" Foreground="#A4A4A4" />
+                                            <TextBlock x:Name="WallpaperSaturationValueText" Text="100%" FontSize="6.5"
                                                        Foreground="#D5D5D5" HorizontalAlignment="Right" LineHeight="12.5" LineStackingStrategy="BlockLineHeight" />
                                         </Grid>
                                         <Slider x:Name="WallpaperSaturationSlider" Style="{StaticResource AccentSliderStyle}"
@@ -1382,10 +1470,17 @@
                                                 ValueChanged="WallpaperEffect_ValueChanged" PreviewMouseLeftButtonDown="WallpaperSlider_DragStarted" PreviewMouseLeftButtonUp="WallpaperSlider_DragCompleted" KeyUp="WallpaperSlider_DragCompleted" />
 
                                         <Button Content="Сбросить эффекты" Style="{StaticResource DrawerSecondaryButtonStyle}"
-                                                HorizontalAlignment="Stretch" Margin="0,13,0,0" MinHeight="46"
+                                                HorizontalAlignment="Stretch" Margin="0,13,0,0" MinHeight="38"
                                                 Click="ResetWallpaperEffects_Click" />
                                     </StackPanel>
                                 </Border>
+
+                                                </StackPanel>
+                                            </ScrollViewer>
+                                        </Grid>
+                                    </Border>
+                                </Popup>
+
                                 <Border Background="#191919" BorderBrush="#393939" BorderThickness="1" CornerRadius="13"
                                         Padding="13" Margin="0,20,0,0">
                                     <StackPanel>
@@ -1432,7 +1527,7 @@
 
                         <!-- LOCAL MODPACK LIBRARY -->
                         <ScrollViewer x:Name="PacksPanel" Visibility="Collapsed"
-                                      VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" CanContentScroll="True" PanningMode="VerticalOnly" FontFamily="pack://application:,,,/Vector.Launcher;component/Fonts/#Press Start 2P" FontSize="10">
+                                      VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" CanContentScroll="False" PanningMode="VerticalOnly" FontFamily="pack://application:,,,/Vector.Launcher;component/Fonts/#Press Start 2P" FontSize="10" PreviewMouseWheel="DrawerScrollViewer_PreviewMouseWheel">
                                       <ScrollViewer.Resources>
                                           <Style TargetType="{x:Type TextBlock}">
                                               <Setter Property="FontFamily" Value="pack://application:,,,/Vector.Launcher;component/Fonts/#Press Start 2P" />
@@ -1493,7 +1588,7 @@
 
                         <!-- QWEN AI ASSISTANT -->
                         <ScrollViewer x:Name="AiPanel" Visibility="Collapsed"
-                                      VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" CanContentScroll="True" PanningMode="VerticalOnly" FontFamily="pack://application:,,,/Vector.Launcher;component/Fonts/#Press Start 2P" FontSize="10">
+                                      VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" CanContentScroll="False" PanningMode="VerticalOnly" FontFamily="pack://application:,,,/Vector.Launcher;component/Fonts/#Press Start 2P" FontSize="10" PreviewMouseWheel="DrawerScrollViewer_PreviewMouseWheel">
                                       <ScrollViewer.Resources>
                                           <Style TargetType="{x:Type TextBlock}">
                                               <Setter Property="FontFamily" Value="pack://application:,,,/Vector.Launcher;component/Fonts/#Press Start 2P" />

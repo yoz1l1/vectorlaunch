@@ -36,6 +36,9 @@ public partial class MainWindow : Window
     private readonly ObservableCollection<LocalModpack> _localModpacks = [];
     private readonly Dictionary<FrameworkElement, MagneticButtonState> _magneticStates = [];
     private readonly HashSet<MagneticButtonState> _movingMagneticStates = [];
+    private readonly Dictionary<ScrollViewer, double> _smoothScrollTargets = [];
+    private bool _smoothScrollSubscribed;
+    private TimeSpan _smoothScrollLastRenderingTime;
 
     private readonly MinecraftVersionService _versionService = new();
     private readonly ProfileService _profileService = new();
@@ -125,7 +128,7 @@ public partial class MainWindow : Window
     private readonly ScaleTransform _drawerHostScale = new(1d, 1d);
     private readonly TranslateTransform _drawerHostTranslation = new();
     private readonly TransformGroup _drawerHostTransform = new();
-    private readonly ScaleTransform _mainScreenScale = new(1d, 1d);
+
     private readonly BlurEffect _mainScreenBlur = new() { Radius = 0d };
     private double _drawerSourceScaleX = 0.18d;
     private double _drawerSourceScaleY = 0.06d;
@@ -140,8 +143,7 @@ public partial class MainWindow : Window
         _drawerHostTransform.Children.Add(_drawerHostTranslation);
         DrawerMotionHost.RenderTransformOrigin = new Point(0.5d, 0.5d);
         DrawerMotionHost.RenderTransform = _drawerHostTransform;
-        MainScreenLayer.RenderTransformOrigin = new Point(0.5d, 0.5d);
-        MainScreenLayer.RenderTransform = _mainScreenScale;
+
         MainScreenLayer.Effect = _mainScreenBlur;
 
         _cursorGlowTrailDots =
@@ -178,6 +180,9 @@ public partial class MainWindow : Window
 
             if (_drawerMorphRenderingSubscribed)
                 CompositionTarget.Rendering -= DrawerLiquidMorph_Rendering;
+            if (_smoothScrollSubscribed)
+                CompositionTarget.Rendering -= SmoothScroll_Rendering;
+            _smoothScrollTargets.Clear();
 
             _appearanceSaveTimer?.Stop();
             _audioService?.Dispose();
@@ -213,6 +218,96 @@ public partial class MainWindow : Window
         _ = LoadVersionsAsync();
         _ = RefreshModpacksAsync();
         _ = StartAmbientMusicSafelyAsync();
+    }
+
+    private void DrawerScrollViewer_PreviewMouseWheel(object sender, MouseWheelEventArgs e)
+    {
+        if (sender is not ScrollViewer scrollViewer || scrollViewer.ScrollableHeight <= 0d)
+            return;
+
+        if (e.OriginalSource is DependencyObject source)
+        {
+            var current = source;
+            while (current is not null && !ReferenceEquals(current, scrollViewer))
+            {
+                if (current is ScrollViewer)
+                    return;
+
+                current = current is Visual
+                    ? VisualTreeHelper.GetParent(current)
+                    : LogicalTreeHelper.GetParent(current);
+            }
+        }
+
+        var currentTarget = _smoothScrollTargets.TryGetValue(scrollViewer, out var pending)
+            ? pending
+            : scrollViewer.VerticalOffset;
+        var target = Math.Clamp(currentTarget - e.Delta * 0.72d, 0d, scrollViewer.ScrollableHeight);
+        if (Math.Abs(target - currentTarget) < 0.1d)
+            return;
+
+        _smoothScrollTargets[scrollViewer] = target;
+        e.Handled = true;
+
+        if (_smoothScrollSubscribed)
+            return;
+
+        _smoothScrollLastRenderingTime = TimeSpan.Zero;
+        CompositionTarget.Rendering += SmoothScroll_Rendering;
+        _smoothScrollSubscribed = true;
+    }
+
+    private void SmoothScroll_Rendering(object? sender, EventArgs e)
+    {
+        var renderingTime = e is RenderingEventArgs args
+            ? args.RenderingTime
+            : _smoothScrollLastRenderingTime + TimeSpan.FromSeconds(1d / 60d);
+        var deltaSeconds = _smoothScrollLastRenderingTime == TimeSpan.Zero
+            ? 1d / 60d
+            : Math.Clamp(
+                (renderingTime - _smoothScrollLastRenderingTime).TotalSeconds,
+                1d / 240d,
+                1d / 30d);
+        _smoothScrollLastRenderingTime = renderingTime;
+
+        var blend = 1d - Math.Exp(-deltaSeconds * 15d);
+        List<ScrollViewer>? completed = null;
+
+        foreach (var pair in _smoothScrollTargets)
+        {
+            var viewer = pair.Key;
+            if (!viewer.IsLoaded)
+            {
+                (completed ??= []).Add(viewer);
+                continue;
+            }
+
+            var target = Math.Clamp(pair.Value, 0d, viewer.ScrollableHeight);
+            var distance = target - viewer.VerticalOffset;
+            var nextOffset = Math.Abs(distance) < 0.55d
+                ? target
+                : viewer.VerticalOffset + distance * blend;
+
+            viewer.ScrollToVerticalOffset(nextOffset);
+            if (Math.Abs(target - nextOffset) < 0.55d)
+            {
+                viewer.ScrollToVerticalOffset(target);
+                (completed ??= []).Add(viewer);
+            }
+        }
+
+        if (completed is not null)
+        {
+            foreach (var viewer in completed)
+                _smoothScrollTargets.Remove(viewer);
+        }
+
+        if (_smoothScrollTargets.Count == 0)
+        {
+            CompositionTarget.Rendering -= SmoothScroll_Rendering;
+            _smoothScrollSubscribed = false;
+            _smoothScrollLastRenderingTime = TimeSpan.Zero;
+        }
     }
 
     private async Task StartAmbientMusicSafelyAsync()
@@ -255,12 +350,8 @@ public partial class MainWindow : Window
             WallpaperZoomSlider.Value = Math.Clamp(_settings.WallpaperZoomPercent, 100, 180);
             WallpaperOffsetXSlider.Value = Math.Clamp(_settings.WallpaperOffsetXPercent, -100, 100);
             WallpaperOffsetYSlider.Value = Math.Clamp(_settings.WallpaperOffsetYPercent, -100, 100);
-            TabOpacitySlider.Value = Math.Clamp(_settings.TabOpacityPercent, 25, 100);
-            ThemePresetCombo.SelectedItem = ThemePresetCombo.Items
-                .OfType<ComboBoxItem>()
-                .FirstOrDefault(item => string.Equals(
-                    item.Tag?.ToString(), _settings.ThemePreset, StringComparison.Ordinal))
-                ?? ThemePresetCombo.Items.OfType<ComboBoxItem>().FirstOrDefault();
+            TabOpacitySlider.Value = Math.Clamp(_settings.TabOpacityPercent, 20, 100);
+            AccentIntensitySlider.Value = Math.Clamp(_settings.AccentIntensityPercent, 0, 150);
             UpdateWallpaperEffectLabels();
             UpdateWallpaperCropLabels();
             ApplyThemePreset(_settings.ThemePreset);
@@ -273,7 +364,6 @@ public partial class MainWindow : Window
 
             AmbientMusicCheckBox.IsChecked = _settings.AmbientMusicEnabled;
             MusicVolumeSlider.Value = Math.Clamp(_settings.MusicVolumePercent, 0, 30);
-            AccentIntensitySlider.Value = Math.Clamp(_settings.AccentIntensityPercent, 0, 150);
 
             WallpaperPathText.Text = string.IsNullOrWhiteSpace(_settings.WallpaperPath)
                 ? "Стандартный фон Vector"
@@ -526,23 +616,6 @@ public partial class MainWindow : Window
 
         _mainScreenBlur.BeginAnimation(BlurEffect.RadiusProperty, null);
         _mainScreenBlur.Radius = 0d;
-        _mainScreenScale.BeginAnimation(ScaleTransform.ScaleXProperty, null);
-        _mainScreenScale.BeginAnimation(ScaleTransform.ScaleYProperty, null);
-        _mainScreenScale.ScaleX = 1d;
-        _mainScreenScale.ScaleY = 1d;
-
-        // The source icon disappears as the rounded app surface expands from its position.
-        sourceButton.Opacity = 0d;
-
-        DrawerBackdrop.BeginAnimation(OpacityProperty, null);
-        DrawerBackdrop.Opacity = 0d;
-        DrawerBackdrop.IsHitTestVisible = true;
-        DrawerBackdrop.BeginAnimation(
-            OpacityProperty,
-            new DoubleAnimation(0d, 0.43d, TimeSpan.FromMilliseconds(360d))
-            {
-                EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
-            });
 
         _mainScreenBlur.BeginAnimation(
             BlurEffect.RadiusProperty,
@@ -550,18 +623,7 @@ public partial class MainWindow : Window
             {
                 EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
             });
-        _mainScreenScale.BeginAnimation(
-            ScaleTransform.ScaleXProperty,
-            new DoubleAnimation(1d, 1.026d, TimeSpan.FromMilliseconds(520d))
-            {
-                EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
-            });
-        _mainScreenScale.BeginAnimation(
-            ScaleTransform.ScaleYProperty,
-            new DoubleAnimation(1d, 1.026d, TimeSpan.FromMilliseconds(520d))
-            {
-                EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
-            });
+
 
         var spring = new BackEase
         {
@@ -709,71 +771,110 @@ public partial class MainWindow : Window
         ApplyTopNavigationAppearance();
     }
 
+    private Color GetEffectiveAccentColor()
+    {
+        var intensity = AccentIntensitySlider is null
+            ? 1d
+            : Math.Clamp(AccentIntensitySlider.Value / 100d, 0d, 1.5d);
+
+        return Color.FromRgb(
+            (byte)Math.Clamp(Math.Round(_accentColor.R * intensity), 0d, 255d),
+            (byte)Math.Clamp(Math.Round(_accentColor.G * intensity), 0d, 255d),
+            (byte)Math.Clamp(Math.Round(_accentColor.B * intensity), 0d, 255d));
+    }
+
+    private void RefreshAccentResources()
+    {
+        var effectiveAccent = GetEffectiveAccentColor();
+        var hoverAccent = Color.FromRgb(
+            (byte)Math.Min(255, effectiveAccent.R + 24),
+            (byte)Math.Min(255, effectiveAccent.G + 24),
+            (byte)Math.Min(255, effectiveAccent.B + 24));
+
+        Application.Current.Resources["AccentColor"] = effectiveAccent;
+        Application.Current.Resources["AccentHoverColor"] = hoverAccent;
+        if (Application.Current.Resources["AccentBrush"] is SolidColorBrush accentBrush)
+            accentBrush.Color = effectiveAccent;
+        if (Application.Current.Resources["AccentHoverBrush"] is SolidColorBrush hoverBrush)
+            hoverBrush.Color = hoverAccent;
+    }
+
     private void ApplyTopNavigationAppearance()
     {
-        var opacityPercent = Math.Clamp((int)Math.Round(TabOpacitySlider.Value), 25, 100);
+        var opacityPercent = Math.Clamp((int)Math.Round(TabOpacitySlider.Value), 20, 100);
         var alpha = (byte)Math.Round(opacityPercent * 255d / 100d);
+        var activeAccent = GetEffectiveAccentColor();
 
         foreach (var button in new[] { TopAiButton, TopPacksButton, TopLookButton, TopProfileButton })
         {
             var selected = string.Equals(
                 button.Tag?.ToString(), _topNavigationActivePage, StringComparison.Ordinal);
-            var surface = selected
-                ? Color.FromArgb(alpha, 58, 58, 58)
-                : Color.FromArgb(alpha, 31, 31, 31);
-            var accentIntensity = AccentIntensitySlider is null
-                ? 1d
-                : Math.Clamp(AccentIntensitySlider.Value / 100d, 0d, 1.5d);
-            var activeAccent = Color.FromRgb(
-                (byte)Math.Clamp(Math.Round(_accentColor.R * accentIntensity), 0d, 255d),
-                (byte)Math.Clamp(Math.Round(_accentColor.G * accentIntensity), 0d, 255d),
-                (byte)Math.Clamp(Math.Round(_accentColor.B * accentIntensity), 0d, 255d));
+            var background = selected
+                ? Color.FromArgb(alpha, 62, 62, 62)
+                : Color.FromArgb(alpha, 30, 30, 30);
+            var border = selected
+                ? Color.FromArgb(alpha, activeAccent.R, activeAccent.G, activeAccent.B)
+                : Color.FromArgb(alpha, 78, 78, 78);
 
-            button.Background = new SolidColorBrush(surface);
-            button.BorderBrush = new SolidColorBrush(
-                selected ? activeAccent : Color.FromRgb(88, 88, 88));
+            button.Background = new SolidColorBrush(background);
+            button.BorderBrush = new SolidColorBrush(border);
             button.Foreground = Brushes.White;
+            button.Opacity = 1d;
         }
     }
 
     private void ApplyThemePreset(string preset)
     {
+        _settings.ThemePreset = preset;
         _accentColor = preset switch
         {
             "Ice" => Color.FromRgb(112, 199, 255),
             "Violet" => Color.FromRgb(183, 153, 255),
             "Emerald" => Color.FromRgb(112, 214, 174),
             "Amber" => Color.FromRgb(242, 190, 112),
+            "Rose" => Color.FromRgb(255, 134, 165),
+            "Ocean" => Color.FromRgb(85, 214, 208),
             _ => Color.FromRgb(228, 228, 228)
         };
 
-        var hover = Color.FromRgb(
-            (byte)Math.Min(255, _accentColor.R + 20),
-            (byte)Math.Min(255, _accentColor.G + 20),
-            (byte)Math.Min(255, _accentColor.B + 20));
-
-        Application.Current.Resources["AccentColor"] = _accentColor;
-        Application.Current.Resources["AccentHoverColor"] = hover;
-        if (Application.Current.Resources["AccentBrush"] is SolidColorBrush accentBrush)
-            accentBrush.Color = _accentColor;
-        if (Application.Current.Resources["AccentHoverBrush"] is SolidColorBrush hoverBrush)
-            hoverBrush.Color = hover;
-
+        RefreshAccentResources();
+        UpdateAccentPaletteAppearance();
+        UpdateQuickNicknameSurfaceAppearance(QuickNicknameBox.IsKeyboardFocusWithin);
         ApplyTopNavigationAppearance();
     }
 
-    private void ThemePreset_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    private void UpdateAccentPaletteAppearance()
     {
-        if (!IsLoaded || _isApplyingSettings)
+        var swatches = new[]
+        {
+            (AccentGraphiteButton, "Graphite"),
+            (AccentIceButton, "Ice"),
+            (AccentVioletButton, "Violet"),
+            (AccentEmeraldButton, "Emerald"),
+            (AccentAmberButton, "Amber"),
+            (AccentRoseButton, "Rose"),
+            (AccentOceanButton, "Ocean")
+        };
+
+        foreach (var (button, preset) in swatches)
+        {
+            var selected = string.Equals(_settings.ThemePreset, preset, StringComparison.Ordinal);
+            button.BorderThickness = selected ? new Thickness(2.5d) : new Thickness(1d);
+            button.BorderBrush = selected
+                ? new SolidColorBrush(GetEffectiveAccentColor())
+                : new SolidColorBrush(Color.FromRgb(74, 74, 74));
+            button.ToolTip = selected ? $"{preset} · выбран" : preset;
+        }
+    }
+
+    private void AccentSwatch_Click(object sender, RoutedEventArgs e)
+    {
+        if (!IsLoaded || _isApplyingSettings || sender is not Button button ||
+            button.Tag is not string preset)
             return;
 
-        if (ThemePresetCombo.SelectedItem is ComboBoxItem item &&
-            item.Tag is string preset)
-        {
-            _settings.ThemePreset = preset;
-            ApplyThemePreset(preset);
-            ScheduleAppearanceSave();
-        }
+        ApplyThemePreset(preset);
+        ScheduleAppearanceSave();
     }
 
     private void TabOpacitySlider_ValueChanged(
@@ -801,6 +902,9 @@ public partial class MainWindow : Window
         AccentIntensityValueText.Text = $"{AccentIntensitySlider.Value:0}%";
         if (!_isApplyingSettings && IsLoaded)
         {
+            RefreshAccentResources();
+            UpdateAccentPaletteAppearance();
+            UpdateQuickNicknameSurfaceAppearance(QuickNicknameBox.IsKeyboardFocusWithin);
             ApplyTopNavigationAppearance();
             ScheduleAppearanceSave();
         }
@@ -1259,18 +1363,7 @@ public partial class MainWindow : Window
             {
                 EasingFunction = new CubicEase { EasingMode = EasingMode.EaseIn }
             });
-        _mainScreenScale.BeginAnimation(
-            ScaleTransform.ScaleXProperty,
-            new DoubleAnimation(_mainScreenScale.ScaleX, 1d, collapseDuration)
-            {
-                EasingFunction = collapseEase
-            });
-        _mainScreenScale.BeginAnimation(
-            ScaleTransform.ScaleYProperty,
-            new DoubleAnimation(_mainScreenScale.ScaleY, 1d, collapseDuration)
-            {
-                EasingFunction = collapseEase
-            });
+
 
         var collapseX = new DoubleAnimation(
             1d, _drawerSourceScaleX, collapseDuration)
@@ -1316,333 +1409,6 @@ public partial class MainWindow : Window
         DrawerPanelContent.BeginAnimation(OpacityProperty, null);
         DrawerBackdrop.BeginAnimation(OpacityProperty, null);
         _mainScreenBlur.BeginAnimation(BlurEffect.RadiusProperty, null);
-        _mainScreenScale.BeginAnimation(ScaleTransform.ScaleXProperty, null);
-        _mainScreenScale.BeginAnimation(ScaleTransform.ScaleYProperty, null);
-
-        DrawerMotionHost.Opacity = 0d;
-        DrawerPanelContent.Opacity = 0d;
-        DrawerBackdrop.Opacity = 0d;
-        DrawerOverlay.Visibility = Visibility.Collapsed;
-        DrawerBackdrop.IsHitTestVisible = false;
-        DrawerMotionHost.IsHitTestVisible = false;
-
-        _mainScreenBlur.Radius = 0d;
-        _mainScreenScale.ScaleX = 1d;
-        _mainScreenScale.ScaleY = 1d;
-
-        if (_activeDrawerPanel is not null)
-        {
-            _activeDrawerPanel.BeginAnimation(OpacityProperty, null);
-            _activeDrawerPanel.Opacity = 1d;
-            GetPanelTransform(_activeDrawerPanel).BeginAnimation(
-                TranslateTransform.YProperty, null);
-            GetPanelTransform(_activeDrawerPanel).Y = 0d;
-        }
-
-        RestoreDrawerSourceButton();
-        _activeDrawerPanel = null;
-        SetCursorGlowEnabled(true);
-        _isDrawerAnimating = false;
-    }
-
-    private void GameVersion_SelectionChanged(object sender, SelectionChangedEventArgs e)
-    {
-        if (_isSyncingVersionSelection ||
-            !ReferenceEquals(sender, MainVersionCombo) ||
-            MainVersionCombo.SelectedItem is not MinecraftVersion version)
-        {
-            return;
-        }
-
-        _settings.SelectedVersionId = version.Id;
-        PlayButton.ToolTip = $"Minecraft {version.Id}";
-        _ = SaveSelectedVersionAsync(version.Id);
-        UpdateMainSummary();
-    }
-
-    private async Task SaveSelectedVersionAsync(string versionId)
-    {
-        try
-        {
-            _settings.SelectedVersionId = versionId;
-            await _settingsService.SaveAsync(_settings);
-        }
-        catch (Exception ex)
-        {
-            StartupLog.Write("Не удалось сохранить выбранную версию Minecraft.", ex);
-        }
-    }
-
-    private void Loader_SelectionChanged(object sender, SelectionChangedEventArgs e)
-    {
-        if (_isApplyingSettings ||
-            _isSyncingLoaderSelection ||
-            !ReferenceEquals(sender, MainLoaderCombo))
-        {
-            return;
-        }
-
-        var loader = GetSelectedMainLoader();
-        _settings.SelectedLoader = loader;
-        UpdateMainSummary();
-        _ = SaveSelectedLoaderAsync(loader);
-    }
-
-    private string GetSelectedMainLoader()
-    {
-        return (MainLoaderCombo.SelectedItem as ComboBoxItem)?.Tag?.ToString() ?? "Vanilla";
-    }
-
-    private void SelectMainLoader(string? loader)
-    {
-        var selected = MainLoaderCombo.Items
-            .OfType<ComboBoxItem>()
-            .FirstOrDefault(item =>
-                string.Equals(item.Tag?.ToString(), loader, StringComparison.OrdinalIgnoreCase));
-
-        MainLoaderCombo.SelectedItem = selected ??
-            MainLoaderCombo.Items.OfType<ComboBoxItem>().FirstOrDefault();
-    }
-
-    private async Task SaveSelectedLoaderAsync(string loader)
-    {
-        try
-        {
-            _settings.SelectedLoader = loader;
-            await _settingsService.SaveAsync(_settings);
-        }
-        catch (Exception ex)
-        {
-            StartupLog.Write("Не удалось сохранить выбранный загрузчик Minecraft.", ex);
-        }
-    }
-
-    private void OpenMinecraftFolder_Click(object sender, RoutedEventArgs e)
-    {
-        try
-        {
-            var folderPath = _profileService.InstancesRoot;
-            Directory.CreateDirectory(folderPath);
-            var explorer = new ProcessStartInfo("explorer.exe")
-            {
-                UseShellExecute = true
-            };
-            explorer.ArgumentList.Add(folderPath);
-            Process.Start(explorer);
-        }
-        catch (Exception ex)
-        {
-            StartupLog.Write("Не удалось открыть корневую папку игровых профилей Minecraft.", ex);
-            SetStatus("Не удалось открыть папку Minecraft: " + ex.Message);
-        }
-    }
-
-    private void RamSlider_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
-    {
-        if (RamValueText is not null)
-            UpdateRamLabel();
-    }
-
-    private void UpdateRamLabel()
-    {
-        if (RamValueText is null)
-            return;
-
-        var mb = Math.Clamp((int)Math.Round(RamSlider.Value / 512d) * 512, 1024, 16384);
-        RamValueText.Text = $"{mb / 1024d:0.#} ГБ";
-    }
-
-    private void ResolutionSlider_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
-    {
-        if (ResolutionValueText is not null)
-            UpdateResolutionLabel();
-    }
-
-    private void UpdateResolutionLabel()
-    {
-        if (ResolutionValueText is null)
-            return;
-
-        var index = Math.Clamp((int)Math.Round(ResolutionSlider.Value), 0, ResolutionPresets.Length - 1);
-        var preset = ResolutionPresets[index];
-        ResolutionValueText.Text = $"{preset.Width} × {preset.Height}";
-    }
-
-    private void SelectResolution(int width, int height)
-    {
-        var index = Array.FindIndex(
-            ResolutionPresets,
-            item => item.Width == width && item.Height == height);
-
-        ResolutionSlider.Value = index >= 0 ? index : 1;
-        UpdateResolutionLabel();
-    }
-
-    private void BackgroundDimSlider_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
-    {
-        if (DimValueText is null)
-            return;
-
-        UpdateDimLabel();
-        WallpaperShade.Opacity = BackgroundDimSlider.Value / 100d;
-        ScheduleAppearanceSave();
-    }
-
-    private void UpdateDimLabel()
-    {
-        if (DimValueText is not null)
-            DimValueText.Text = $"{BackgroundDimSlider.Value:0}%";
-    }
-
-    private void MusicVolumeSlider_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
-    {
-        if (MusicVolumeText is null)
-            return;
-
-        UpdateMusicVolumeLabel();
-        if (!_isApplyingSettings)
-        {
-            _audioService?.SetMusicVolume(MusicVolumeSlider.Value / 100d);
-            ScheduleAppearanceSave();
-        }
-    }
-
-    private void UpdateMusicVolumeLabel()
-    {
-        if (MusicVolumeText is not null)
-            MusicVolumeText.Text = $"{MusicVolumeSlider.Value:0}%";
-    }
-
-    private async void AmbientMusic_Changed(object sender, RoutedEventArgs e)
-    {
-        // XAML can raise Checked/Unchecked while InitializeComponent is still
-        // constructing controls. Ignore those early events; settings are loaded
-        // explicitly after the window is ready.
-        if (!IsLoaded ||
-            _isApplyingSettings ||
-            AmbientMusicCheckBox is null ||
-            MusicVolumeSlider is null ||
-            AppearanceStatusText is null)
-        {
-            return;
-        }
-
-        _settings.AmbientMusicEnabled = AmbientMusicCheckBox.IsChecked == true;
-        _settings.MusicVolumePercent = (int)Math.Round(MusicVolumeSlider.Value);
-
-        try
-        {
-            if (_settings.AmbientMusicEnabled)
-            {
-                _audioService ??= new AmbientAudioService();
-                await _audioService.SetMusicEnabledAsync(
-                    true,
-                    _settings.MusicVolumePercent / 100d);
-            }
-            else if (_audioService is not null)
-            {
-                await _audioService.SetMusicEnabledAsync(
-                    false,
-                    _settings.MusicVolumePercent / 100d);
-            }
-
-            await _settingsService.SaveAsync(_settings);
-            if (AppearanceStatusText is not null)
-            {
-                AppearanceStatusText.Text = _settings.AmbientMusicEnabled
-                    ? "Фоновая музыка включена."
-                    : "Фоновая музыка выключена.";
-            }
-        }
-        catch (Exception ex)
-        {
-            if (AppearanceStatusText is not null)
-                AppearanceStatusText.Text = "Не удалось изменить музыку: " + ex.Message;
-
-            StartupLog.Write("Не удалось изменить настройку фоновой музыки.", ex);
-        }
-    }
-
-    private async Task<bool> SaveProfileSettingsAsync()
-    {
-        var presetIndex = Math.Clamp(
-            (int)Math.Round(ResolutionSlider.Value),
-            0,
-            ResolutionPresets.Length - 1);
-        var resolution = ResolutionPresets[presetIndex];
-
-        try
-        {
-            _settings.MaximumRamMb = Math.Clamp(
-                (int)Math.Round(RamSlider.Value / 512d) * 512,
-                1024,
-                16384);
-            _settings.GameWidth = resolution.Width;
-            _settings.GameHeight = resolution.Height;
-            _settings.IsFullscreen = FullscreenCheckBox.IsChecked == true;
-
-            await _settingsService.SaveAsync(_settings);
-            UpdateMainSummary();
-            return true;
-        }
-        catch (Exception ex)
-        {
-            GameSettingsStatusText.Text = "Не удалось сохранить: " + ex.Message;
-            return false;
-        }
-    }
-
-    private async void SaveGameSettings_Click(object sender, RoutedEventArgs e)
-    {
-        if (!await SaveProfileSettingsAsync())
-            return;
-
-        GameSettingsStatusText.Text = "Профиль сохранён на этом компьютере.";
-        SetStatus($"Сохранено: Minecraft {_settings.SelectedVersionId}, {_settings.MaximumRamMb / 1024d:0.#} ГБ.");
-    }
-
-    private async void CreateProfile_Click(object sender, RoutedEventArgs e)
-    {
-        if (_isInstallingProfile)
-            return;
-
-        if (!await SaveProfileSettingsAsync())
-            return;
-
-        if (MainVersionCombo.SelectedItem is not MinecraftVersion version)
-        {
-            GameSettingsStatusText.Text = "Сначала выбери версию Minecraft на главном экране.";
-            return;
-        }
-
-        _isInstallingProfile = true;
-        ProfileInstallProgressBar.Value = 0;
-        ProfileInstallProgressBar.IsIndeterminate = true;
-        GameSettingsStatusText.Text = $"Создаю профиль {_settings.SelectedLoader} для Minecraft {version.Id}...";
-
-        try
-        {
-            var loader = _settings.SelectedLoader;
-            var profile = await _profileService.CreateProfileAsync(
-                version,
-                loader,
-                loaderVersion: string.Empty,
-                maximumRamMb: _settings.MaximumRamMb);
-
-            var progress = new Progress<GameInstallProgress>(update =>
-            {
-                GameSettingsStatusText.Text = update.Message;
-
-                if (update.Percentage.HasValue)
-                {
-                    ProfileInstallProgressBar.IsIndeterminate = false;
-                    ProfileInstallProgressBar.Value = update.Percentage.Value;
-                }
-                else
-                {
-                    ProfileInstallProgressBar.IsIndeterminate = true;
-                }
-            });
 
             var installedId = await _gameService.InstallProfileAsync(profile, progress);
             profile.InstalledVersionId = installedId;
@@ -1682,13 +1448,14 @@ public partial class MainWindow : Window
             return;
         }
 
-        WallpaperCropEditor.Visibility =
-            WallpaperCropEditor.Visibility == Visibility.Visible
-                ? Visibility.Collapsed
-                : Visibility.Visible;
-
-        if (WallpaperCropEditor.Visibility == Visibility.Visible)
+        WallpaperCropPopup.IsOpen = !WallpaperCropPopup.IsOpen;
+        if (WallpaperCropPopup.IsOpen)
             WallpaperZoomSlider.Focus();
+    }
+
+    private void CloseWallpaperCropPopup_Click(object sender, RoutedEventArgs e)
+    {
+        WallpaperCropPopup.IsOpen = false;
     }
 
     private void WallpaperCrop_ValueChanged(
@@ -1793,10 +1560,14 @@ public partial class MainWindow : Window
                 $"wallpaper-{Guid.NewGuid():N}{extension}");
 
             await Task.Run(() => File.Copy(sourcePath, destination, overwrite: false));
-            await ApplyWallpaperAsync(destination);
-
-            if (WallpaperImage.Source is null)
-                throw new InvalidDataException("Изображение не удалось декодировать.");
+            var loaded = await ApplyWallpaperAsync(destination);
+            if (!loaded)
+            {
+                try { File.Delete(destination); }
+                catch (IOException) { }
+                catch (UnauthorizedAccessException) { }
+                return;
+            }
 
             _settings.WallpaperPath = destination;
             WallpaperPathText.Text = Path.GetFileName(destination);
@@ -1812,6 +1583,7 @@ public partial class MainWindow : Window
 
     private void ResetWallpaper_Click(object sender, RoutedEventArgs e)
     {
+        WallpaperCropPopup.IsOpen = false;
         _wallpaperPreviewTimer?.Stop();
         Interlocked.Increment(ref _wallpaperPreviewVersion);
         _wallpaperOriginalBitmap = null;
@@ -1933,31 +1705,45 @@ public partial class MainWindow : Window
         await RenderWallpaperPreviewAsync(fullQuality);
     }
 
-    private async Task ApplyWallpaperAsync(string? path)
+    private async Task<bool> ApplyWallpaperAsync(string? path)
     {
         _wallpaperPreviewTimer?.Stop();
         _wallpaperPreviewPending = false;
         _wallpaperPreviewFullQualityPending = false;
-        Interlocked.Increment(ref _wallpaperPreviewVersion);
+        var loadVersion = Interlocked.Increment(ref _wallpaperPreviewVersion);
 
         if (string.IsNullOrWhiteSpace(path) || !File.Exists(path))
         {
             _wallpaperOriginalBitmap = null;
+            WallpaperCropPopup.IsOpen = false;
             WallpaperImage.BeginAnimation(OpacityProperty, null);
             WallpaperImage.Source = null;
-            WallpaperImage.Opacity = 0;
+            WallpaperImage.Opacity = 0d;
             WallpaperThumbnail.Source = null;
             WallpaperThumbnail.Visibility = Visibility.Collapsed;
             WallpaperPlaceholderText.Visibility = Visibility.Visible;
             EditWallpaperButton.IsEnabled = false;
-            return;
+            return false;
         }
 
         try
         {
-            var bitmap = await Task.Run(() =>
+            var effects = new WallpaperEffects(
+                WallpaperDepthSlider.Value,
+                WallpaperClaritySlider.Value,
+                WallpaperContrastSlider.Value,
+                WallpaperWarmthSlider.Value,
+                WallpaperVignetteSlider.Value,
+                WallpaperSaturationSlider.Value);
+
+            var decoded = await Task.Run(() =>
             {
-                using var stream = File.OpenRead(path);
+                using var stream = new FileStream(
+                    path,
+                    FileMode.Open,
+                    FileAccess.Read,
+                    FileShare.ReadWrite | FileShare.Delete);
+
                 var image = new BitmapImage();
                 image.BeginInit();
                 image.CacheOption = BitmapCacheOption.OnLoad;
@@ -1965,33 +1751,44 @@ public partial class MainWindow : Window
                 image.DecodePixelWidth = 1600;
                 image.StreamSource = stream;
                 image.EndInit();
+
+                if (image.PixelWidth <= 0 || image.PixelHeight <= 0)
+                    throw new InvalidDataException("В файле нет изображения с корректными размерами.");
+
                 image.Freeze();
-                return (BitmapSource)image;
+                var original = (BitmapSource)image;
+                var preview = ProcessWallpaper(ResizeWallpaperForPreview(original, 1600), effects);
+                return (Original: original, Preview: preview);
             });
 
-            _wallpaperOriginalBitmap = bitmap;
-            await RenderWallpaperPreviewAsync(fullQuality: true);
+            if (loadVersion != Volatile.Read(ref _wallpaperPreviewVersion))
+                return false;
 
-            if (WallpaperImage.Source is null)
-                throw new InvalidDataException("WPF не смог отобразить выбранное изображение.");
-
+            _wallpaperOriginalBitmap = decoded.Original;
             WallpaperImage.BeginAnimation(OpacityProperty, null);
-            WallpaperImage.Opacity = 1;
+            WallpaperImage.Source = decoded.Preview;
+            WallpaperImage.Opacity = 1d;
+            WallpaperThumbnail.Source = decoded.Preview;
+            WallpaperThumbnail.Visibility = Visibility.Visible;
+            WallpaperPlaceholderText.Visibility = Visibility.Collapsed;
+            EditWallpaperButton.IsEnabled = true;
+            ApplyWallpaperCropTransform();
+            return true;
         }
         catch (Exception ex)
         {
-            _wallpaperOriginalBitmap = null;
-            StartupLog.Write($"Не удалось загрузить фон: {path}", ex);
-            WallpaperImage.BeginAnimation(OpacityProperty, null);
-            WallpaperImage.Source = null;
-            WallpaperImage.Opacity = 0;
-            WallpaperThumbnail.Source = null;
-            WallpaperThumbnail.Visibility = Visibility.Collapsed;
-            WallpaperPlaceholderText.Visibility = Visibility.Visible;
-            EditWallpaperButton.IsEnabled = false;
+            if (loadVersion == Volatile.Read(ref _wallpaperPreviewVersion))
+            {
+                StartupLog.Write($"Не удалось загрузить или декодировать фон: {path}", ex);
+                if (AppearanceStatusText is not null)
+                {
+                    var extension = Path.GetExtension(path).ToUpperInvariant();
+                    AppearanceStatusText.Text =
+                        $"Не удалось прочитать изображение {extension}. Подробности: {ex.GetType().Name}: {ex.Message}";
+                }
+            }
 
-            if (AppearanceStatusText is not null)
-                AppearanceStatusText.Text = "Не удалось открыть изображение: " + ex.Message;
+            return false;
         }
     }
 
@@ -2220,8 +2017,6 @@ public partial class MainWindow : Window
             _settings.WallpaperZoomPercent = (int)Math.Round(WallpaperZoomSlider.Value);
             _settings.WallpaperOffsetXPercent = (int)Math.Round(WallpaperOffsetXSlider.Value);
             _settings.WallpaperOffsetYPercent = (int)Math.Round(WallpaperOffsetYSlider.Value);
-            _settings.ThemePreset = (ThemePresetCombo.SelectedItem as ComboBoxItem)?.Tag?.ToString()
-                ?? "Graphite";
             _settings.TabOpacityPercent = (int)Math.Round(TabOpacitySlider.Value);
             _settings.AccentIntensityPercent = (int)Math.Round(AccentIntensitySlider.Value);
             _settings.AmbientMusicEnabled = AmbientMusicCheckBox.IsChecked == true;
@@ -2328,8 +2123,14 @@ public partial class MainWindow : Window
             OpenDrawer("Packs", TopPacksButton);
     }
 
+    private void QuickNicknameBox_GotFocus(object sender, RoutedEventArgs e)
+    {
+        UpdateQuickNicknameSurfaceAppearance(true);
+    }
+
     private async void QuickNicknameBox_LostFocus(object sender, RoutedEventArgs e)
     {
+        UpdateQuickNicknameSurfaceAppearance(false);
         await SaveQuickNicknameAsync();
     }
 
@@ -3126,6 +2927,9 @@ public partial class MainWindow : Window
             AttachMagneticButton(button);
         else if (parent is ComboBox comboBox)
             AttachMagneticComboBox(comboBox);
+        else if (parent is Border border &&
+                 string.Equals(border.Tag?.ToString(), "MagneticNicknameField", StringComparison.Ordinal))
+            AttachMagneticSurface(border);
 
         var count = VisualTreeHelper.GetChildrenCount(parent);
         for (var index = 0; index < count; index++)
@@ -3175,6 +2979,128 @@ public partial class MainWindow : Window
             if (e.Key is Key.Enter or Key.Space)
                 _audioService?.PlayClick();
         };
+    }
+
+    private void AttachMagneticSurface(Border surface)
+    {
+        if (IsInsideDrawerOverlay(surface) || _magneticStates.ContainsKey(surface))
+            return;
+
+        var scale = new ScaleTransform(1d, 1d);
+        var translation = new TranslateTransform();
+        var transform = new TransformGroup();
+        transform.Children.Add(scale);
+        transform.Children.Add(translation);
+        surface.RenderTransformOrigin = new Point(0.5d, 0.5d);
+        surface.RenderTransform = transform;
+
+        var state = new MagneticButtonState { Scale = scale, Translation = translation };
+        _magneticStates.Add(surface, state);
+        surface.MouseEnter += MagneticSurface_MouseEnter;
+        surface.MouseMove += MagneticSurface_MouseMove;
+        surface.MouseLeave += MagneticSurface_MouseLeave;
+        surface.PreviewMouseLeftButtonDown += MagneticSurface_MouseDown;
+        surface.PreviewMouseLeftButtonUp += MagneticSurface_MouseUp;
+    }
+
+    private void MagneticSurface_MouseEnter(object sender, MouseEventArgs e)
+    {
+        if (sender is not Border surface || !_magneticStates.TryGetValue(surface, out var state))
+            return;
+
+        state.IsHovered = true;
+        state.IsPressed = false;
+        state.TargetScaleX = 1.012d;
+        state.TargetScaleY = 1.035d;
+        _movingMagneticStates.Add(state);
+        UpdateQuickNicknameSurfaceAppearance(true);
+        StartMagneticRenderLoop();
+    }
+
+    private void MagneticSurface_MouseMove(object sender, MouseEventArgs e)
+    {
+        if (sender is not Border surface ||
+            !_magneticStates.TryGetValue(surface, out var state) ||
+            surface.ActualWidth <= 0d || surface.ActualHeight <= 0d)
+            return;
+
+        var point = e.GetPosition(surface);
+        var nx = Math.Clamp((point.X / surface.ActualWidth - 0.5d) * 2d, -1d, 1d);
+        var ny = Math.Clamp((point.Y / surface.ActualHeight - 0.5d) * 2d, -1d, 1d);
+        state.PointerNormalizedX = nx;
+        state.PointerNormalizedY = ny;
+        state.TargetX = nx * 1.8d;
+        state.TargetY = ny;
+        state.TargetScaleX = state.IsPressed ? 0.995d : 1.012d + Math.Abs(nx) * 0.004d;
+        state.TargetScaleY = state.IsPressed ? 0.995d : 1.035d + Math.Abs(ny) * 0.006d;
+
+        _movingMagneticStates.Add(state);
+        StartMagneticRenderLoop();
+    }
+
+    private void MagneticSurface_MouseLeave(object sender, MouseEventArgs e)
+    {
+        if (sender is not Border surface || !_magneticStates.TryGetValue(surface, out var state))
+            return;
+
+        state.IsHovered = false;
+        state.IsPressed = false;
+        ResetMagneticTarget(state);
+        _movingMagneticStates.Add(state);
+        UpdateQuickNicknameSurfaceAppearance(QuickNicknameBox.IsKeyboardFocusWithin);
+        StartMagneticRenderLoop();
+    }
+
+    private void MagneticSurface_MouseDown(object sender, MouseButtonEventArgs e)
+    {
+        if (sender is not Border surface || !_magneticStates.TryGetValue(surface, out var state))
+            return;
+
+        state.IsPressed = true;
+        state.TargetScaleX = 0.995d;
+        state.TargetScaleY = 0.995d;
+        state.TargetX *= 0.45d;
+        state.TargetY *= 0.45d;
+        _movingMagneticStates.Add(state);
+        StartMagneticRenderLoop();
+    }
+
+    private void MagneticSurface_MouseUp(object sender, MouseButtonEventArgs e)
+    {
+        if (sender is not Border surface || !_magneticStates.TryGetValue(surface, out var state))
+            return;
+
+        state.IsPressed = false;
+        state.TargetScaleX = state.IsHovered ? 1.012d : 1d;
+        state.TargetScaleY = state.IsHovered ? 1.035d : 1d;
+        if (!state.IsHovered)
+        {
+            state.TargetX = 0d;
+            state.TargetY = 0d;
+            UpdateQuickNicknameSurfaceAppearance(QuickNicknameBox.IsKeyboardFocusWithin);
+        }
+
+        _movingMagneticStates.Add(state);
+        StartMagneticRenderLoop();
+    }
+
+    private void UpdateQuickNicknameSurfaceAppearance(bool highlighted)
+    {
+        if (QuickNicknameSurface is null)
+            return;
+
+        var accent = GetEffectiveAccentColor();
+        QuickNicknameSurface.BorderBrush = new SolidColorBrush(
+            highlighted ? accent : Color.FromRgb(112, 112, 112));
+        QuickNicknameSurface.Background = new SolidColorBrush(
+            highlighted ? Color.FromRgb(54, 54, 54) : Color.FromRgb(41, 41, 41));
+
+        if (QuickNicknameSurface.Effect is DropShadowEffect glow)
+        {
+            glow.Color = accent;
+            glow.Opacity = highlighted ? 0.52d : 0.12d;
+            glow.BlurRadius = highlighted ? 22d : 15d;
+        }
     }
 
     private void AttachMagneticComboBox(ComboBox comboBox)

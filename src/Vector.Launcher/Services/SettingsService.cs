@@ -49,9 +49,9 @@ public sealed class SettingsService
             settings.WallpaperZoomPercent = Math.Clamp(settings.WallpaperZoomPercent, 100, 180);
             settings.WallpaperOffsetXPercent = Math.Clamp(settings.WallpaperOffsetXPercent, -100, 100);
             settings.WallpaperOffsetYPercent = Math.Clamp(settings.WallpaperOffsetYPercent, -100, 100);
-            settings.TabOpacityPercent = Math.Clamp(settings.TabOpacityPercent, 25, 100);
+            settings.TabOpacityPercent = Math.Clamp(settings.TabOpacityPercent, 20, 100);
             settings.AccentIntensityPercent = Math.Clamp(settings.AccentIntensityPercent, 0, 150);
-            settings.ThemePreset = settings.ThemePreset is "Graphite" or "Ice" or "Violet" or "Emerald" or "Amber"
+            settings.ThemePreset = settings.ThemePreset is "Graphite" or "Ice" or "Violet" or "Emerald" or "Amber" or "Rose" or "Ocean"
                 ? settings.ThemePreset
                 : "Graphite";
             settings.MusicVolumePercent = Math.Clamp(settings.MusicVolumePercent, 0, 30);
