@@ -72,6 +72,8 @@ public partial class MainWindow : Window
     private Point _drawerTargetCenter;
     private Size _drawerSourceSize;
     private Size _drawerLiquidDropSize;
+    private const double DrawerOpenSpeedFactor = 1.1d;
+
     private Size _drawerTargetSize;
     private Point _drawerMorphFromCenter;
     private Point _drawerMorphToCenter;
@@ -352,11 +354,13 @@ public partial class MainWindow : Window
             WallpaperOffsetXSlider.Value = Math.Clamp(_settings.WallpaperOffsetXPercent, -100, 100);
             WallpaperOffsetYSlider.Value = Math.Clamp(_settings.WallpaperOffsetYPercent, -100, 100);
             TabOpacitySlider.Value = Math.Clamp(_settings.TabOpacityPercent, 20, 100);
+            DrawerBackgroundOpacitySlider.Value = Math.Clamp(_settings.DrawerBackgroundOpacityPercent, 55, 100);
             AccentIntensitySlider.Value = Math.Clamp(_settings.AccentIntensityPercent, 0, 150);
             UpdateWallpaperEffectLabels();
             UpdateWallpaperCropLabels();
             ApplyThemePreset(_settings.ThemePreset);
             ApplyTopNavigationAppearance();
+            ApplyDrawerBackgroundAppearance();
             ApplyWallpaperCropTransform();
             FullscreenCheckBox.IsChecked = _settings.IsFullscreen;
 
@@ -573,8 +577,8 @@ public partial class MainWindow : Window
             Math.Max(1d, sourceButton.ActualHeight));
 
         _drawerTargetSize = new Size(
-            Math.Min(590d, Math.Max(1d, DrawerCanvas.ActualWidth - 68d)),
-            Math.Min(690d, Math.Max(1d, DrawerCanvas.ActualHeight - 48d)));
+            Math.Min(760d, Math.Max(1d, DrawerCanvas.ActualWidth - 68d)),
+            Math.Min(620d, Math.Max(1d, DrawerCanvas.ActualHeight - 48d)));
         _drawerTargetCenter = new Point(
             DrawerCanvas.ActualWidth / 2d,
             DrawerCanvas.ActualHeight / 2d);
@@ -620,30 +624,20 @@ public partial class MainWindow : Window
 
         _mainScreenBlur.BeginAnimation(
             BlurEffect.RadiusProperty,
-            new DoubleAnimation(0d, 17d, TimeSpan.FromMilliseconds(520d))
+            new DoubleAnimation(0d, 17d, GetDrawerOpenDuration(520d))
             {
                 EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
             });
 
-
-        var spring = new BackEase
-        {
-            EasingMode = EasingMode.EaseOut,
-            Amplitude = 0.055d
-        };
         var expandX = new DoubleAnimation(
-            _drawerSourceScaleX, 1d, TimeSpan.FromMilliseconds(625d))
+            _drawerSourceScaleX, 1d, GetDrawerOpenDuration(625d))
         {
-            EasingFunction = spring
+            EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
         };
         var expandY = new DoubleAnimation(
-            _drawerSourceScaleY, 1d, TimeSpan.FromMilliseconds(625d))
+            _drawerSourceScaleY, 1d, GetDrawerOpenDuration(625d))
         {
-            EasingFunction = new BackEase
-            {
-                EasingMode = EasingMode.EaseOut,
-                Amplitude = 0.045d
-            }
+            EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
         };
         expandY.Completed += DrawerOpenAnimation_Completed;
 
@@ -651,22 +645,22 @@ public partial class MainWindow : Window
         _drawerHostScale.BeginAnimation(ScaleTransform.ScaleYProperty, expandY);
         _drawerHostTranslation.BeginAnimation(
             TranslateTransform.XProperty,
-            new DoubleAnimation(_drawerHostTranslation.X, 0d, TimeSpan.FromMilliseconds(625d))
+            new DoubleAnimation(_drawerHostTranslation.X, 0d, GetDrawerOpenDuration(625d))
             {
                 EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
             });
         _drawerHostTranslation.BeginAnimation(
             TranslateTransform.YProperty,
-            new DoubleAnimation(_drawerHostTranslation.Y, 0d, TimeSpan.FromMilliseconds(625d))
+            new DoubleAnimation(_drawerHostTranslation.Y, 0d, GetDrawerOpenDuration(625d))
             {
                 EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
             });
 
         DrawerPanelContent.BeginAnimation(
             OpacityProperty,
-            new DoubleAnimation(0d, 1d, TimeSpan.FromMilliseconds(250d))
+            new DoubleAnimation(0d, 1d, GetDrawerOpenDuration(250d))
             {
-                BeginTime = TimeSpan.FromMilliseconds(135d),
+                BeginTime = GetDrawerOpenDuration(135d),
                 EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
             });
 
@@ -678,7 +672,7 @@ public partial class MainWindow : Window
             if (_activeDrawerPanel is ScrollViewer scrollViewer)
                 scrollViewer.ScrollToTop();
 
-            AnimatePanelIn(_activeDrawerPanel, TimeSpan.FromMilliseconds(175d));
+            AnimatePanelIn(_activeDrawerPanel, GetDrawerOpenDuration(175d));
         }
     }
 
@@ -893,6 +887,34 @@ public partial class MainWindow : Window
         }
     }
 
+    private void DrawerBackgroundOpacitySlider_ValueChanged(
+        object sender,
+        RoutedPropertyChangedEventArgs<double> e)
+    {
+        if (DrawerBackgroundOpacityValueText is null)
+            return;
+
+        DrawerBackgroundOpacityValueText.Text = $"{DrawerBackgroundOpacitySlider.Value:0}%";
+        if (!_isApplyingSettings && IsLoaded)
+        {
+            ApplyDrawerBackgroundAppearance();
+            ScheduleAppearanceSave();
+        }
+    }
+
+    private void ApplyDrawerBackgroundAppearance()
+    {
+        if (DrawerPanel is null || DrawerBackgroundOpacitySlider is null)
+            return;
+
+        var opacityPercent = Math.Clamp(
+            (int)Math.Round(DrawerBackgroundOpacitySlider.Value),
+            55,
+            100);
+        var alpha = (byte)Math.Round(opacityPercent * 255d / 100d);
+        DrawerPanel.Background = new SolidColorBrush(Color.FromArgb(alpha, 24, 24, 24));
+    }
+
     private void AccentIntensitySlider_ValueChanged(
         object sender,
         RoutedPropertyChangedEventArgs<double> e)
@@ -948,24 +970,25 @@ public partial class MainWindow : Window
         return transform;
     }
 
+    private static TimeSpan GetDrawerOpenDuration(double baseMilliseconds) =>
+        TimeSpan.FromMilliseconds(baseMilliseconds / DrawerOpenSpeedFactor);
+
     private static void AnimatePanelIn(FrameworkElement panel, TimeSpan beginTime = default)
     {
-        var ease = new CubicEase { EasingMode = EasingMode.EaseOut };
-
         panel.BeginAnimation(
             OpacityProperty,
-            new DoubleAnimation(1d, TimeSpan.FromMilliseconds(285d))
+            new DoubleAnimation(1d, GetDrawerOpenDuration(285d))
             {
                 BeginTime = beginTime,
-                EasingFunction = ease
+                EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
             });
 
         GetPanelTransform(panel).BeginAnimation(
             TranslateTransform.YProperty,
-            new DoubleAnimation(0d, TimeSpan.FromMilliseconds(345d))
+            new DoubleAnimation(0d, GetDrawerOpenDuration(345d))
             {
                 BeginTime = beginTime,
-                EasingFunction = ease
+                EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
             });
     }
 
@@ -2363,6 +2386,7 @@ public partial class MainWindow : Window
             _settings.WallpaperOffsetXPercent = (int)Math.Round(WallpaperOffsetXSlider.Value);
             _settings.WallpaperOffsetYPercent = (int)Math.Round(WallpaperOffsetYSlider.Value);
             _settings.TabOpacityPercent = (int)Math.Round(TabOpacitySlider.Value);
+            _settings.DrawerBackgroundOpacityPercent = (int)Math.Round(DrawerBackgroundOpacitySlider.Value);
             _settings.AccentIntensityPercent = (int)Math.Round(AccentIntensitySlider.Value);
             _settings.AmbientMusicEnabled = AmbientMusicCheckBox.IsChecked == true;
             _settings.MusicVolumePercent = (int)Math.Round(MusicVolumeSlider.Value);
@@ -3462,15 +3486,15 @@ public partial class MainWindow : Window
 
         var accent = GetEffectiveAccentColor();
         QuickNicknameSurface.BorderBrush = new SolidColorBrush(
-            highlighted ? accent : Color.FromRgb(112, 112, 112));
+            highlighted ? accent : Color.FromRgb(82, 82, 82));
         QuickNicknameSurface.Background = new SolidColorBrush(
-            highlighted ? Color.FromRgb(54, 54, 54) : Color.FromRgb(41, 41, 41));
+            highlighted ? Color.FromRgb(42, 42, 42) : Color.FromRgb(32, 32, 32));
 
         if (QuickNicknameSurface.Effect is DropShadowEffect glow)
         {
             glow.Color = accent;
-            glow.Opacity = highlighted ? 0.52d : 0.12d;
-            glow.BlurRadius = highlighted ? 22d : 15d;
+            glow.Opacity = highlighted ? 0.48d : 0.08d;
+            glow.BlurRadius = highlighted ? 20d : 13d;
         }
     }
 
