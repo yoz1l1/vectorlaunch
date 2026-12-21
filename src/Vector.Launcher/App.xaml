@@ -19,8 +19,14 @@
         <SolidColorBrush x:Key="SidebarBrush" Color="{StaticResource SidebarColor}" />
         <SolidColorBrush x:Key="PanelBrush" Color="{StaticResource PanelColor}" />
         <SolidColorBrush x:Key="CardBrush" Color="{StaticResource CardColor}" />
-        <SolidColorBrush x:Key="AccentBrush" Color="{StaticResource AccentColor}" />
-        <SolidColorBrush x:Key="AccentHoverBrush" Color="{StaticResource AccentHoverColor}" />
+        <LinearGradientBrush x:Key="AccentBrush" StartPoint="0,0.5" EndPoint="1,0.5">
+            <GradientStop Color="{StaticResource AccentColor}" Offset="0" />
+            <GradientStop Color="{StaticResource AccentColor}" Offset="1" />
+        </LinearGradientBrush>
+        <LinearGradientBrush x:Key="AccentHoverBrush" StartPoint="0,0.5" EndPoint="1,0.5">
+            <GradientStop Color="{StaticResource AccentHoverColor}" Offset="0" />
+            <GradientStop Color="{StaticResource AccentHoverColor}" Offset="1" />
+        </LinearGradientBrush>
         <SolidColorBrush x:Key="TextBrush" Color="{StaticResource TextColor}" />
         <SolidColorBrush x:Key="MutedBrush" Color="{StaticResource MutedColor}" />
         <SolidColorBrush x:Key="BorderBrush" Color="{StaticResource BorderColor}" />
