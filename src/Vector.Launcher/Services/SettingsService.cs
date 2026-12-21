@@ -55,7 +55,9 @@ public sealed class SettingsService
             settings.ThemePreset = settings.ThemePreset is "Graphite" or "Ice" or "Violet" or "Emerald" or "Amber" or "Rose" or "Ocean"
                 ? settings.ThemePreset
                 : "Graphite";
-            settings.MusicVolumePercent = Math.Clamp(settings.MusicVolumePercent, 0, 30);
+            settings.ButtonSoundPreset = settings.ButtonSoundPreset is "SoftTouch" or "Glass" or "Pixel" or "Muted"
+                ? settings.ButtonSoundPreset
+                : "SoftTouch";
             settings.SelectedLoader = settings.SelectedLoader is "Vanilla" or "Fabric" or "Forge" or "NeoForge" or "Quilt"
                 ? settings.SelectedLoader
                 : "Vanilla";

@@ -36,6 +36,7 @@ public partial class MainWindow : Window
     private readonly ObservableCollection<MinecraftVersion> _releaseVersions = [];
     private readonly ObservableCollection<LocalModpack> _localModpacks = [];
     private readonly Dictionary<FrameworkElement, MagneticButtonState> _magneticStates = [];
+    private readonly HashSet<Button> _buttonAudioAttached = [];
     private readonly HashSet<MagneticButtonState> _movingMagneticStates = [];
     private readonly Dictionary<ScrollViewer, double> _smoothScrollTargets = [];
     private bool _smoothScrollSubscribed;
@@ -48,11 +49,12 @@ public partial class MainWindow : Window
     private readonly LocalModpackService _modpackService = new();
     private readonly VectorAssistantService _assistantService = new();
     private readonly QwenAgentService _qwenAgent = new();
-    private AmbientAudioService? _audioService;
+    private ButtonSoundService? _buttonSoundService;
 
     private LauncherSettings _settings = new();
     private string _draftThemePreset = "Graphite";
     private string _draftWallpaperPath = string.Empty;
+    private string _draftButtonSoundPreset = "SoftTouch";
     private bool _isApplyingSettings;
     private bool _isDrawerOpen;
     private bool _isInstallingProfile;
@@ -75,7 +77,7 @@ public partial class MainWindow : Window
     private Point _drawerTargetCenter;
     private Size _drawerSourceSize;
     private Size _drawerLiquidDropSize;
-    private const double DrawerOpenSpeedFactor = 1.584d;
+    private const double DrawerOpenSpeedFactor = 1.9008d;
 
     private Size _drawerTargetSize;
     private Point _drawerMorphFromCenter;
@@ -96,7 +98,6 @@ public partial class MainWindow : Window
     private bool _isSyncingLoaderSelection;
     private bool _isShuttingDown;
     private long _cursorLastMoveTimestamp;
-    private long _lastTabHoverSoundTimestamp;
     private SoundPlayer? _shutdownSoundPlayer;
     private MemoryStream? _shutdownSoundStream;
     private bool _cursorGlowNeedsRendering;
@@ -167,11 +168,11 @@ public partial class MainWindow : Window
         try
         {
             // Preload click audio even when background music is disabled.
-            _audioService = new AmbientAudioService();
+            _buttonSoundService = new ButtonSoundService();
         }
         catch (Exception ex)
         {
-            StartupLog.Write("Не удалось подготовить звук нажатий.", ex);
+            StartupLog.Write("Не удалось подготовить звуки интерфейса.", ex);
         }
 
         MainVersionCombo.ItemsSource = _releaseVersions;
@@ -189,7 +190,7 @@ public partial class MainWindow : Window
                 CompositionTarget.Rendering -= SmoothScroll_Rendering;
             _smoothScrollTargets.Clear();
 
-            _audioService?.Dispose();
+            _buttonSoundService?.Dispose();
             _shutdownSoundPlayer?.Stop();
             _shutdownSoundPlayer?.Dispose();
             _shutdownSoundStream?.Dispose();
@@ -222,7 +223,6 @@ public partial class MainWindow : Window
 
         _ = LoadVersionsAsync();
         _ = RefreshModpacksAsync();
-        _ = StartAmbientMusicSafelyAsync();
     }
 
     private void DrawerScrollViewer_PreviewMouseWheel(object sender, MouseWheelEventArgs e)
@@ -315,26 +315,6 @@ public partial class MainWindow : Window
         }
     }
 
-    private async Task StartAmbientMusicSafelyAsync()
-    {
-        if (!_settings.AmbientMusicEnabled)
-            return;
-
-        try
-        {
-            _audioService ??= new AmbientAudioService();
-            await _audioService.SetMusicEnabledAsync(
-                true,
-                _settings.MusicVolumePercent / 100d);
-        }
-        catch (Exception ex)
-        {
-            StartupLog.Write("Не удалось запустить фоновую музыку.", ex);
-            if (AppearanceStatusText is not null)
-                AppearanceStatusText.Text = "Музыка недоступна, лаунчер продолжает работу.";
-        }
-    }
-
     private async Task LoadSettingsAsync()
     {
         _isApplyingSettings = true;
@@ -343,6 +323,9 @@ public partial class MainWindow : Window
         {
             _settings = await _settingsService.LoadAsync();
             _draftWallpaperPath = _settings.WallpaperPath;
+            _draftButtonSoundPreset = _settings.ButtonSoundPreset;
+            ButtonSoundPresetComboBox.SelectedValue = _draftButtonSoundPreset;
+            _buttonSoundService?.SetPressPreset(_draftButtonSoundPreset);
 
             QuickNicknameBox.Text = _settings.PlayerNickname;
             RamSlider.Value = Math.Clamp(_settings.MaximumRamMb, 1024, 16384);
@@ -370,8 +353,6 @@ public partial class MainWindow : Window
             SelectResolution(_settings.GameWidth, _settings.GameHeight);
             SelectMainLoader(_settings.SelectedLoader);
 
-            AmbientMusicCheckBox.IsChecked = _settings.AmbientMusicEnabled;
-            MusicVolumeSlider.Value = Math.Clamp(_settings.MusicVolumePercent, 0, 30);
 
             WallpaperPathText.Text = string.IsNullOrWhiteSpace(_settings.WallpaperPath)
                 ? "Стандартный фон Vector"
@@ -382,7 +363,6 @@ public partial class MainWindow : Window
             UpdateRamLabel();
             UpdateResolutionLabel();
             UpdateDimLabel();
-            UpdateMusicVolumeLabel();
         }
         catch (Exception ex)
         {
@@ -632,18 +612,18 @@ public partial class MainWindow : Window
             BlurEffect.RadiusProperty,
             new DoubleAnimation(0d, 17d, GetDrawerOpenDuration(520d))
             {
-                EasingFunction = new QuinticEase { EasingMode = EasingMode.EaseOut }
+                EasingFunction = new QuinticEase { EasingMode = EasingMode.EaseInOut }
             });
 
         var expandX = new DoubleAnimation(
             _drawerSourceScaleX, 1d, GetDrawerOpenDuration(625d))
         {
-            EasingFunction = new QuinticEase { EasingMode = EasingMode.EaseOut }
+            EasingFunction = new QuinticEase { EasingMode = EasingMode.EaseInOut }
         };
         var expandY = new DoubleAnimation(
             _drawerSourceScaleY, 1d, GetDrawerOpenDuration(625d))
         {
-            EasingFunction = new QuinticEase { EasingMode = EasingMode.EaseOut }
+            EasingFunction = new QuinticEase { EasingMode = EasingMode.EaseInOut }
         };
         expandY.Completed += DrawerOpenAnimation_Completed;
 
@@ -653,13 +633,13 @@ public partial class MainWindow : Window
             TranslateTransform.XProperty,
             new DoubleAnimation(_drawerHostTranslation.X, 0d, GetDrawerOpenDuration(625d))
             {
-                EasingFunction = new QuinticEase { EasingMode = EasingMode.EaseOut }
+                EasingFunction = new QuinticEase { EasingMode = EasingMode.EaseInOut }
             });
         _drawerHostTranslation.BeginAnimation(
             TranslateTransform.YProperty,
             new DoubleAnimation(_drawerHostTranslation.Y, 0d, GetDrawerOpenDuration(625d))
             {
-                EasingFunction = new QuinticEase { EasingMode = EasingMode.EaseOut }
+                EasingFunction = new QuinticEase { EasingMode = EasingMode.EaseInOut }
             });
 
         DrawerPanelContent.BeginAnimation(
@@ -667,7 +647,7 @@ public partial class MainWindow : Window
             new DoubleAnimation(0d, 1d, GetDrawerOpenDuration(250d))
             {
                 BeginTime = GetDrawerOpenDuration(135d),
-                EasingFunction = new QuinticEase { EasingMode = EasingMode.EaseOut }
+                EasingFunction = new QuinticEase { EasingMode = EasingMode.EaseInOut }
             });
 
         if (_activeDrawerPanel is not null)
@@ -976,7 +956,7 @@ public partial class MainWindow : Window
             new DoubleAnimation(1d, GetDrawerOpenDuration(285d))
             {
                 BeginTime = beginTime,
-                EasingFunction = new QuinticEase { EasingMode = EasingMode.EaseOut }
+                EasingFunction = new QuinticEase { EasingMode = EasingMode.EaseInOut }
             });
 
         GetPanelTransform(panel).BeginAnimation(
@@ -984,13 +964,12 @@ public partial class MainWindow : Window
             new DoubleAnimation(0d, GetDrawerOpenDuration(345d))
             {
                 BeginTime = beginTime,
-                EasingFunction = new QuinticEase { EasingMode = EasingMode.EaseOut }
+                EasingFunction = new QuinticEase { EasingMode = EasingMode.EaseInOut }
             });
     }
 
     private void CloseDrawer_Click(object sender, RoutedEventArgs e)
     {
-        _audioService?.PlayClick();
         CloseDrawer();
     }
 
@@ -1646,64 +1625,6 @@ public partial class MainWindow : Window
     {
         if (DimValueText is not null)
             DimValueText.Text = $"{BackgroundDimSlider.Value:0}%";
-    }
-
-    private void MusicVolumeSlider_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
-    {
-        if (MusicVolumeText is null)
-            return;
-
-        UpdateMusicVolumeLabel();
-        if (!_isApplyingSettings)
-        {
-            _audioService?.SetMusicVolume(MusicVolumeSlider.Value / 100d);
-            MarkAppearanceDirty();
-        }
-    }
-
-    private void UpdateMusicVolumeLabel()
-    {
-        if (MusicVolumeText is not null)
-            MusicVolumeText.Text = $"{MusicVolumeSlider.Value:0}%";
-    }
-
-    private async void AmbientMusic_Changed(object sender, RoutedEventArgs e)
-    {
-        if (!IsLoaded ||
-            _isApplyingSettings ||
-            AmbientMusicCheckBox is null ||
-            MusicVolumeSlider is null ||
-            AppearanceStatusText is null)
-        {
-            return;
-        }
-
-        var isEnabled = AmbientMusicCheckBox.IsChecked == true;
-        var volumePercent = (int)Math.Round(MusicVolumeSlider.Value);
-
-        try
-        {
-            if (isEnabled)
-            {
-                _audioService ??= new AmbientAudioService();
-                await _audioService.SetMusicEnabledAsync(
-                    true,
-                    volumePercent / 100d);
-            }
-            else if (_audioService is not null)
-            {
-                await _audioService.SetMusicEnabledAsync(
-                    false,
-                    volumePercent / 100d);
-            }
-
-            MarkAppearanceDirty();
-        }
-        catch (Exception ex)
-        {
-            AppearanceStatusText.Text = "Не удалось изменить музыку: " + ex.Message;
-            StartupLog.Write("Не удалось изменить настройку фоновой музыки.", ex);
-        }
     }
 
     private async Task<bool> SaveProfileSettingsAsync()
@@ -2379,6 +2300,28 @@ public partial class MainWindow : Window
         double Vignette,
         double Saturation);
 
+    private void ButtonSoundPresetComboBox_SelectionChanged(
+        object sender,
+        SelectionChangedEventArgs e)
+    {
+        if (!IsLoaded ||
+            _isApplyingSettings ||
+            ButtonSoundPresetComboBox.SelectedValue is not string preset)
+        {
+            return;
+        }
+
+        _draftButtonSoundPreset = preset;
+        _buttonSoundService?.SetPressPreset(preset);
+        MarkAppearanceDirty();
+    }
+
+    private void ButtonSoundPreview_Click(object sender, RoutedEventArgs e)
+    {
+        ButtonSoundPreviewStatusText.Text =
+            "Проверка: выбранный звук воспроизводится при нажатии на эту кнопку.";
+    }
+
     private async void SaveAppearance_Click(object sender, RoutedEventArgs e)
     {
         if (sender is Button button)
@@ -2420,8 +2363,7 @@ public partial class MainWindow : Window
             updatedSettings.TabOpacityPercent = (int)Math.Round(TabOpacitySlider.Value);
             updatedSettings.DrawerBackgroundOpacityPercent = (int)Math.Round(DrawerBackgroundOpacitySlider.Value);
             updatedSettings.AccentIntensityPercent = (int)Math.Round(AccentIntensitySlider.Value);
-            updatedSettings.AmbientMusicEnabled = AmbientMusicCheckBox.IsChecked == true;
-            updatedSettings.MusicVolumePercent = (int)Math.Round(MusicVolumeSlider.Value);
+            updatedSettings.ButtonSoundPreset = _draftButtonSoundPreset;
 
             await _settingsService.SaveAsync(updatedSettings);
             CopyAppearanceSettings(updatedSettings, _settings);
@@ -2453,8 +2395,7 @@ public partial class MainWindow : Window
         target.TabOpacityPercent = source.TabOpacityPercent;
         target.DrawerBackgroundOpacityPercent = source.DrawerBackgroundOpacityPercent;
         target.AccentIntensityPercent = source.AccentIntensityPercent;
-        target.AmbientMusicEnabled = source.AmbientMusicEnabled;
-        target.MusicVolumePercent = source.MusicVolumePercent;
+        target.ButtonSoundPreset = source.ButtonSoundPreset;
     }
 
     private bool _isSyncingQuickModpackSelection;
@@ -3354,7 +3295,10 @@ public partial class MainWindow : Window
     private void MagneticButton_Loaded(object sender, RoutedEventArgs e)
     {
         if (sender is Button button)
+        {
+            AttachButtonAudio(button);
             AttachMagneticButton(button);
+        }
     }
 
     private bool IsInsideDrawerOverlay(DependencyObject element)
@@ -3371,10 +3315,47 @@ public partial class MainWindow : Window
         return false;
     }
 
+    private void AttachButtonAudio(Button button)
+    {
+        if (!_buttonAudioAttached.Add(button))
+            return;
+
+        // These handlers run directly in WPF's input event dispatch: no timer,
+        // debounce, animation-completion wait, or queued UI work is inserted.
+        button.MouseEnter += ButtonAudio_MouseEnter;
+        button.PreviewMouseLeftButtonDown += ButtonAudio_MouseDown;
+        button.PreviewKeyDown += ButtonAudio_PreviewKeyDown;
+    }
+
+    private void ButtonAudio_MouseEnter(object sender, MouseEventArgs e)
+    {
+        if (sender is Button button && button.IsEnabled)
+            _buttonSoundService?.PlayHover();
+    }
+
+    private void ButtonAudio_MouseDown(object sender, MouseButtonEventArgs e)
+    {
+        if (sender is Button button && button.IsEnabled)
+            _buttonSoundService?.PlayPress();
+    }
+
+    private void ButtonAudio_PreviewKeyDown(object sender, KeyEventArgs e)
+    {
+        if (sender is Button button &&
+            button.IsEnabled &&
+            e.Key is Key.Enter or Key.Space)
+        {
+            _buttonSoundService?.PlayPress();
+        }
+    }
+
     private void AttachMagneticEffects(DependencyObject parent)
     {
         if (parent is Button button)
+        {
+            AttachButtonAudio(button);
             AttachMagneticButton(button);
+        }
         else if (parent is ComboBox comboBox)
             AttachMagneticComboBox(comboBox);
         else if (parent is Border border &&
@@ -3423,11 +3404,6 @@ public partial class MainWindow : Window
         button.MouseLeave += MagneticButton_MouseLeave;
         button.PreviewMouseLeftButtonDown += MagneticButton_MouseDown;
         button.PreviewMouseLeftButtonUp += MagneticButton_MouseUp;
-        button.PreviewKeyDown += (_, e) =>
-        {
-            if (e.Key is Key.Enter or Key.Space)
-                _audioService?.PlayClick();
-        };
     }
 
     private void AttachMagneticSurface(Border surface)
@@ -3639,7 +3615,7 @@ public partial class MainWindow : Window
             !_magneticStates.TryGetValue(comboBox, out var state))
             return;
 
-        _audioService?.PlayClick();
+        _buttonSoundService?.PlayPress();
         state.IsPressed = true;
         state.TargetScaleX = 0.989;
         state.TargetScaleY = 0.989;
@@ -3670,31 +3646,11 @@ public partial class MainWindow : Window
         StartMagneticRenderLoop();
     }
 
-    private static bool IsTopNavigationTab(Button button) =>
-        button.Tag?.ToString() is "Profile" or "Packs" or "AI" or "Look";
-
-    private void PlayTopNavigationHover(Button button)
-    {
-        if (_isDrawerOpen || _isDrawerAnimating || !IsTopNavigationTab(button))
-            return;
-
-        var now = Stopwatch.GetTimestamp();
-        if (_lastTabHoverSoundTimestamp != 0 &&
-            Stopwatch.GetElapsedTime(_lastTabHoverSoundTimestamp, now) < TimeSpan.FromMilliseconds(125d))
-        {
-            return;
-        }
-
-        _lastTabHoverSoundTimestamp = now;
-        _audioService?.PlayHover();
-    }
-
     private void MagneticButton_MouseEnter(object sender, MouseEventArgs e)
     {
         if (sender is not Button button || !_magneticStates.TryGetValue(button, out var state))
             return;
 
-        PlayTopNavigationHover(button);
         state.IsHovered = true;
         state.IsPressed = false;
         var insideDrawer = IsInsideDrawerOverlay(button);
@@ -3793,8 +3749,6 @@ public partial class MainWindow : Window
 
     private void MagneticButton_MouseDown(object sender, MouseButtonEventArgs e)
     {
-        _audioService?.PlayClick();
-
         if (sender is not Button button || !_magneticStates.TryGetValue(button, out var state))
             return;
 
