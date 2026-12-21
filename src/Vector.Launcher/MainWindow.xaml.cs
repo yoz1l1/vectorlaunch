@@ -807,6 +807,32 @@ public partial class MainWindow : Window
         return brush;
     }
 
+    private static void SetAccentGradientStops(
+        LinearGradientBrush brush,
+        IReadOnlyList<Color> colors,
+        bool hover)
+    {
+        brush.GradientStops.Clear();
+        var sourceColors = colors.Count >= 2
+            ? colors
+            : new[] { Color.FromRgb(228, 228, 228), Color.FromRgb(228, 228, 228) };
+
+        for (var index = 0; index < sourceColors.Count; index++)
+        {
+            var color = sourceColors[index];
+            if (hover)
+            {
+                color = Color.FromRgb(
+                    (byte)Math.Min(255, color.R + 24),
+                    (byte)Math.Min(255, color.G + 24),
+                    (byte)Math.Min(255, color.B + 24));
+            }
+
+            var offset = sourceColors.Count <= 1 ? 0d : index / (double)(sourceColors.Count - 1);
+            brush.GradientStops.Add(new GradientStop(color, offset));
+        }
+    }
+
     private void RefreshAccentResources()
     {
         var effectiveAccent = GetEffectiveAccentColor();
@@ -817,8 +843,18 @@ public partial class MainWindow : Window
 
         Application.Current.Resources["AccentColor"] = effectiveAccent;
         Application.Current.Resources["AccentHoverColor"] = hoverAccent;
-        Application.Current.Resources["AccentBrush"] = CreateAccentGradientBrush();
-        Application.Current.Resources["AccentHoverBrush"] = CreateAccentGradientBrush(hover: true);
+
+        // Update the shared brushes in place so both StaticResource and DynamicResource
+        // consumers (including the main-screen buttons) receive every gradient edit.
+        if (Application.Current.Resources["AccentBrush"] is LinearGradientBrush accentBrush)
+            SetAccentGradientStops(accentBrush, _draftAccentGradientStops, hover: false);
+        else
+            Application.Current.Resources["AccentBrush"] = CreateAccentGradientBrush();
+
+        if (Application.Current.Resources["AccentHoverBrush"] is LinearGradientBrush hoverBrush)
+            SetAccentGradientStops(hoverBrush, _draftAccentGradientStops, hover: true);
+        else
+            Application.Current.Resources["AccentHoverBrush"] = CreateAccentGradientBrush(hover: true);
     }
 
 
@@ -1072,6 +1108,8 @@ public partial class MainWindow : Window
     {
         var width = Math.Max(1d, AccentHueSurface.ActualWidth);
         _accentHue = Math.Clamp(point.X / width, 0d, 1d) * 360d;
+        if (_accentSaturation < 0.05d)
+            _accentSaturation = 1d;
         SetSelectedAccentColor(HsvToColor(_accentHue, _accentSaturation, _accentValue));
     }
 
