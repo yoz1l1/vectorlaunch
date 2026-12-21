@@ -1338,8 +1338,14 @@ public partial class MainWindow : Window
         };
         entrance.Completed += (_, _) =>
         {
-            if (SaveNotificationBorder.Visibility == Visibility.Visible)
-                SaveNotificationBorder.Opacity = 1d;
+            if (SaveNotificationBorder.Visibility != Visibility.Visible)
+                return;
+
+            SaveNotificationBorder.Opacity = 1d;
+            // Keep the toast fully visible for two seconds after its entrance animation.
+            _saveNotificationTimer.Interval = TimeSpan.FromSeconds(2);
+            _saveNotificationTimer.Stop();
+            _saveNotificationTimer.Start();
         };
 
         SaveNotificationBorder.BeginAnimation(UIElement.OpacityProperty, entrance);
@@ -1350,9 +1356,6 @@ public partial class MainWindow : Window
                 FillBehavior = FillBehavior.Stop,
                 EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
             });
-
-        _saveNotificationTimer.Interval = TimeSpan.FromSeconds(2);
-        _saveNotificationTimer.Start();
     }
 
     private void SaveNotificationTimer_Tick(object? sender, EventArgs e)
@@ -2136,28 +2139,31 @@ public partial class MainWindow : Window
         if (_isInstallingProfile)
             return;
 
-        if (!await SaveProfileSettingsAsync())
-            return;
-
         if (MainVersionCombo.SelectedItem is not MinecraftVersion version)
         {
             GameSettingsStatusText.Text = "Сначала выбери версию Minecraft на главном экране.";
             return;
         }
 
+        // Creating a game profile uses the current draft values, but does not save launcher settings.
+        var loader = GetSelectedMainLoader();
+        var maximumRamMb = Math.Clamp(
+            (int)Math.Round(RamSlider.Value / 512d) * 512,
+            1024,
+            16384);
+
         _isInstallingProfile = true;
         ProfileInstallProgressBar.Value = 0;
         ProfileInstallProgressBar.IsIndeterminate = true;
-        GameSettingsStatusText.Text = $"Создаю профиль {_settings.SelectedLoader} для Minecraft {version.Id}...";
+        GameSettingsStatusText.Text = $"Создаю профиль {loader} для Minecraft {version.Id}...";
 
         try
         {
-            var loader = _settings.SelectedLoader;
             var profile = await _profileService.CreateProfileAsync(
                 version,
                 loader,
                 loaderVersion: string.Empty,
-                maximumRamMb: _settings.MaximumRamMb);
+                maximumRamMb: maximumRamMb);
 
             var progress = new Progress<GameInstallProgress>(update =>
             {
@@ -2177,14 +2183,14 @@ public partial class MainWindow : Window
             var installedId = await _gameService.InstallProfileAsync(profile, progress);
             profile.InstalledVersionId = installedId;
             profile.IsInstalled = true;
-            profile.MaximumRamMb = _settings.MaximumRamMb;
+            profile.MaximumRamMb = maximumRamMb;
 
             await _profileService.SaveAsync(profile);
 
             ProfileInstallProgressBar.IsIndeterminate = false;
             ProfileInstallProgressBar.Value = 100;
             GameSettingsStatusText.Text =
-                $"{profile.Name} установлен. Игровой запуск пока не подключён.";
+                $"{profile.Name} установлен. Настройки лаунчера не изменены.";
         }
         catch (Exception ex)
         {
