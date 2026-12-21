@@ -14,6 +14,8 @@ public sealed class AmbientAudioService : IDisposable
     private readonly string _audioDirectory;
     private readonly MemoryStream _clickStream;
     private readonly SoundPlayer _clickPlayer;
+    private readonly MemoryStream _hoverStream;
+    private readonly SoundPlayer _hoverPlayer;
     private bool _musicEnabled;
     private bool _disposed;
 
@@ -27,6 +29,10 @@ public sealed class AmbientAudioService : IDisposable
         _clickStream = CreateClickSound();
         _clickPlayer = new SoundPlayer(_clickStream);
         _clickPlayer.Load();
+
+        _hoverStream = CreateHoverSound();
+        _hoverPlayer = new SoundPlayer(_hoverStream);
+        _hoverPlayer.Load();
 
         _musicPlayer.MediaOpened += (_, _) =>
         {
@@ -83,6 +89,21 @@ public sealed class AmbientAudioService : IDisposable
         catch
         {
             // Click audio is optional and must never interrupt a button action.
+        }
+    }
+
+    public void PlayHover()
+    {
+        if (_disposed)
+            return;
+
+        try
+        {
+            _hoverPlayer.Play();
+        }
+        catch
+        {
+            // Hover audio is optional and must never interrupt pointer interaction.
         }
     }
 
@@ -168,6 +189,34 @@ public sealed class AmbientAudioService : IDisposable
         return stream;
     }
 
+    private static MemoryStream CreateHoverSound()
+    {
+        const int durationMs = 52;
+        var sampleCount = SampleRate * durationMs / 1000;
+        var stream = new MemoryStream();
+        using (var writer = new BinaryWriter(stream, Encoding.ASCII, leaveOpen: true))
+        {
+            WriteWaveHeader(writer, sampleCount, 1);
+            var phase = 0d;
+            for (var index = 0; index < sampleCount; index++)
+            {
+                var time = index / (double)SampleRate;
+                var progress = index / (double)Math.Max(1, sampleCount - 1);
+                var frequency = 920d - 210d * progress;
+                phase += 2d * Math.PI * frequency / SampleRate;
+
+                var attack = 1d - Math.Exp(-time * 950d);
+                var decay = Math.Exp(-time * 42d);
+                var tone = Math.Sin(phase) * 0.92d + Math.Sin(phase * 2d) * 0.08d;
+                var sample = Math.Clamp(tone * attack * decay * 0.035d, -1d, 1d);
+                writer.Write((short)(sample * short.MaxValue));
+            }
+        }
+
+        stream.Position = 0;
+        return stream;
+    }
+
     private static void WriteWaveHeader(string path, int sampleCount, int channels)
     {
         using var stream = new FileStream(path, FileMode.Create, FileAccess.Write, FileShare.Read);
@@ -205,5 +254,8 @@ public sealed class AmbientAudioService : IDisposable
         _clickPlayer.Stop();
         _clickPlayer.Dispose();
         _clickStream.Dispose();
+        _hoverPlayer.Stop();
+        _hoverPlayer.Dispose();
+        _hoverStream.Dispose();
     }
 }
