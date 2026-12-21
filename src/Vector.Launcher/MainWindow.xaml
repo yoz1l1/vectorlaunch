@@ -262,6 +262,14 @@
             </Setter>
         </Style>
 
+        <DataTemplate x:Key="HomeVersionItemTemplate">
+            <TextBlock Text="{Binding Id}"
+                       Foreground="#F4F4F4"
+                       FontSize="10"
+                       TextWrapping="NoWrap"
+                       TextTrimming="CharacterEllipsis" />
+        </DataTemplate>
+
         <Style x:Key="HomeComboBoxStyle" TargetType="ComboBox">
             <Setter Property="Foreground" Value="#F3F3F3" />
             <Setter Property="Background" Value="#171717" />
@@ -308,11 +316,28 @@
                                     <ControlTemplate TargetType="ToggleButton">
                                         <Border Background="Transparent" CornerRadius="18">
                                             <Grid>
-                                                <ContentPresenter Margin="11,0,29,0"
-                                                                  VerticalAlignment="Center"
-                                                                  HorizontalAlignment="Left"
-                                                                  Content="{Binding SelectionBoxItem, RelativeSource={RelativeSource AncestorType={x:Type ComboBox}}}"
-                                                                  ContentTemplate="{Binding SelectionBoxItemTemplate, RelativeSource={RelativeSource AncestorType={x:Type ComboBox}}}" />
+                                                <TextBlock Margin="11,0,29,0"
+                                                           VerticalAlignment="Center"
+                                                           HorizontalAlignment="Stretch"
+                                                           IsHitTestVisible="False">
+                                                    <TextBlock.Style>
+                                                        <Style TargetType="TextBlock">
+                                                            <Setter Property="Foreground" Value="#F4F4F4" />
+                                                            <Setter Property="FontSize" Value="10" />
+                                                            <Setter Property="TextWrapping" Value="NoWrap" />
+                                                            <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+                                                            <Setter Property="Text"
+                                                                    Value="{Binding SelectedItem.Content, RelativeSource={RelativeSource AncestorType={x:Type ComboBox}}}" />
+                                                            <Style.Triggers>
+                                                                <DataTrigger Binding="{Binding Tag, RelativeSource={RelativeSource AncestorType={x:Type ComboBox}}}"
+                                                                             Value="Version">
+                                                                    <Setter Property="Text"
+                                                                            Value="{Binding SelectedItem.Id, RelativeSource={RelativeSource AncestorType={x:Type ComboBox}}}" />
+                                                                </DataTrigger>
+                                                            </Style.Triggers>
+                                                        </Style>
+                                                    </TextBlock.Style>
+                                                </TextBlock>
                                                 <Path Data="M 0,0 L 4,4 L 8,0"
                                                       Stroke="#D8D8D8"
                                                       StrokeThickness="1.5"
@@ -527,14 +552,18 @@
                         </StackPanel>
                     </Button>
                     <Button x:Name="TopLookButton" Tag="Look"
-                            Style="{StaticResource MagneticIconButtonStyle}"
-                            Width="32" Height="32" MinHeight="32"
-                            Background="#202020" BorderBrush="#585858" Foreground="#FFFFFF"
+                            Style="{StaticResource MagneticTabButtonStyle}"
+                            Width="150" MinWidth="150" Height="36" MinHeight="36"
+                            Padding="10,6"
+                            Background="#202020" BorderBrush="#777777" Foreground="#FFFFFF"
                             Click="TopNavigation_Click" Margin="0,0,14,0"
-                            ToolTip="Персонализация">
-                        <TextBlock Text="&#xE70F;" FontFamily="Segoe MDL2 Assets" FontSize="14"
-                                   HorizontalAlignment="Center" VerticalAlignment="Center"
-                                   TextAlignment="Center" />
+                            ToolTip="Открыть настройки персонализации">
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                            <TextBlock Text="&#xE70F;" FontFamily="Segoe MDL2 Assets" FontSize="12"
+                                       Margin="0,0,7,0" VerticalAlignment="Center" />
+                            <TextBlock Text="ПЕРСОНАЛИЗАЦИЯ" FontSize="7"
+                                       VerticalAlignment="Center" />
+                        </StackPanel>
                     </Button>
                     <Button Tag="RoundWindowButton" Style="{StaticResource MagneticIconButtonStyle}"
                             Width="32" Height="32" MinWidth="32" MinHeight="32" Margin="0,0,7,0"
@@ -557,13 +586,13 @@
             <Grid Grid.Row="1" />
 
             <!-- MINECRAFT VERSION / LOADER ABOVE PLAY -->
-            <Grid Grid.Row="2" Margin="26,0,42,32">
-                <StackPanel HorizontalAlignment="Right" VerticalAlignment="Bottom" Width="346">
+            <Grid Grid.Row="2" Margin="26,0,24,32">
+                <StackPanel HorizontalAlignment="Right" VerticalAlignment="Bottom" Width="420">
                     <Grid Margin="0,0,0,5">
                         <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="144" />
-                            <ColumnDefinition Width="132" />
-                            <ColumnDefinition Width="44" />
+                            <ColumnDefinition Width="174" />
+                            <ColumnDefinition Width="162" />
+                            <ColumnDefinition Width="52" />
                         </Grid.ColumnDefinitions>
                         <TextBlock Grid.Column="0" Text="ВЕРСИЯ" FontSize="8" FontWeight="Bold"
                                    Foreground="#F0F0F0" Margin="3,0,0,0" />
@@ -572,22 +601,26 @@
                     </Grid>
                     <Grid Margin="0,0,0,10">
                         <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="144" />
-                            <ColumnDefinition Width="132" />
-                            <ColumnDefinition Width="44" />
+                            <ColumnDefinition Width="174" />
+                            <ColumnDefinition Width="162" />
+                            <ColumnDefinition Width="52" />
                         </Grid.ColumnDefinitions>
                         <ComboBox x:Name="MainVersionCombo"
                                   Grid.Column="0"
+                                  Tag="Version"
+                                  SelectedValuePath="Id"
+                                  HorizontalAlignment="Stretch"
                                   Style="{StaticResource HomeComboBoxStyle}"
+                                  ItemTemplate="{StaticResource HomeVersionItemTemplate}"
                                   ItemContainerStyle="{StaticResource HomeComboBoxItemStyle}"
-                                  DisplayMemberPath="Id"
                                   IsTextSearchEnabled="True"
                                   ToolTip="Версия Minecraft"
                                   SelectionChanged="GameVersion_SelectionChanged" />
                         <ComboBox x:Name="MainLoaderCombo"
                                   Grid.Column="1"
+                                  Tag="Loader"
                                   Margin="6,0,0,0"
-                                  Width="132"
+                                  HorizontalAlignment="Stretch"
                                   Style="{StaticResource HomeComboBoxStyle}"
                                   ItemContainerStyle="{StaticResource HomeComboBoxItemStyle}"
                                   ToolTip="Загрузчик Minecraft"
@@ -618,7 +651,7 @@
                     </Grid>
                     <Button x:Name="PlayButton" Tag="PlayOutline"
                             Style="{StaticResource MagneticPrimaryButtonStyle}"
-                            Width="346" Height="60" HorizontalAlignment="Stretch"
+                            Width="420" Height="60" HorizontalAlignment="Stretch"
                             FontSize="18" FontWeight="Bold"
                             Click="Play_Click">
                         <StackPanel Orientation="Horizontal" HorizontalAlignment="Center"
@@ -773,7 +806,9 @@
                                            Foreground="#9A9A9A" />
                                 <TextBlock Text="Твоя атмосфера" FontSize="22" FontWeight="SemiBold" Margin="0,5,0,4" />
                                 <TextBlock Text="Сделай главный экран таким, каким хочешь его видеть."
-                                           Foreground="#A4A4A4" FontSize="10" Margin="0,0,0,16" TextWrapping="Wrap" />
+                                           Foreground="#A4A4A4" FontSize="10" Margin="0,0,0,7" TextWrapping="Wrap" />
+                                <TextBlock Text="Изменения применяются сразу и автоматически сохраняются на этом компьютере."
+                                           Foreground="#BDBDBD" FontSize="9" Margin="0,0,0,14" TextWrapping="Wrap" />
 
                                 <Border Background="#191919" BorderBrush="#393939" BorderThickness="1"
                                         CornerRadius="13" Padding="13" Margin="0,0,0,16">
@@ -803,6 +838,15 @@
                                         <Slider x:Name="TabOpacitySlider" Style="{StaticResource AccentSliderStyle}"
                                                 Minimum="25" Maximum="100" Value="88"
                                                 ValueChanged="TabOpacitySlider_ValueChanged" />
+                                        <Grid Margin="0,15,0,3">
+                                            <TextBlock Text="ИНТЕНСИВНОСТЬ ЦВЕТОВОГО АКЦЕНТА" FontSize="8"
+                                                       FontWeight="Bold" Foreground="#A4A4A4" />
+                                            <TextBlock x:Name="AccentIntensityValueText" Text="100%" FontSize="10"
+                                                       Foreground="#F0F0F0" HorizontalAlignment="Right" />
+                                        </Grid>
+                                        <Slider x:Name="AccentIntensitySlider" Style="{StaticResource AccentSliderStyle}"
+                                                Minimum="0" Maximum="150" Value="100"
+                                                ValueChanged="AccentIntensitySlider_ValueChanged" />
                                     </StackPanel>
                                 </Border>
 
@@ -1014,7 +1058,7 @@
                                                    FontSize="10" Foreground="#A4A4A4" TextWrapping="Wrap" />
                                     </StackPanel>
                                 </Border>
-                                <Button Content="Сохранить оформление" Style="{StaticResource MagneticPrimaryButtonStyle}"
+                                <Button Content="Сохранить сейчас" Style="{StaticResource MagneticPrimaryButtonStyle}"
                                         Height="42" Margin="0,18,0,0" Click="SaveAppearance_Click" />
                                 <TextBlock x:Name="AppearanceStatusText" FontSize="10" Foreground="#BFBFBF"
                                            Margin="2,9,0,0" TextWrapping="Wrap" />

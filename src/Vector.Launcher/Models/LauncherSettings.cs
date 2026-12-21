@@ -64,6 +64,9 @@ public sealed class LauncherSettings
     [JsonPropertyName("tabOpacityPercent")]
     public int TabOpacityPercent { get; set; } = 88;
 
+    [JsonPropertyName("accentIntensityPercent")]
+    public int AccentIntensityPercent { get; set; } = 100;
+
     [JsonPropertyName("ambientMusicEnabled")]
     public bool AmbientMusicEnabled { get; set; } = true;
 

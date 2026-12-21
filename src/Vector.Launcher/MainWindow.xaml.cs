@@ -79,6 +79,7 @@ public partial class MainWindow : Window
     private TimeSpan _lastRenderingTime;
     private BitmapSource? _wallpaperOriginalBitmap;
     private DispatcherTimer? _wallpaperPreviewTimer;
+    private DispatcherTimer? _appearanceSaveTimer;
     private int _wallpaperPreviewVersion;
     private bool _wallpaperPreviewProcessing;
     private bool _wallpaperPreviewPending;
@@ -162,6 +163,7 @@ public partial class MainWindow : Window
             if (_drawerMorphRenderingSubscribed)
                 CompositionTarget.Rendering -= DrawerLiquidMorph_Rendering;
 
+            _appearanceSaveTimer?.Stop();
             _audioService?.Dispose();
             _shutdownSoundPlayer?.Stop();
             _shutdownSoundPlayer?.Dispose();
@@ -257,6 +259,7 @@ public partial class MainWindow : Window
 
             AmbientMusicCheckBox.IsChecked = _settings.AmbientMusicEnabled;
             MusicVolumeSlider.Value = Math.Clamp(_settings.MusicVolumePercent, 0, 30);
+            AccentIntensitySlider.Value = Math.Clamp(_settings.AccentIntensityPercent, 0, 150);
 
             WallpaperPathText.Text = string.IsNullOrWhiteSpace(_settings.WallpaperPath)
                 ? "Стандартный фон Vector"
@@ -616,10 +619,17 @@ public partial class MainWindow : Window
             var surface = selected
                 ? Color.FromArgb(alpha, 58, 58, 58)
                 : Color.FromArgb(alpha, 31, 31, 31);
+            var accentIntensity = AccentIntensitySlider is null
+                ? 1d
+                : Math.Clamp(AccentIntensitySlider.Value / 100d, 0d, 1.5d);
+            var activeAccent = Color.FromRgb(
+                (byte)Math.Clamp(Math.Round(_accentColor.R * accentIntensity), 0d, 255d),
+                (byte)Math.Clamp(Math.Round(_accentColor.G * accentIntensity), 0d, 255d),
+                (byte)Math.Clamp(Math.Round(_accentColor.B * accentIntensity), 0d, 255d));
 
             button.Background = new SolidColorBrush(surface);
             button.BorderBrush = new SolidColorBrush(
-                selected ? _accentColor : Color.FromRgb(88, 88, 88));
+                selected ? activeAccent : Color.FromRgb(88, 88, 88));
             button.Foreground = Brushes.White;
         }
     }
@@ -660,6 +670,7 @@ public partial class MainWindow : Window
         {
             _settings.ThemePreset = preset;
             ApplyThemePreset(preset);
+            ScheduleAppearanceSave();
         }
     }
 
@@ -672,7 +683,47 @@ public partial class MainWindow : Window
 
         TabOpacityValueText.Text = $"{TabOpacitySlider.Value:0}%";
         if (!_isApplyingSettings && IsLoaded)
+        {
             ApplyTopNavigationAppearance();
+            ScheduleAppearanceSave();
+        }
+    }
+
+    private void AccentIntensitySlider_ValueChanged(
+        object sender,
+        RoutedPropertyChangedEventArgs<double> e)
+    {
+        if (AccentIntensityValueText is null)
+            return;
+
+        AccentIntensityValueText.Text = $"{AccentIntensitySlider.Value:0}%";
+        if (!_isApplyingSettings && IsLoaded)
+        {
+            ApplyTopNavigationAppearance();
+            ScheduleAppearanceSave();
+        }
+    }
+
+    private void ScheduleAppearanceSave()
+    {
+        if (!IsLoaded || _isApplyingSettings || AppearanceStatusText is null)
+            return;
+
+        _appearanceSaveTimer ??= new DispatcherTimer
+        {
+            Interval = TimeSpan.FromMilliseconds(650)
+        };
+        _appearanceSaveTimer.Stop();
+        _appearanceSaveTimer.Tick -= AppearanceSaveTimer_Tick;
+        _appearanceSaveTimer.Tick += AppearanceSaveTimer_Tick;
+        AppearanceStatusText.Text = "Сохраняю изменения автоматически…";
+        _appearanceSaveTimer.Start();
+    }
+
+    private async void AppearanceSaveTimer_Tick(object? sender, EventArgs e)
+    {
+        _appearanceSaveTimer?.Stop();
+        await SaveAppearanceAsync(isAutomatic: true);
     }
 
     private static void SetPanelOffset(FrameworkElement panel, double y)
@@ -1288,6 +1339,7 @@ public partial class MainWindow : Window
 
         UpdateDimLabel();
         WallpaperShade.Opacity = BackgroundDimSlider.Value / 100d;
+        ScheduleAppearanceSave();
     }
 
     private void UpdateDimLabel()
@@ -1303,7 +1355,10 @@ public partial class MainWindow : Window
 
         UpdateMusicVolumeLabel();
         if (!_isApplyingSettings)
+        {
             _audioService?.SetMusicVolume(MusicVolumeSlider.Value / 100d);
+            ScheduleAppearanceSave();
+        }
     }
 
     private void UpdateMusicVolumeLabel()
@@ -1514,6 +1569,7 @@ public partial class MainWindow : Window
 
         UpdateWallpaperCropLabels();
         ApplyWallpaperCropTransform();
+        ScheduleAppearanceSave();
     }
 
     private void UpdateWallpaperCropLabels()
@@ -1613,7 +1669,8 @@ public partial class MainWindow : Window
 
             _settings.WallpaperPath = destination;
             WallpaperPathText.Text = Path.GetFileName(destination);
-            AppearanceStatusText.Text = "Фон установлен. Перетащи другое изображение в окно, чтобы заменить его.";
+            AppearanceStatusText.Text = "Фон установлен. Кадрирование и цветокоррекция доступны ниже.";
+            ScheduleAppearanceSave();
             }
         catch (Exception ex)
         {
@@ -1638,7 +1695,8 @@ public partial class MainWindow : Window
         EditWallpaperButton.IsEnabled = false;
         WallpaperPathText.Text = "Стандартный фон Vector";
         _settings.WallpaperPath = string.Empty;
-        AppearanceStatusText.Text = "Возвращён стандартный фон. Нажми «Сохранить оформление».";
+        AppearanceStatusText.Text = "Возвращён стандартный фон.";
+        ScheduleAppearanceSave();
     }
 
     private void WallpaperEffect_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
@@ -1659,6 +1717,8 @@ public partial class MainWindow : Window
 
         if (!_wallpaperPreviewProcessing)
             _wallpaperPreviewTimer.Start();
+
+        ScheduleAppearanceSave();
     }
 
     private void WallpaperSlider_DragStarted(object sender, MouseButtonEventArgs e)
@@ -1718,6 +1778,8 @@ public partial class MainWindow : Window
         Interlocked.Increment(ref _wallpaperPreviewVersion);
         _wallpaperPreviewPending = true;
         _wallpaperPreviewFullQualityPending = true;
+
+        ScheduleAppearanceSave();
 
         if (_wallpaperOriginalBitmap is not null)
         {
@@ -2005,6 +2067,12 @@ public partial class MainWindow : Window
 
     private async void SaveAppearance_Click(object sender, RoutedEventArgs e)
     {
+        _appearanceSaveTimer?.Stop();
+        await SaveAppearanceAsync(isAutomatic: false);
+    }
+
+    private async Task SaveAppearanceAsync(bool isAutomatic)
+    {
         try
         {
             _settings.WallpaperPath = WallpaperImage.Source is null
@@ -2024,30 +2092,19 @@ public partial class MainWindow : Window
             _settings.ThemePreset = (ThemePresetCombo.SelectedItem as ComboBoxItem)?.Tag?.ToString()
                 ?? "Graphite";
             _settings.TabOpacityPercent = (int)Math.Round(TabOpacitySlider.Value);
+            _settings.AccentIntensityPercent = (int)Math.Round(AccentIntensitySlider.Value);
             _settings.AmbientMusicEnabled = AmbientMusicCheckBox.IsChecked == true;
             _settings.MusicVolumePercent = (int)Math.Round(MusicVolumeSlider.Value);
 
             await _settingsService.SaveAsync(_settings);
-
-            if (_settings.AmbientMusicEnabled)
-            {
-                _audioService ??= new AmbientAudioService();
-                await _audioService.SetMusicEnabledAsync(
-                    true,
-                    _settings.MusicVolumePercent / 100d);
-            }
-            else if (_audioService is not null)
-            {
-                await _audioService.SetMusicEnabledAsync(
-                    false,
-                    _settings.MusicVolumePercent / 100d);
-            }
-
-            AppearanceStatusText.Text = "Оформление сохранено.";
+            AppearanceStatusText.Text = isAutomatic
+                ? "Настройки сохранены автоматически."
+                : "Оформление сохранено.";
         }
         catch (Exception ex)
         {
             AppearanceStatusText.Text = "Не удалось сохранить: " + ex.Message;
+            StartupLog.Write("Не удалось сохранить настройки персонализации.", ex);
         }
     }
 
