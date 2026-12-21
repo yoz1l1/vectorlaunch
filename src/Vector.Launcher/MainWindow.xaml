@@ -1316,7 +1316,7 @@
                                 </Border>
                                 <Border Background="#1E1E1E" BorderBrush="#414141" BorderThickness="1"
                                         CornerRadius="12" Padding="12" Margin="0,0,0,14">
-                                    <TextBlock Text="Параметры сохраняются локально и используются при подготовке игрового профиля."
+                                    <TextBlock Text="Изменения вступят в настройки лаунчера только после нажатия «Сохранить профиль». Создание профиля игры не сохраняет эти параметры."
                                                FontSize="7" Foreground="#BCBCBC" TextWrapping="Wrap" LineHeight="13" LineStackingStrategy="BlockLineHeight" />
                                 </Border>
                                 <Button Content="Сохранить профиль" Style="{StaticResource DrawerPrimaryButtonStyle}"
@@ -1432,6 +1432,8 @@
                                                 </Rectangle>
                                                 <Ellipse x:Name="AccentSpectrumSelector"
                                                          Width="18" Height="18"
+                                                         HorizontalAlignment="Left"
+                                                         VerticalAlignment="Top"
                                                          Fill="#26000000"
                                                          Stroke="#FFFFFF" StrokeThickness="2"
                                                          IsHitTestVisible="False">
@@ -1469,6 +1471,7 @@
                                                 </Border.Background>
                                             </Border>
                                             <Border x:Name="AccentHueMarker" Width="6" Height="22"
+                                                    HorizontalAlignment="Left"
                                                     Background="#33000000" BorderBrush="#FFFFFF"
                                                     BorderThickness="1.5" CornerRadius="2"
                                                     VerticalAlignment="Center"
