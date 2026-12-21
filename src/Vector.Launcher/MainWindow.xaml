@@ -898,12 +898,12 @@
                 </Grid.ColumnDefinitions>
                 <Border x:Name="QuickNicknameSurface" Tag="MagneticNicknameField"
                         Grid.Column="0" Height="52"
-                        Background="#292929" BorderBrush="#777777"
+                        Background="#202020" BorderBrush="#555555"
                         BorderThickness="1" CornerRadius="20"
                         Padding="4" VerticalAlignment="Center">
                     <Border.Effect>
-                        <DropShadowEffect Color="#A8D8FF" BlurRadius="17"
-                                          ShadowDepth="0" Opacity="0.12" />
+                        <DropShadowEffect Color="#000000" BlurRadius="14"
+                                          ShadowDepth="0" Opacity="0.10" />
                     </Border.Effect>
                     <TextBox x:Name="QuickNicknameBox"
                              Style="{StaticResource QuickNicknameTextBoxStyle}"
@@ -1036,11 +1036,11 @@
                     IsHitTestVisible="False"
                     MouseLeftButtonDown="DrawerBackdrop_MouseLeftButtonDown" />
             <Canvas x:Name="DrawerCanvas" ClipToBounds="True">
-                <Grid x:Name="DrawerMotionHost" Width="590" Height="690"
+                <Grid x:Name="DrawerMotionHost" Width="760" Height="620"
                       Opacity="0" IsHitTestVisible="False">
                     <Border x:Name="DrawerPanel" CacheMode="BitmapCache"
                             Background="#F0181818" BorderBrush="#42FFFFFF" BorderThickness="1"
-                            CornerRadius="42">
+                            CornerRadius="34">
                 <Border.Effect>
                     <DropShadowEffect Color="#000000" BlurRadius="20" ShadowDepth="3" Opacity="0.38" />
                 </Border.Effect>
@@ -1087,21 +1087,32 @@
                                 </Setter>
                             </Style>
                             <Style x:Key="DrawerScrollThumbStyle" TargetType="Thumb">
-                                <Setter Property="MinHeight" Value="28" />
-                                <Setter Property="Background" Value="#414141" />
+                                <Setter Property="MinHeight" Value="34" />
+                                <Setter Property="MinWidth" Value="2" />
+                                <Setter Property="Background" Value="{DynamicResource AccentBrush}" />
+                                <Setter Property="Opacity" Value="0.82" />
                                 <Setter Property="Template">
                                     <Setter.Value>
                                         <ControlTemplate TargetType="Thumb">
                                             <Border x:Name="ScrollThumbSurface"
+                                                    Width="2.2"
+                                                    HorizontalAlignment="Center"
                                                     Background="{TemplateBinding Background}"
-                                                    CornerRadius="3"
-                                                    Margin="1,1,1,1" />
+                                                    CornerRadius="2"
+                                                    Margin="0,2">
+                                                <Border.Effect>
+                                                    <DropShadowEffect Color="#FFFFFF" BlurRadius="5"
+                                                                      ShadowDepth="0" Opacity="0.12" />
+                                                </Border.Effect>
+                                            </Border>
                                             <ControlTemplate.Triggers>
                                                 <Trigger Property="IsMouseOver" Value="True">
-                                                    <Setter TargetName="ScrollThumbSurface" Property="Background" Value="#5D5D5D" />
+                                                    <Setter TargetName="ScrollThumbSurface" Property="Width" Value="2.7" />
+                                                    <Setter TargetName="ScrollThumbSurface" Property="Opacity" Value="1" />
                                                 </Trigger>
                                                 <Trigger Property="IsDragging" Value="True">
-                                                    <Setter TargetName="ScrollThumbSurface" Property="Background" Value="#777777" />
+                                                    <Setter TargetName="ScrollThumbSurface" Property="Width" Value="3" />
+                                                    <Setter TargetName="ScrollThumbSurface" Property="Opacity" Value="1" />
                                                 </Trigger>
                                             </ControlTemplate.Triggers>
                                         </ControlTemplate>
@@ -1109,13 +1120,18 @@
                                 </Setter>
                             </Style>
                             <Style TargetType="{x:Type ScrollBar}">
-                                <Setter Property="Width" Value="3" />
+                                <Setter Property="Width" Value="4" />
                                 <Setter Property="Background" Value="Transparent" />
-                                <Setter Property="Opacity" Value="0.22" />
+                                <Setter Property="Opacity" Value="0.58" />
                                 <Setter Property="Template">
                                     <Setter.Value>
                                         <ControlTemplate TargetType="ScrollBar">
                                             <Grid Background="Transparent">
+                                                <Border Width="1"
+                                                        HorizontalAlignment="Center"
+                                                        Background="#20FFFFFF"
+                                                        CornerRadius="1"
+                                                        IsHitTestVisible="False" />
                                                 <Track x:Name="PART_Track"
                                                        IsDirectionReversed="True"
                                                        Orientation="{TemplateBinding Orientation}">
@@ -1134,7 +1150,7 @@
                                             </Grid>
                                             <ControlTemplate.Triggers>
                                                 <Trigger Property="IsMouseOver" Value="True">
-                                                    <Setter Property="Opacity" Value="0.48" />
+                                                    <Setter Property="Opacity" Value="0.94" />
                                                 </Trigger>
                                             </ControlTemplate.Triggers>
                                         </ControlTemplate>
@@ -1267,6 +1283,15 @@
                                         <Slider x:Name="TabOpacitySlider" Style="{StaticResource AccentSliderStyle}"
                                                 Minimum="20" Maximum="100" Value="88"
                                                 ValueChanged="TabOpacitySlider_ValueChanged" />
+                                        <Grid Margin="0,12,0,3">
+                                            <TextBlock Text="ПРОЗРАЧНОСТЬ ФОНА МЕНЮ" FontSize="8.5"
+                                                       FontWeight="Bold" Foreground="#A4A4A4" />
+                                            <TextBlock x:Name="DrawerBackgroundOpacityValueText" Text="94%" FontSize="7"
+                                                       Foreground="#F0F0F0" HorizontalAlignment="Right" />
+                                        </Grid>
+                                        <Slider x:Name="DrawerBackgroundOpacitySlider" Style="{StaticResource AccentSliderStyle}"
+                                                Minimum="55" Maximum="100" Value="94"
+                                                ValueChanged="DrawerBackgroundOpacitySlider_ValueChanged" />
                                         <Grid Margin="0,12,0,3">
                                             <TextBlock Text="ИНТЕНСИВНОСТЬ АКЦЕНТА" FontSize="8.5"
                                                        FontWeight="Bold" Foreground="#A4A4A4" />
@@ -1701,7 +1726,7 @@
             </Border>
                 </Grid>
                 <Path x:Name="DrawerLiquidShape"
-                      Width="590" Height="690" Stretch="Fill"
+                      Width="760" Height="620" Stretch="Fill"
                       Data="M 0.5,0 C 0.57,0.05 0.68,0.12 0.76,0.20 C 0.84,0.28 0.90,0.39 0.94,0.49 C 0.98,0.61 0.93,0.75 0.82,0.86 C 0.73,0.95 0.61,1 0.5,1 C 0.39,1 0.27,0.95 0.18,0.86 C 0.07,0.75 0.02,0.61 0.06,0.49 C 0.10,0.39 0.16,0.28 0.24,0.20 C 0.28,0.16 0.3275,0.1225 0.37375,0.08875 C 0.42,0.055 0.465,0.025 0.5,0 Z"
                       Fill="#F0181818" Stroke="#667C7C7C" StrokeThickness="1.2"
                       Opacity="0" IsHitTestVisible="False"
