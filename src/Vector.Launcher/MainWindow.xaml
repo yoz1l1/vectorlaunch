@@ -865,53 +865,53 @@
                 </Ellipse.RenderTransform>
             </Ellipse>
             <Path x:Name="CursorGlowRibbon"
-                  Stroke="#3EFFFFFF" StrokeThickness="19"
+                  Stroke="#3EFFFFFF" StrokeThickness="12.5"
                   StrokeStartLineCap="Round" StrokeEndLineCap="Round"
                   StrokeLineJoin="Round" Opacity="0" IsHitTestVisible="False">
                 <Path.Effect>
-                    <DropShadowEffect Color="#FFFFFF" BlurRadius="25"
+                    <DropShadowEffect Color="#FFFFFF" BlurRadius="18"
                                       ShadowDepth="0" Opacity="0.30" />
                 </Path.Effect>
             </Path>
-            <Ellipse x:Name="CursorGlowTrailDot0" Width="34" Height="34"
+            <Ellipse x:Name="CursorGlowTrailDot0" Width="27.2" Height="27.2"
                      Style="{StaticResource CursorGlowTrailDotStyle}" Opacity="0" />
-            <Ellipse x:Name="CursorGlowTrailDot1" Width="33" Height="33"
+            <Ellipse x:Name="CursorGlowTrailDot1" Width="26.4" Height="26.4"
                      Style="{StaticResource CursorGlowTrailDotStyle}" Opacity="0" />
-            <Ellipse x:Name="CursorGlowTrailDot2" Width="32" Height="32"
+            <Ellipse x:Name="CursorGlowTrailDot2" Width="25.6" Height="25.6"
                      Style="{StaticResource CursorGlowTrailDotStyle}" Opacity="0" />
-            <Ellipse x:Name="CursorGlowTrailDot3" Width="31" Height="31"
+            <Ellipse x:Name="CursorGlowTrailDot3" Width="24.8" Height="24.8"
                      Style="{StaticResource CursorGlowTrailDotStyle}" Opacity="0" />
-            <Ellipse x:Name="CursorGlowTrailDot4" Width="30" Height="30"
+            <Ellipse x:Name="CursorGlowTrailDot4" Width="24.0" Height="24.0"
                      Style="{StaticResource CursorGlowTrailDotStyle}" Opacity="0" />
-            <Ellipse x:Name="CursorGlowTrailDot5" Width="29" Height="29"
+            <Ellipse x:Name="CursorGlowTrailDot5" Width="23.2" Height="23.2"
                      Style="{StaticResource CursorGlowTrailDotStyle}" Opacity="0" />
-            <Ellipse x:Name="CursorGlowTrailDot6" Width="28" Height="28"
+            <Ellipse x:Name="CursorGlowTrailDot6" Width="22.4" Height="22.4"
                      Style="{StaticResource CursorGlowTrailDotStyle}" Opacity="0" />
-            <Ellipse x:Name="CursorGlowTrailDot7" Width="27" Height="27"
+            <Ellipse x:Name="CursorGlowTrailDot7" Width="21.6" Height="21.6"
                      Style="{StaticResource CursorGlowTrailDotStyle}" Opacity="0" />
-            <Ellipse x:Name="CursorGlowTrailDot8" Width="26" Height="26"
+            <Ellipse x:Name="CursorGlowTrailDot8" Width="20.8" Height="20.8"
                      Style="{StaticResource CursorGlowTrailDotStyle}" Opacity="0" />
-            <Ellipse x:Name="CursorGlowTrailDot9" Width="25" Height="25"
+            <Ellipse x:Name="CursorGlowTrailDot9" Width="20.0" Height="20.0"
                      Style="{StaticResource CursorGlowTrailDotStyle}" Opacity="0" />
-            <Ellipse x:Name="CursorGlowTrailDot10" Width="24" Height="24"
+            <Ellipse x:Name="CursorGlowTrailDot10" Width="19.2" Height="19.2"
                      Style="{StaticResource CursorGlowTrailDotStyle}" Opacity="0" />
-            <Ellipse x:Name="CursorGlowTrailDot11" Width="23" Height="23"
+            <Ellipse x:Name="CursorGlowTrailDot11" Width="18.4" Height="18.4"
                      Style="{StaticResource CursorGlowTrailDotStyle}" Opacity="0" />
-            <Ellipse x:Name="CursorGlowTrailDot12" Width="22" Height="22"
+            <Ellipse x:Name="CursorGlowTrailDot12" Width="17.6" Height="17.6"
                      Style="{StaticResource CursorGlowTrailDotStyle}" Opacity="0" />
-            <Ellipse x:Name="CursorGlowTrailDot13" Width="21" Height="21"
+            <Ellipse x:Name="CursorGlowTrailDot13" Width="16.8" Height="16.8"
                      Style="{StaticResource CursorGlowTrailDotStyle}" Opacity="0" />
-            <Ellipse x:Name="CursorGlowTrailDot14" Width="20" Height="20"
+            <Ellipse x:Name="CursorGlowTrailDot14" Width="16.0" Height="16.0"
                      Style="{StaticResource CursorGlowTrailDotStyle}" Opacity="0" />
-            <Ellipse x:Name="CursorGlowTrailDot15" Width="19" Height="19"
+            <Ellipse x:Name="CursorGlowTrailDot15" Width="15.2" Height="15.2"
                      Style="{StaticResource CursorGlowTrailDotStyle}" Opacity="0" />
-            <Ellipse x:Name="CursorGlowTrailDot16" Width="18" Height="18"
+            <Ellipse x:Name="CursorGlowTrailDot16" Width="14.4" Height="14.4"
                      Style="{StaticResource CursorGlowTrailDotStyle}" Opacity="0" />
-            <Ellipse x:Name="CursorGlowTrailDot17" Width="17" Height="17"
+            <Ellipse x:Name="CursorGlowTrailDot17" Width="13.6" Height="13.6"
                      Style="{StaticResource CursorGlowTrailDotStyle}" Opacity="0" />
-            <Ellipse x:Name="CursorGlowTrailDot18" Width="16" Height="16"
+            <Ellipse x:Name="CursorGlowTrailDot18" Width="12.8" Height="12.8"
                      Style="{StaticResource CursorGlowTrailDotStyle}" Opacity="0" />
-            <Ellipse x:Name="CursorGlowTrailDot19" Width="15" Height="15"
+            <Ellipse x:Name="CursorGlowTrailDot19" Width="12.0" Height="12.0"
                      Style="{StaticResource CursorGlowTrailDotStyle}" Opacity="0" />
             <Ellipse x:Name="CursorGlowHalo" Width="62" Height="62" Opacity="0.84">
                 <Ellipse.Fill>
@@ -940,5 +940,10 @@
                 </Ellipse.Effect>
             </Ellipse>
         </Canvas>
+        <Border x:Name="ShutdownOverlay"
+                Panel.ZIndex="1000"
+                Background="#FF000000"
+                Opacity="0"
+                IsHitTestVisible="False" />
     </Grid>
 </Window>

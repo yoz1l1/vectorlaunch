@@ -1,5 +1,8 @@
+using System.Buffers.Binary;
 using System.Collections.ObjectModel;
 using System.Diagnostics;
+using System.Media;
+using System.Text;
 using System.IO;
 using System.Net.Http;
 using System.Windows;
@@ -79,10 +82,14 @@ public partial class MainWindow : Window
     private bool _wallpaperPreviewPending;
     private bool _wallpaperPreviewFullQualityPending;
     private bool _isSyncingVersionSelection;
+    private bool _isShuttingDown;
+    private long _cursorLastMoveTimestamp;
+    private SoundPlayer? _shutdownSoundPlayer;
+    private MemoryStream? _shutdownSoundStream;
     private bool _cursorGlowNeedsRendering;
     private bool _cursorGlowInitialized;
     private const int CursorTrailHistoryCapacity = 72;
-    private const double CursorTrailDotSpacing = 6.5d;
+    private const double CursorTrailDotSpacing = 7d;
     private const double CursorTrailRibbonLength = 150d;
     private const double CursorTrailRibbonPointSpacing = 5d;
 
@@ -152,6 +159,9 @@ public partial class MainWindow : Window
                 CompositionTarget.Rendering -= DrawerLiquidMorph_Rendering;
 
             _audioService?.Dispose();
+            _shutdownSoundPlayer?.Stop();
+            _shutdownSoundPlayer?.Dispose();
+            _shutdownSoundStream?.Dispose();
         };
     }
 
@@ -506,7 +516,7 @@ public partial class MainWindow : Window
             toSize: _drawerTargetSize,
             fromRotation: 0,
             toRotation: 0,
-            duration: TimeSpan.FromMilliseconds(275));
+            duration: TimeSpan.FromMilliseconds(330));
     }
 
     private void SwitchDrawerPage(string page)
@@ -2042,7 +2052,94 @@ public partial class MainWindow : Window
     private void MinimizeWindow_Click(object sender, RoutedEventArgs e) =>
         WindowState = WindowState.Minimized;
 
-    private void CloseWindow_Click(object sender, RoutedEventArgs e) => Close();
+    private void CloseWindow_Click(object sender, RoutedEventArgs e) =>
+        BeginShutdownSequence();
+
+    private void BeginShutdownSequence()
+    {
+        if (_isShuttingDown)
+            return;
+
+        _isShuttingDown = true;
+        SetCursorGlowEnabled(false);
+        IsEnabled = false;
+        PlayShutdownSound();
+
+        ShutdownOverlay.Opacity = 0d;
+        ShutdownOverlay.Visibility = Visibility.Visible;
+
+        var fadeOut = new DoubleAnimation(0d, 1d, TimeSpan.FromMilliseconds(185))
+        {
+            EasingFunction = new CubicEase { EasingMode = EasingMode.EaseIn }
+        };
+        fadeOut.Completed += (_, _) => Close();
+        ShutdownOverlay.BeginAnimation(UIElement.OpacityProperty, fadeOut);
+    }
+
+    private void PlayShutdownSound()
+    {
+        try
+        {
+            _shutdownSoundStream = new MemoryStream(CreateShutdownSoundWave(), writable: false);
+            _shutdownSoundPlayer = new SoundPlayer(_shutdownSoundStream);
+            _shutdownSoundPlayer.Load();
+            _shutdownSoundPlayer.Play();
+        }
+        catch (Exception ex)
+        {
+            StartupLog.Write("Не удалось воспроизвести звук выключения.", ex);
+        }
+    }
+
+    private static byte[] CreateShutdownSoundWave()
+    {
+        const int sampleRate = 22050;
+        const int sampleCount = (int)(sampleRate * 0.17d);
+        const int bytesPerSample = 2;
+        var dataLength = sampleCount * bytesPerSample;
+        var wave = new byte[44 + dataLength];
+
+        Encoding.ASCII.GetBytes("RIFF").CopyTo(wave, 0);
+        BinaryPrimitives.WriteInt32LittleEndian(wave.AsSpan(4, 4), 36 + dataLength);
+        Encoding.ASCII.GetBytes("WAVE").CopyTo(wave, 8);
+        Encoding.ASCII.GetBytes("fmt ").CopyTo(wave, 12);
+        BinaryPrimitives.WriteInt32LittleEndian(wave.AsSpan(16, 4), 16);
+        BinaryPrimitives.WriteInt16LittleEndian(wave.AsSpan(20, 2), 1);
+        BinaryPrimitives.WriteInt16LittleEndian(wave.AsSpan(22, 2), 1);
+        BinaryPrimitives.WriteInt32LittleEndian(wave.AsSpan(24, 4), sampleRate);
+        BinaryPrimitives.WriteInt32LittleEndian(wave.AsSpan(28, 4), sampleRate * bytesPerSample);
+        BinaryPrimitives.WriteInt16LittleEndian(wave.AsSpan(32, 2), bytesPerSample);
+        BinaryPrimitives.WriteInt16LittleEndian(wave.AsSpan(34, 2), 16);
+        Encoding.ASCII.GetBytes("data").CopyTo(wave, 36);
+        BinaryPrimitives.WriteInt32LittleEndian(wave.AsSpan(40, 4), dataLength);
+
+        var phase = 0d;
+        for (var index = 0; index < sampleCount; index++)
+        {
+            var progress = index / (double)(sampleCount - 1);
+            var elapsed = index / (double)sampleRate;
+            var frequency = 1420d * Math.Pow(105d / 1420d, progress);
+            phase += 2d * Math.PI * frequency / sampleRate;
+
+            var envelope = Math.Pow(1d - progress, 1.35d);
+            var descendingTone =
+                (Math.Sin(phase) * 0.48d + Math.Sin(phase * 2.03d) * 0.13d) * envelope;
+            var lowPowerDown =
+                Math.Sin(2d * Math.PI * 92d * elapsed) * Math.Exp(-elapsed * 18d) * 0.16d;
+
+            var clickProgress = Math.Clamp(1d - progress / 0.018d, 0d, 1d);
+            var switchTransient = Math.Sin(2d * Math.PI * 2450d * elapsed) *
+                                  clickProgress * 0.14d;
+
+            var sample = Math.Clamp(descendingTone + lowPowerDown + switchTransient, -0.95d, 0.95d);
+            var pcm = (short)Math.Round(sample * short.MaxValue);
+            BinaryPrimitives.WriteInt16LittleEndian(
+                wave.AsSpan(44 + index * bytesPerSample, bytesPerSample),
+                pcm);
+        }
+
+        return wave;
+    }
 
     private void Window_PreviewMouseMove(object sender, MouseEventArgs e)
     {
@@ -2057,6 +2154,14 @@ public partial class MainWindow : Window
         var position = e.GetPosition(CursorGlowCanvas);
         if (!double.IsFinite(position.X) || !double.IsFinite(position.Y))
             return;
+
+        var moveTimestamp = Stopwatch.GetTimestamp();
+        if (_cursorLastMoveTimestamp != 0 &&
+            Stopwatch.GetElapsedTime(_cursorLastMoveTimestamp, moveTimestamp).TotalMilliseconds >= 32d)
+        {
+            ResetCursorTrailForFreshMovement();
+        }
+        _cursorLastMoveTimestamp = moveTimestamp;
 
         if (_cursorGlowTrailOpacity < 0.012d && _cursorGlowTrailTargetOpacity < 0.012d)
         {
@@ -2128,6 +2233,13 @@ public partial class MainWindow : Window
         if (!_cursorGlowEnabled || !_cursorGlowInitialized)
             return;
 
+        if (_cursorGlowHasLastPosition &&
+            _cursorLastMoveTimestamp != 0 &&
+            Stopwatch.GetElapsedTime(_cursorLastMoveTimestamp).TotalMilliseconds >= 32d)
+        {
+            ResetCursorTrailForFreshMovement();
+        }
+
         var fadeSmoothing = 1d - Math.Exp(-deltaSeconds * 20d);
         var motionSmoothing = 1d - Math.Exp(-deltaSeconds * 30d);
         var stretchDecay = 1d - Math.Exp(-deltaSeconds * 4.2d);
@@ -2180,9 +2292,19 @@ public partial class MainWindow : Window
         CursorGlowRibbon.Data = _cursorTrailGeometry;
     }
 
+    private void ResetCursorTrailForFreshMovement()
+    {
+        _cursorGlowHasLastPosition = false;
+        _cursorGlowTrailOpacity = 0d;
+        _cursorGlowTrailTargetOpacity = 0d;
+        _cursorGlowTargetStretch = 1d;
+        ClearCursorTrailHistory();
+    }
+
     private void SetCursorGlowEnabled(bool enabled)
     {
         _cursorGlowEnabled = enabled;
+        _cursorLastMoveTimestamp = 0;
         CursorGlowCanvas.Visibility = enabled ? Visibility.Visible : Visibility.Collapsed;
         _cursorGlowInitialized = false;
         _cursorGlowHasLastPosition = false;
