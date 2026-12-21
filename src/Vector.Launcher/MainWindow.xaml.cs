@@ -10,6 +10,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Input;
+using System.Windows.Ink;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
 using System.Windows.Media.Effects;
@@ -162,6 +163,20 @@ public partial class MainWindow : Window
     private double _cursorGlowTrailOpacity;
     private double _cursorGlowTrailTargetOpacity;
 
+    // Drawing mode owns a separate Ink Serialized Format file. It never writes launcher settings.
+    private readonly DropShadowEffect _drawingGlowEffect = new()
+    {
+        ShadowDepth = 0d,
+        BlurRadius = 7d,
+        Opacity = 0.24d,
+        Color = Colors.White
+    };
+    private DispatcherTimer? _drawingSaveTimer;
+    private Color _drawingColor = Color.FromRgb(245, 245, 245);
+    private bool _drawingModeEnabled;
+    private bool _drawingEraserMode;
+    private bool _drawingDockOpen;
+
     public MainWindow()
     {
         InitializeComponent();
@@ -175,6 +190,7 @@ public partial class MainWindow : Window
         DrawerMotionHost.RenderTransform = _drawerHostTransform;
 
         MainScreenLayer.Effect = _mainScreenBlur;
+        DrawingCanvas.Effect = _drawingGlowEffect;
 
         _cursorGlowTrailDots =
         [
@@ -218,6 +234,8 @@ public partial class MainWindow : Window
             _accentPickerRefreshPending = false;
             _smoothScrollTargets.Clear();
             _saveNotificationTimer?.Stop();
+            _drawingSaveTimer?.Stop();
+            SaveDrawingCanvas();
 
             _buttonSoundService?.Dispose();
             _shutdownSoundPlayer?.Stop();
@@ -247,6 +265,8 @@ public partial class MainWindow : Window
 
         // Local settings are loaded first. Network, media and library tasks run independently.
         await LoadSettingsAsync();
+        InitializeDrawingMode();
+        LoadDrawingCanvas();
         UpdateMainSummary();
         DrawerOverlay.Visibility = Visibility.Collapsed;
 
@@ -500,6 +520,8 @@ public partial class MainWindow : Window
 
     private void OpenDrawer(string page, Button sourceButton)
     {
+        SetDrawingMode(false, restoreCursorGlow: false);
+        CloseDrawingDock();
         SetCursorGlowEnabled(false);
         _isDrawerOpen = true;
         _isDrawerAnimating = true;
@@ -2371,6 +2393,312 @@ public partial class MainWindow : Window
         }
     }
 
+    private string DrawingCanvasFilePath
+    {
+        get
+        {
+            var appData = Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData);
+            return Path.Combine(appData, "VectorLauncher", "main-canvas.isf");
+        }
+    }
+
+    private void InitializeDrawingMode()
+    {
+        DrawingCanvas.DefaultDrawingAttributes = new DrawingAttributes
+        {
+            Color = _drawingColor,
+            Width = DrawingWidthSlider.Value,
+            Height = DrawingWidthSlider.Value,
+            FitToCurve = true,
+            IgnorePressure = true,
+            StylusTip = StylusTip.Ellipse
+        };
+        DrawingCanvas.EraserShape = new EllipseStylusShape(
+            EraserSizeSlider.Value,
+            EraserSizeSlider.Value,
+            0d);
+        DrawingCanvas.EditingMode = InkCanvasEditingMode.None;
+        DrawingCanvas.IsHitTestVisible = false;
+
+        DrawingCanvas.StrokeCollected += (_, _) => ScheduleDrawingCanvasSave();
+        DrawingCanvas.StrokeErased += (_, _) => ScheduleDrawingCanvasSave();
+
+        _drawingSaveTimer = new DispatcherTimer
+        {
+            Interval = TimeSpan.FromMilliseconds(280d)
+        };
+        _drawingSaveTimer.Tick += (_, _) =>
+        {
+            _drawingSaveTimer.Stop();
+            SaveDrawingCanvas();
+        };
+
+        UpdateDrawingToolValues();
+    }
+
+    private void LoadDrawingCanvas()
+    {
+        var path = DrawingCanvasFilePath;
+        if (!File.Exists(path))
+            return;
+
+        try
+        {
+            using var stream = new FileStream(
+                path,
+                FileMode.Open,
+                FileAccess.Read,
+                FileShare.Read);
+            DrawingCanvas.Strokes = new StrokeCollection(stream);
+            DrawingStatusText.Text = DrawingCanvas.Strokes.Count == 0
+                ? "Холст пуст."
+                : $"Восстановлено штрихов: {DrawingCanvas.Strokes.Count}.";
+        }
+        catch (Exception ex) when (ex is IOException or InvalidOperationException or ArgumentException)
+        {
+            DrawingStatusText.Text = "Не удалось восстановить рисунок.";
+            StartupLog.Write("Не удалось загрузить сохранённый холст рисования.", ex);
+        }
+    }
+
+    private void ScheduleDrawingCanvasSave()
+    {
+        if (_drawingSaveTimer is null)
+            return;
+
+        _drawingSaveTimer.Stop();
+        _drawingSaveTimer.Start();
+        DrawingStatusText.Text = "Рисунок сохраняется отдельно от настроек лаунчера…";
+    }
+
+    private void SaveDrawingCanvas()
+    {
+        try
+        {
+            var path = DrawingCanvasFilePath;
+            var directory = Path.GetDirectoryName(path)
+                ?? throw new InvalidOperationException("Не удалось определить папку рисунка.");
+
+            if (DrawingCanvas.Strokes.Count == 0)
+            {
+                if (File.Exists(path))
+                    File.Delete(path);
+
+                return;
+            }
+
+            Directory.CreateDirectory(directory);
+            var temporaryPath = path + ".tmp";
+            try
+            {
+                using (var stream = new FileStream(
+                    temporaryPath,
+                    FileMode.Create,
+                    FileAccess.Write,
+                    FileShare.None))
+                {
+                    DrawingCanvas.Strokes.Save(stream);
+                    stream.Flush(flushToDisk: true);
+                }
+
+                File.Move(temporaryPath, path, overwrite: true);
+                DrawingStatusText.Text = $"Сохранено штрихов: {DrawingCanvas.Strokes.Count}.";
+            }
+            finally
+            {
+                if (File.Exists(temporaryPath))
+                    File.Delete(temporaryPath);
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException)
+        {
+            DrawingStatusText.Text = "Не удалось сохранить рисунок.";
+            StartupLog.Write("Не удалось сохранить отдельный файл холста рисования.", ex);
+        }
+    }
+
+    private void UpdateDrawingToolValues()
+    {
+        if (DrawingWidthValueText is null)
+            return;
+
+        var width = Math.Clamp(DrawingWidthSlider.Value, 1d, 28d);
+        DrawingWidthValueText.Text = $"{width:0.#} px";
+        DrawingCanvas.DefaultDrawingAttributes.Width = width;
+        DrawingCanvas.DefaultDrawingAttributes.Height = width;
+
+        var softness = Math.Clamp(DrawingSoftnessSlider.Value, 0d, 100d);
+        DrawingSoftnessValueText.Text = $"{softness:0}%";
+        _drawingGlowEffect.Color = _drawingColor;
+        _drawingGlowEffect.BlurRadius = softness <= 0d ? 0d : 2d + softness * 0.15d;
+        _drawingGlowEffect.Opacity = softness / 100d * 0.48d;
+
+        var eraserSize = Math.Clamp(EraserSizeSlider.Value, 8d, 80d);
+        EraserSizeValueText.Text = $"{eraserSize:0} px";
+        DrawingCanvas.EraserShape = new EllipseStylusShape(eraserSize, eraserSize, 0d);
+    }
+
+    private void ApplyDrawingColor(Color color)
+    {
+        _drawingColor = Color.FromRgb(color.R, color.G, color.B);
+        DrawingCanvas.DefaultDrawingAttributes.Color = _drawingColor;
+        DrawingColorHexBox.Text = $"#{_drawingColor.R:X2}{_drawingColor.G:X2}{_drawingColor.B:X2}";
+        UpdateDrawingToolValues();
+        DrawingStatusText.Text = $"Цвет кисти: {DrawingColorHexBox.Text}.";
+    }
+
+    private void DrawingColorSwatch_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is not Button button)
+            return;
+
+        var color = button.Name switch
+        {
+            "DrawingWhiteSwatch" => Color.FromRgb(245, 245, 245),
+            "DrawingCyanSwatch" => Color.FromRgb(93, 220, 235),
+            "DrawingVioletSwatch" => Color.FromRgb(177, 139, 255),
+            "DrawingRoseSwatch" => Color.FromRgb(255, 125, 165),
+            "DrawingAmberSwatch" => Color.FromRgb(255, 190, 96),
+            "DrawingMintSwatch" => Color.FromRgb(115, 224, 172),
+            _ => _drawingColor
+        };
+
+        ApplyDrawingColor(color);
+    }
+
+    private void ApplyDrawingColor_Click(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            if (ColorConverter.ConvertFromString(DrawingColorHexBox.Text.Trim()) is not Color color)
+                throw new FormatException("Введи цвет в формате #RRGGBB.");
+
+            ApplyDrawingColor(color);
+        }
+        catch (FormatException)
+        {
+            DrawingStatusText.Text = "Неверный HEX-цвет. Пример: #7FD9FF.";
+        }
+    }
+
+    private void DrawingWidthSlider_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e) =>
+        UpdateDrawingToolValues();
+
+    private void DrawingSoftnessSlider_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e) =>
+        UpdateDrawingToolValues();
+
+    private void EraserSizeSlider_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e) =>
+        UpdateDrawingToolValues();
+
+    private void SetDrawingMode(bool enabled, bool restoreCursorGlow = true)
+    {
+        _drawingModeEnabled = enabled;
+        DrawingCanvas.IsHitTestVisible = enabled;
+        DrawingCanvas.EditingMode = !enabled
+            ? InkCanvasEditingMode.None
+            : _drawingEraserMode
+                ? InkCanvasEditingMode.EraseByPoint
+                : InkCanvasEditingMode.Ink;
+
+        DrawingModeButton.Content = enabled ? "Выключить рисование" : "Включить рисование";
+        DrawingStatusText.Text = enabled
+            ? (_drawingEraserMode ? "Ластик активен — веди курсором по рисунку." : "Кисть активна — рисуй прямо на главном экране.")
+            : "Рисование выключено. Сохранённые линии останутся на экране.";
+
+        if (enabled)
+        {
+            SetCursorGlowEnabled(false);
+        }
+        else if (restoreCursorGlow && !_isDrawerOpen && !_isShuttingDown)
+        {
+            SetCursorGlowEnabled(true);
+        }
+    }
+
+    private void DrawingModeButton_Click(object sender, RoutedEventArgs e) =>
+        SetDrawingMode(!_drawingModeEnabled);
+
+    private void DrawingBrushModeButton_Click(object sender, RoutedEventArgs e)
+    {
+        _drawingEraserMode = false;
+        if (_drawingModeEnabled)
+            DrawingCanvas.EditingMode = InkCanvasEditingMode.Ink;
+
+        DrawingBrushModeButton.BorderBrush = new SolidColorBrush(Color.FromRgb(165, 165, 165));
+        DrawingEraserModeButton.BorderBrush = new SolidColorBrush(Color.FromRgb(70, 70, 70));
+        DrawingStatusText.Text = _drawingModeEnabled
+            ? "Кисть активна."
+            : "Выбрана кисть. Нажми «Включить рисование».";
+    }
+
+    private void DrawingEraserModeButton_Click(object sender, RoutedEventArgs e)
+    {
+        _drawingEraserMode = true;
+        if (_drawingModeEnabled)
+            DrawingCanvas.EditingMode = InkCanvasEditingMode.EraseByPoint;
+
+        DrawingBrushModeButton.BorderBrush = new SolidColorBrush(Color.FromRgb(70, 70, 70));
+        DrawingEraserModeButton.BorderBrush = new SolidColorBrush(Color.FromRgb(165, 165, 165));
+        DrawingStatusText.Text = _drawingModeEnabled
+            ? "Ластик активен. Размер регулируется ниже."
+            : "Выбран ластик. Нажми «Включить рисование».";
+    }
+
+    private void ClearDrawingCanvas_Click(object sender, RoutedEventArgs e)
+    {
+        DrawingCanvas.Strokes.Clear();
+        ScheduleDrawingCanvasSave();
+        DrawingStatusText.Text = "Холст очищен.";
+    }
+
+    private void ToggleDrawingDock_Click(object sender, RoutedEventArgs e)
+    {
+        if (_drawingDockOpen)
+            CloseDrawingDock();
+        else
+            OpenDrawingDock();
+    }
+
+    private void OpenDrawingDock()
+    {
+        _drawingDockOpen = true;
+        DrawingDockPanel.IsHitTestVisible = true;
+
+        DrawingDockTransform.BeginAnimation(
+            TranslateTransform.XProperty,
+            new DoubleAnimation(DrawingDockTransform.X, 0d, TimeSpan.FromMilliseconds(315d))
+            {
+                EasingFunction = new QuinticEase { EasingMode = EasingMode.EaseOut }
+            });
+        DrawingDockPanel.BeginAnimation(
+            UIElement.OpacityProperty,
+            new DoubleAnimation(DrawingDockPanel.Opacity, 1d, TimeSpan.FromMilliseconds(240d))
+            {
+                EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
+            });
+    }
+
+    private void CloseDrawingDock()
+    {
+        if (!_drawingDockOpen)
+            return;
+
+        _drawingDockOpen = false;
+        DrawingDockPanel.IsHitTestVisible = false;
+        DrawingDockTransform.BeginAnimation(
+            TranslateTransform.XProperty,
+            new DoubleAnimation(DrawingDockTransform.X, 278d, TimeSpan.FromMilliseconds(285d))
+            {
+                EasingFunction = new QuinticEase { EasingMode = EasingMode.EaseIn }
+            });
+        DrawingDockPanel.BeginAnimation(
+            UIElement.OpacityProperty,
+            new DoubleAnimation(DrawingDockPanel.Opacity, 0d, TimeSpan.FromMilliseconds(200d))
+            {
+                EasingFunction = new CubicEase { EasingMode = EasingMode.EaseIn }
+            });
+    }
+
     private void MainRoot_SizeChanged(object sender, SizeChangedEventArgs e)
     {
         if (IsLoaded)
@@ -3553,6 +3881,20 @@ public partial class MainWindow : Window
         if (!double.IsFinite(position.X) || !double.IsFinite(position.Y))
             return;
 
+        var pointerSource = e.OriginalSource as DependencyObject;
+        if (IsCursorOverElement(pointerSource, VectorLogoImage) ||
+            IsCursorOverElement(pointerSource, DrawingDockPanel))
+        {
+            _cursorGlowTargetOpacity = 0d;
+            _cursorGlowTargetStretch = 1d;
+            _cursorGlowTrailTargetOpacity = 0d;
+            _cursorGlowHasLastPosition = false;
+            ClearCursorTrailHistory();
+            _cursorGlowNeedsRendering = true;
+            StartMagneticRenderLoop();
+            return;
+        }
+
         var moveTimestamp = Stopwatch.GetTimestamp();
         var movementPaused = _cursorLastMoveTimestamp != 0 &&
             Stopwatch.GetElapsedTime(_cursorLastMoveTimestamp, moveTimestamp).TotalMilliseconds >= 32d;
@@ -3598,7 +3940,7 @@ public partial class MainWindow : Window
             {
                 _cursorGlowTargetAngle = Math.Atan2(dy, dx) * 180d / Math.PI;
                 _cursorGlowTargetStretch = 1d + Math.Clamp(distance * 0.010d, 0d, 0.48d);
-                _cursorGlowTrailTargetOpacity = Math.Clamp(0.34d + distance * 0.025d, 0.38d, 0.88d);
+                _cursorGlowTrailTargetOpacity = Math.Clamp(0.48d + distance * 0.027d, 0.54d, 0.98d);
                 AddCursorTrailSample(position);
                 RebuildCursorTrailVisuals();
             }
@@ -3611,7 +3953,7 @@ public partial class MainWindow : Window
         {
             _cursorGlowTargetAngle = 0d;
             _cursorGlowTargetStretch = 1d;
-            _cursorGlowTrailTargetOpacity = 0.32d;
+            _cursorGlowTrailTargetOpacity = 0.44d;
             AddCursorTrailSample(position);
             RebuildCursorTrailVisuals();
         }
@@ -3629,6 +3971,21 @@ public partial class MainWindow : Window
         }
 
         StartMagneticRenderLoop();
+    }
+
+    private static bool IsCursorOverElement(DependencyObject? element, DependencyObject target)
+    {
+        while (element is not null)
+        {
+            if (ReferenceEquals(element, target))
+                return true;
+
+            element = element is Visual || element is System.Windows.Media.Media3D.Visual3D
+                ? VisualTreeHelper.GetParent(element)
+                : LogicalTreeHelper.GetParent(element);
+        }
+
+        return false;
     }
 
     private static bool IsCursorOverInteractiveControl(DependencyObject? element)
@@ -3852,36 +4209,60 @@ public partial class MainWindow : Window
     {
         var availableLength = GetCursorTrailLength();
         var ribbonLength = Math.Min(CursorTrailRibbonLength, availableLength);
-        _cursorTrailRibbonPoints.Clear();
+        var centerline = new List<Point>();
 
-        var hasRibbonStart = false;
-        for (var distance = ribbonLength; distance > 0.1d; distance -= CursorTrailRibbonPointSpacing)
+        for (var distance = 0d; distance <= ribbonLength; distance += CursorTrailRibbonPointSpacing)
         {
-            if (!TryGetCursorTrailPoint(distance, out var trailPoint))
-                continue;
-
-            if (!hasRibbonStart)
-            {
-                _cursorTrailFigure.StartPoint = trailPoint;
-                hasRibbonStart = true;
-            }
-            else
-            {
-                _cursorTrailRibbonPoints.Add(trailPoint);
-            }
+            if (TryGetCursorTrailPoint(distance, out var point))
+                centerline.Add(point);
         }
 
-        if (TryGetCursorTrailPoint(0d, out var headPoint))
+        if (centerline.Count >= 2)
         {
-            if (!hasRibbonStart)
+            var leftEdge = new Point[centerline.Count];
+            var rightEdge = new Point[centerline.Count];
+
+            for (var index = 0; index < centerline.Count; index++)
             {
-                _cursorTrailFigure.StartPoint = headPoint;
-                hasRibbonStart = true;
+                var previous = centerline[Math.Max(0, index - 1)];
+                var next = centerline[Math.Min(centerline.Count - 1, index + 1)];
+                var tangentX = next.X - previous.X;
+                var tangentY = next.Y - previous.Y;
+                var tangentLength = Math.Sqrt(tangentX * tangentX + tangentY * tangentY);
+
+                if (tangentLength < 0.001d)
+                    tangentLength = 1d;
+
+                var normalX = -tangentY / tangentLength;
+                var normalY = tangentX / tangentLength;
+                var along = index / (double)(centerline.Count - 1);
+                var taper = Math.Pow(1d - along, 1.55d);
+                var halfWidth = 0.35d + 3.15d * taper;
+                var point = centerline[index];
+
+                leftEdge[index] = new Point(
+                    point.X + normalX * halfWidth,
+                    point.Y + normalY * halfWidth);
+                rightEdge[index] = new Point(
+                    point.X - normalX * halfWidth,
+                    point.Y - normalY * halfWidth);
             }
-            else
+
+            var geometry = new StreamGeometry { FillRule = FillRule.Nonzero };
+            using (var context = geometry.Open())
             {
-                _cursorTrailRibbonPoints.Add(headPoint);
+                context.BeginFigure(leftEdge[0], isFilled: true, isClosed: true);
+                context.PolyLineTo(leftEdge.Skip(1).ToArray(), isStroked: true, isSmoothJoin: true);
+                context.LineTo(rightEdge[^1], isStroked: true, isSmoothJoin: true);
+                context.PolyLineTo(rightEdge.Reverse().Skip(1).ToArray(), isStroked: true, isSmoothJoin: true);
             }
+
+            geometry.Freeze();
+            CursorGlowRibbon.Data = geometry;
+        }
+        else
+        {
+            CursorGlowRibbon.Data = Geometry.Empty;
         }
 
         for (var index = 0; index < _cursorGlowTrailDots.Length; index++)
@@ -3889,9 +4270,13 @@ public partial class MainWindow : Window
             if (TryGetCursorTrailPoint(index * CursorTrailDotSpacing, out var dotPoint))
             {
                 _cursorTrailDotValid[index] = true;
+                var taper = 1d - index / (double)_cursorGlowTrailDots.Length;
+                var diameter = 1.4d + 13.2d * Math.Pow(taper, 1.28d);
                 var dot = _cursorGlowTrailDots[index];
-                Canvas.SetLeft(dot, dotPoint.X - dot.Width / 2d);
-                Canvas.SetTop(dot, dotPoint.Y - dot.Height / 2d);
+                dot.Width = diameter;
+                dot.Height = diameter;
+                Canvas.SetLeft(dot, dotPoint.X - diameter / 2d);
+                Canvas.SetTop(dot, dotPoint.Y - diameter / 2d);
             }
             else
             {
@@ -3899,9 +4284,7 @@ public partial class MainWindow : Window
             }
         }
 
-        CursorGlowRibbon.Opacity = hasRibbonStart && _cursorTrailRibbonPoints.Count > 0
-            ? 0.82d
-            : 0d;
+        CursorGlowRibbon.Opacity = centerline.Count >= 2 ? 0.96d : 0d;
     }
 
     private void UpdateCursorGlowVisuals()
@@ -3914,12 +4297,15 @@ public partial class MainWindow : Window
         Canvas.SetLeft(CursorGlowAura, _cursorGlowTarget.X - CursorGlowAura.Width / 2d);
         Canvas.SetTop(CursorGlowAura, _cursorGlowTarget.Y - CursorGlowAura.Height / 2d);
 
-        CursorGlowRibbon.Opacity = _cursorGlowTrailOpacity * 0.82d;
+        CursorGlowRibbon.Opacity = _cursorGlowTrailOpacity * 0.96d;
         for (var index = 0; index < _cursorGlowTrailDots.Length; index++)
         {
             var dot = _cursorGlowTrailDots[index];
+            var tailFade = Math.Pow(
+                1d - index / (double)_cursorGlowTrailDots.Length,
+                1.35d);
             dot.Opacity = _cursorTrailDotValid[index]
-                ? _cursorGlowTrailOpacity * (0.78d * Math.Pow(0.92d, index))
+                ? _cursorGlowTrailOpacity * 0.92d * tailFade
                 : 0d;
         }
 
