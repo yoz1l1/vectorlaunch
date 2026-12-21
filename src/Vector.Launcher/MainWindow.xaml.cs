@@ -60,6 +60,7 @@ public partial class MainWindow : Window
     private TimeSpan _drawerMorphStartTime;
     private TimeSpan _drawerMorphDuration;
     private Point _drawerSourceCenter;
+    private Point _drawerDropStartCenter;
     private Point _drawerTargetCenter;
     private Size _drawerSourceSize;
     private Size _drawerLiquidDropSize;
@@ -410,6 +411,10 @@ public partial class MainWindow : Window
         _drawerLiquidDropSize = new Size(
             Math.Max(1, _drawerSourceSize.Width * 0.70d),
             Math.Max(1, _drawerSourceSize.Height * 1.55d));
+        // The droplet tip starts exactly at the tab centre and its body grows downward.
+        _drawerDropStartCenter = new Point(
+            _drawerSourceCenter.X,
+            _drawerSourceCenter.Y + _drawerLiquidDropSize.Height / 2d);
 
         _drawerTargetSize = new Size(
             Math.Min(590, Math.Max(1, DrawerCanvas.ActualWidth - 68)),
@@ -431,7 +436,7 @@ public partial class MainWindow : Window
         DrawerLiquidShape.Width = _drawerLiquidDropSize.Width;
         DrawerLiquidShape.Height = _drawerLiquidDropSize.Height;
         Canvas.SetLeft(DrawerLiquidShape, _drawerSourceCenter.X - _drawerLiquidDropSize.Width / 2d);
-        Canvas.SetTop(DrawerLiquidShape, _drawerSourceCenter.Y - _drawerLiquidDropSize.Height / 2d);
+        Canvas.SetTop(DrawerLiquidShape, _drawerDropStartCenter.Y - _drawerLiquidDropSize.Height / 2d);
         DrawerLiquidShape.Data = CreateLiquidMorphGeometry(0);
 
         _drawerLiquidRotation = 0;
@@ -481,13 +486,13 @@ public partial class MainWindow : Window
 
         StartDrawerLiquidAnimation(
             closing: false,
-            fromCenter: _drawerSourceCenter,
+            fromCenter: _drawerDropStartCenter,
             toCenter: _drawerTargetCenter,
             fromSize: _drawerLiquidDropSize,
             toSize: _drawerTargetSize,
             fromRotation: 0,
             toRotation: 0,
-            duration: TimeSpan.FromMilliseconds(420));
+            duration: TimeSpan.FromMilliseconds(520));
     }
 
     private void SwitchDrawerPage(string page)
@@ -756,19 +761,18 @@ public partial class MainWindow : Window
         // A single interpolation parameter controls both axes: the centre cannot arc or jump.
         // Smoothstep keeps the droplet motion continuous at both ends.
         var eased = progress * progress * (3d - 2d * progress);
-        var growth = 1d - Math.Pow(1d - progress, 2.35d);
-
-        // The centroid follows an un-eased straight line, never lifting or arcing on the way in.
+        // Use the same smoothstep for position, size and shape so the first frame cannot jerk.
+        var growth = eased;
         var center = new Point(
-            Lerp(_drawerMorphFromCenter.X, _drawerMorphToCenter.X, progress),
-            Lerp(_drawerMorphFromCenter.Y, _drawerMorphToCenter.Y, progress));
+            Lerp(_drawerMorphFromCenter.X, _drawerMorphToCenter.X, eased),
+            Lerp(_drawerMorphFromCenter.Y, _drawerMorphToCenter.Y, eased));
 
-        // Briefly swell the shape like a drop, then let it settle into a menu.
-        var swell = Math.Sin(Math.PI * progress) * Math.Exp(-1.45d * progress);
+        // A restrained liquid swell adds a soft droplet pulse without a sudden expansion.
+        var swell = Math.Sin(Math.PI * progress) * Math.Exp(-1.25d * progress);
         var width = Lerp(_drawerMorphFromSize.Width, _drawerMorphToSize.Width, growth) *
-                    (1d + 0.075d * swell);
+                    (1d + 0.045d * swell);
         var height = Lerp(_drawerMorphFromSize.Height, _drawerMorphToSize.Height, growth) *
-                     (1d + 0.16d * swell);
+                     (1d + 0.09d * swell);
 
         DrawerLiquidShape.Width = Math.Max(1, width);
         DrawerLiquidShape.Height = Math.Max(1, height);
@@ -779,7 +783,7 @@ public partial class MainWindow : Window
         DrawerLiquidShape.Data = CreateLiquidMorphGeometry(shapeProgress);
         DrawerLiquidRotate.Angle = 0;
 
-        if (!_drawerMorphClosing && !_drawerMorphBlendStarted && progress >= 0.76d)
+        if (!_drawerMorphClosing && !_drawerMorphBlendStarted && progress >= 0.80d)
             BeginDrawerPanelBlend(opening: true);
 
         if (progress < 1d)
@@ -790,7 +794,7 @@ public partial class MainWindow : Window
 
         DrawerLiquidShape.BeginAnimation(UIElement.OpacityProperty, null);
         DrawerLiquidShape.Opacity = 0;
-        var finalCenter = _drawerMorphClosing ? _drawerSourceCenter : _drawerTargetCenter;
+        var finalCenter = _drawerMorphClosing ? _drawerDropStartCenter : _drawerTargetCenter;
         var finalSize = _drawerMorphClosing ? _drawerLiquidDropSize : _drawerTargetSize;
         DrawerLiquidShape.Width = finalSize.Width;
         DrawerLiquidShape.Height = finalSize.Height;
@@ -913,12 +917,12 @@ public partial class MainWindow : Window
         StartDrawerLiquidAnimation(
             closing: true,
             fromCenter: _drawerTargetCenter,
-            toCenter: _drawerSourceCenter,
+            toCenter: _drawerDropStartCenter,
             fromSize: _drawerTargetSize,
             toSize: _drawerLiquidDropSize,
             fromRotation: 0,
             toRotation: 0,
-            duration: TimeSpan.FromMilliseconds(380));
+            duration: TimeSpan.FromMilliseconds(440));
 
         SetTopNavigationState(string.Empty);
     }
@@ -2117,6 +2121,17 @@ public partial class MainWindow : Window
     {
         public required ScaleTransform Scale { get; init; }
         public required TranslateTransform Translation { get; init; }
+        public ScaleTransform? ContentScale { get; init; }
+        public SkewTransform? ContentSkew { get; init; }
+        public TranslateTransform? ContentTranslation { get; init; }
+        public double TargetContentScaleX { get; set; } = 1;
+        public double TargetContentScaleY { get; set; } = 1;
+        public double TargetContentSkewX { get; set; }
+        public double TargetContentSkewY { get; set; }
+        public double TargetContentX { get; set; }
+        public double TargetContentY { get; set; }
+        public double PointerNormalizedX { get; set; }
+        public double PointerNormalizedY { get; set; }
         public double TargetScaleX { get; set; } = 1;
         public double TargetScaleY { get; set; } = 1;
         public double TargetX { get; set; }
@@ -2154,11 +2169,19 @@ public partial class MainWindow : Window
 
         button.RenderTransformOrigin = new Point(0.5, 0.5);
         button.RenderTransform = group;
+        button.ApplyTemplate();
+
+        var contentScale = button.Template.FindName("ButtonContentScale", button) as ScaleTransform;
+        var contentSkew = button.Template.FindName("ButtonContentSkew", button) as SkewTransform;
+        var contentTranslation = button.Template.FindName("ButtonContentTranslation", button) as TranslateTransform;
 
         var state = new MagneticButtonState
         {
             Scale = scale,
-            Translation = translation
+            Translation = translation,
+            ContentScale = contentScale,
+            ContentSkew = contentSkew,
+            ContentTranslation = contentTranslation
         };
         _magneticStates.Add(button, state);
 
@@ -2188,6 +2211,7 @@ public partial class MainWindow : Window
         {
             state.TargetX = 0;
             state.TargetY = 0;
+            ResetMagneticContentTarget(state);
         }
         _movingMagneticStates.Add(state);
         StartMagneticRenderLoop();
@@ -2214,6 +2238,7 @@ public partial class MainWindow : Window
             state.TargetScaleY = uniformScale;
             state.TargetX = 0;
             state.TargetY = 0;
+            ResetMagneticContentTarget(state);
         }
         else
         {
@@ -2223,6 +2248,9 @@ public partial class MainWindow : Window
             state.TargetY = ny * travelY;
             state.TargetScaleX = state.IsPressed ? 0.988 : 1.026 + Math.Abs(nx) * 0.010;
             state.TargetScaleY = state.IsPressed ? 0.988 : 1.022 + Math.Abs(ny) * 0.008;
+            state.PointerNormalizedX = nx;
+            state.PointerNormalizedY = ny;
+            UpdateMagneticContentTarget(state, button, nx, ny, state.IsPressed);
         }
 
         _movingMagneticStates.Add(state);
@@ -2250,6 +2278,8 @@ public partial class MainWindow : Window
 
         state.IsPressed = true;
         var roundWindowButton = string.Equals(button.Tag?.ToString(), "RoundWindowButton", StringComparison.Ordinal);
+        if (!roundWindowButton)
+            UpdateMagneticContentTarget(state, button, state.PointerNormalizedX, state.PointerNormalizedY, pressed: true);
         state.TargetScaleX = 0.988;
         state.TargetScaleY = roundWindowButton ? 0.988 : 0.986;
         if (roundWindowButton)
@@ -2277,6 +2307,10 @@ public partial class MainWindow : Window
             var roundWindowButton = string.Equals(button.Tag?.ToString(), "RoundWindowButton", StringComparison.Ordinal);
             state.TargetScaleX = roundWindowButton ? 1.04 : 1.028;
             state.TargetScaleY = roundWindowButton ? state.TargetScaleX : 1.023;
+            if (roundWindowButton)
+                ResetMagneticContentTarget(state);
+            else
+                UpdateMagneticContentTarget(state, button, state.PointerNormalizedX, state.PointerNormalizedY, pressed: false);
         }
         else
         {
@@ -2293,6 +2327,37 @@ public partial class MainWindow : Window
         state.TargetScaleY = 1;
         state.TargetX = 0;
         state.TargetY = 0;
+        ResetMagneticContentTarget(state);
+    }
+
+    private static void ResetMagneticContentTarget(MagneticButtonState state)
+    {
+        state.TargetContentScaleX = 1;
+        state.TargetContentScaleY = 1;
+        state.TargetContentSkewX = 0;
+        state.TargetContentSkewY = 0;
+        state.TargetContentX = 0;
+        state.TargetContentY = 0;
+    }
+
+    private static void UpdateMagneticContentTarget(
+        MagneticButtonState state,
+        Button button,
+        double nx,
+        double ny,
+        bool pressed)
+    {
+        if (state.ContentScale is null)
+            return;
+
+        state.TargetContentScaleX = pressed ? 0.994d : 1.008d + Math.Abs(nx) * 0.030d;
+        state.TargetContentScaleY = pressed ? 0.994d : 1.006d + Math.Abs(ny) * 0.018d;
+        state.TargetContentSkewX = pressed ? 0d : ny * 1.15d;
+        state.TargetContentSkewY = pressed ? 0d : nx * 0.90d;
+        state.TargetContentX = pressed
+            ? 0d
+            : nx * Math.Clamp(button.ActualWidth * 0.0105d, 0.65d, 1.25d);
+        state.TargetContentY = pressed ? 0d : ny * 0.55d;
     }
 
     private void StartMagneticRenderLoop()
@@ -2334,6 +2399,30 @@ public partial class MainWindow : Window
                 Math.Abs(state.Scale.ScaleY - state.TargetScaleY) +
                 Math.Abs(state.Translation.X - state.TargetX) +
                 Math.Abs(state.Translation.Y - state.TargetY);
+
+            if (state.ContentScale is { } contentScale)
+            {
+                contentScale.ScaleX += (state.TargetContentScaleX - contentScale.ScaleX) * smoothing;
+                contentScale.ScaleY += (state.TargetContentScaleY - contentScale.ScaleY) * smoothing;
+                distance += Math.Abs(contentScale.ScaleX - state.TargetContentScaleX);
+                distance += Math.Abs(contentScale.ScaleY - state.TargetContentScaleY);
+            }
+
+            if (state.ContentSkew is { } contentSkew)
+            {
+                contentSkew.AngleX += (state.TargetContentSkewX - contentSkew.AngleX) * smoothing;
+                contentSkew.AngleY += (state.TargetContentSkewY - contentSkew.AngleY) * smoothing;
+                distance += Math.Abs(contentSkew.AngleX - state.TargetContentSkewX) * 0.01d;
+                distance += Math.Abs(contentSkew.AngleY - state.TargetContentSkewY) * 0.01d;
+            }
+
+            if (state.ContentTranslation is { } contentTranslation)
+            {
+                contentTranslation.X += (state.TargetContentX - contentTranslation.X) * smoothing;
+                contentTranslation.Y += (state.TargetContentY - contentTranslation.Y) * smoothing;
+                distance += Math.Abs(contentTranslation.X - state.TargetContentX);
+                distance += Math.Abs(contentTranslation.Y - state.TargetContentY);
+            }
 
             if (distance < 0.006)
             {

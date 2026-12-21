@@ -53,7 +53,15 @@
                                 <ContentPresenter x:Name="ButtonContentPresenter"
                                                   HorizontalAlignment="Center"
                                                   VerticalAlignment="Center"
-                                                  RecognizesAccessKey="True">
+                                                  RecognizesAccessKey="True"
+                                                  RenderTransformOrigin="0.5,0.5">
+                                    <ContentPresenter.RenderTransform>
+                                        <TransformGroup>
+                                            <ScaleTransform x:Name="ButtonContentScale" ScaleX="1" ScaleY="1" />
+                                            <SkewTransform x:Name="ButtonContentSkew" AngleX="0" AngleY="0" />
+                                            <TranslateTransform x:Name="ButtonContentTranslation" X="0" Y="0" />
+                                        </TransformGroup>
+                                    </ContentPresenter.RenderTransform>
                                     <ContentPresenter.Resources>
                                         <Style TargetType="{x:Type TextBlock}">
                                             <Setter Property="TextWrapping" Value="Wrap" />
@@ -840,7 +848,7 @@
         <Canvas x:Name="CursorGlowCanvas" Panel.ZIndex="30"
                 IsHitTestVisible="False" Opacity="0" ClipToBounds="False"
                 HorizontalAlignment="Stretch" VerticalAlignment="Stretch">
-            <Ellipse x:Name="CursorGlowAura" Width="96" Height="96"
+            <Ellipse x:Name="CursorGlowAura" Width="90" Height="90"
                      Opacity="0.86" RenderTransformOrigin="0.5,0.5">
                 <Ellipse.Fill>
                     <RadialGradientBrush>
@@ -851,7 +859,7 @@
                     </RadialGradientBrush>
                 </Ellipse.Fill>
                 <Ellipse.Effect>
-                    <DropShadowEffect Color="#FFFFFF" BlurRadius="38"
+                    <DropShadowEffect Color="#FFFFFF" BlurRadius="34"
                                       ShadowDepth="0" Opacity="0.30" />
                 </Ellipse.Effect>
                 <Ellipse.RenderTransform>
