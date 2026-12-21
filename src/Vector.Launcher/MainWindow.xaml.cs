@@ -55,6 +55,21 @@ public partial class MainWindow : Window
     private string _draftThemePreset = "Graphite";
     private string _draftWallpaperPath = string.Empty;
     private string _draftButtonSoundPreset = "SoftTouch";
+    private string _draftSelectedVersionId = string.Empty;
+    private string _draftSelectedLoader = "Vanilla";
+    private string _draftSelectedModpackId = string.Empty;
+    private string _draftPlayerNickname = "VectorPlayer";
+    private readonly List<Color> _draftAccentGradientStops =
+    [
+        Color.FromRgb(228, 228, 228),
+        Color.FromRgb(228, 228, 228)
+    ];
+    private int _selectedAccentGradientStop;
+    private double _accentHue;
+    private double _accentSaturation;
+    private double _accentValue = 0.894d;
+    private bool _isAccentSpectrumDragging;
+    private bool _isAccentHueDragging;
     private bool _isApplyingSettings;
     private bool _isDrawerOpen;
     private bool _isInstallingProfile;
@@ -327,6 +342,10 @@ public partial class MainWindow : Window
             _settings = await _settingsService.LoadAsync();
             _draftWallpaperPath = _settings.WallpaperPath;
             _draftButtonSoundPreset = _settings.ButtonSoundPreset;
+            _draftSelectedVersionId = _settings.SelectedVersionId;
+            _draftSelectedLoader = _settings.SelectedLoader;
+            _draftSelectedModpackId = _settings.SelectedModpackId;
+            _draftPlayerNickname = _settings.PlayerNickname;
             ButtonSoundPresetComboBox.SelectedValue = _draftButtonSoundPreset;
             _buttonSoundService?.SetPressPreset(_draftButtonSoundPreset);
 
@@ -345,10 +364,9 @@ public partial class MainWindow : Window
             // UI sliders represent transparency (right = more transparent); persisted values remain opacity for backwards compatibility.
             TabOpacitySlider.Value = Math.Clamp(100 - _settings.TabOpacityPercent, 0, 80);
             DrawerBackgroundOpacitySlider.Value = Math.Clamp(100 - _settings.DrawerBackgroundOpacityPercent, 0, 45);
-            AccentIntensitySlider.Value = Math.Clamp(_settings.AccentIntensityPercent, 0, 150);
             UpdateWallpaperEffectLabels();
             UpdateWallpaperCropLabels();
-            ApplyThemePreset(_settings.ThemePreset);
+            LoadAccentGradientSettings();
             ApplyTopNavigationAppearance();
             ApplyDrawerBackgroundAppearance();
             ApplyWallpaperCropTransform();
@@ -397,7 +415,7 @@ public partial class MainWindow : Window
 
             if (MainVersionCombo.SelectedItem is MinecraftVersion selectedVersion)
             {
-                _settings.SelectedVersionId = selectedVersion.Id;
+                _draftSelectedVersionId = selectedVersion.Id;
                 PlayButton.ToolTip = $"Minecraft {selectedVersion.Id}";
                 UpdateMainSummary();
             }
@@ -757,16 +775,50 @@ public partial class MainWindow : Window
         ApplyTopNavigationAppearance();
     }
 
-    private Color GetEffectiveAccentColor()
-    {
-        var intensity = AccentIntensitySlider is null
-            ? 1d
-            : Math.Clamp(AccentIntensitySlider.Value / 100d, 0d, 1.5d);
+    private Color GetEffectiveAccentColor() => _accentColor;
 
-        return Color.FromRgb(
-            (byte)Math.Clamp(Math.Round(_accentColor.R * intensity), 0d, 255d),
-            (byte)Math.Clamp(Math.Round(_accentColor.G * intensity), 0d, 255d),
-            (byte)Math.Clamp(Math.Round(_accentColor.B * intensity), 0d, 255d));
+    private LinearGradientBrush CreateAccentGradientBrush(bool hover = false)
+    {
+        var colors = _draftAccentGradientStops.Count >= 2
+            ? _draftAccentGradientStops
+            : new List<Color> { _accentColor, _accentColor };
+        var brush = new LinearGradientBrush
+        {
+            StartPoint = new Point(0d, 0.5d),
+            EndPoint = new Point(1d, 0.5d),
+            MappingMode = BrushMappingMode.RelativeToBoundingBox
+        };
+
+        for (var index = 0; index < colors.Count; index++)
+        {
+            var color = colors[index];
+            if (hover)
+            {
+                color = Color.FromRgb(
+                    (byte)Math.Min(255, color.R + 24),
+                    (byte)Math.Min(255, color.G + 24),
+                    (byte)Math.Min(255, color.B + 24));
+            }
+
+            var offset = colors.Count <= 1 ? 0d : index / (double)(colors.Count - 1);
+            brush.GradientStops.Add(new GradientStop(color, offset));
+        }
+
+        return brush;
+    }
+
+    private void RefreshAccentResources()
+    {
+        var effectiveAccent = GetEffectiveAccentColor();
+        var hoverAccent = Color.FromRgb(
+            (byte)Math.Min(255, effectiveAccent.R + 24),
+            (byte)Math.Min(255, effectiveAccent.G + 24),
+            (byte)Math.Min(255, effectiveAccent.B + 24));
+
+        Application.Current.Resources["AccentColor"] = effectiveAccent;
+        Application.Current.Resources["AccentHoverColor"] = hoverAccent;
+        Application.Current.Resources["AccentBrush"] = CreateAccentGradientBrush();
+        Application.Current.Resources["AccentHoverBrush"] = CreateAccentGradientBrush(hover: true);
     }
 
     private void RefreshAccentResources()
@@ -812,10 +864,8 @@ public partial class MainWindow : Window
         }
     }
 
-    private void ApplyThemePreset(string preset)
-    {
-        _draftThemePreset = preset;
-        _accentColor = preset switch
+    private static Color GetThemePresetColor(string preset) =>
+        preset switch
         {
             "Ice" => Color.FromRgb(112, 199, 255),
             "Violet" => Color.FromRgb(183, 153, 255),
@@ -826,10 +876,65 @@ public partial class MainWindow : Window
             _ => Color.FromRgb(228, 228, 228)
         };
 
+    private void LoadAccentGradientSettings()
+    {
+        var colors = new List<Color>();
+        foreach (var token in (_settings.AccentGradientStops ?? string.Empty)
+                     .Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+        {
+            try
+            {
+                if (ColorConverter.ConvertFromString(token) is Color color)
+                    colors.Add(Color.FromRgb(color.R, color.G, color.B));
+            }
+            catch (FormatException)
+            {
+                // Ignore malformed stored stops and use the built-in preset as fallback.
+            }
+        }
+
+        if (colors.Count < 2)
+        {
+            var fallback = GetThemePresetColor(_settings.ThemePreset);
+            colors = [fallback, fallback];
+            _draftThemePreset = _settings.ThemePreset;
+        }
+        else
+        {
+            _draftThemePreset = string.IsNullOrWhiteSpace(_settings.ThemePreset)
+                ? "Custom"
+                : _settings.ThemePreset;
+        }
+
+        _draftAccentGradientStops.Clear();
+        _draftAccentGradientStops.AddRange(colors.Take(5));
+        _selectedAccentGradientStop = 0;
+        _accentColor = _draftAccentGradientStops[0];
+        ColorToHsv(_accentColor, out _accentHue, out _accentSaturation, out _accentValue);
+
         RefreshAccentResources();
         UpdateAccentPaletteAppearance();
         UpdateQuickNicknameSurfaceAppearance(QuickNicknameBox.IsKeyboardFocusWithin);
         ApplyTopNavigationAppearance();
+        UpdateAccentPickerVisuals();
+    }
+
+    private void ApplyThemePreset(string preset)
+    {
+        var color = GetThemePresetColor(preset);
+        _draftThemePreset = preset;
+        _draftAccentGradientStops.Clear();
+        _draftAccentGradientStops.Add(color);
+        _draftAccentGradientStops.Add(color);
+        _selectedAccentGradientStop = 0;
+        _accentColor = color;
+        ColorToHsv(_accentColor, out _accentHue, out _accentSaturation, out _accentValue);
+
+        RefreshAccentResources();
+        UpdateAccentPaletteAppearance();
+        UpdateQuickNicknameSurfaceAppearance(QuickNicknameBox.IsKeyboardFocusWithin);
+        ApplyTopNavigationAppearance();
+        UpdateAccentPickerVisuals();
     }
 
     private void UpdateAccentPaletteAppearance()
@@ -864,6 +969,295 @@ public partial class MainWindow : Window
 
         ApplyThemePreset(preset);
         MarkAppearanceDirty();
+    }
+
+    private void AccentGradientStop_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is not Button button ||
+            !int.TryParse(button.Tag?.ToString(), out var index) ||
+            index < 0 ||
+            index >= _draftAccentGradientStops.Count)
+        {
+            return;
+        }
+
+        _selectedAccentGradientStop = index;
+        _accentColor = _draftAccentGradientStops[index];
+        ColorToHsv(_accentColor, out _accentHue, out _accentSaturation, out _accentValue);
+        RefreshAccentResources();
+        UpdateAccentPaletteAppearance();
+        UpdateQuickNicknameSurfaceAppearance(QuickNicknameBox.IsKeyboardFocusWithin);
+        ApplyTopNavigationAppearance();
+        UpdateAccentPickerVisuals();
+    }
+
+    private void AddAccentGradientStop_Click(object sender, RoutedEventArgs e)
+    {
+        if (_draftAccentGradientStops.Count >= 5)
+            return;
+
+        var leftIndex = Math.Clamp(_selectedAccentGradientStop, 0, _draftAccentGradientStops.Count - 2);
+        var rightIndex = leftIndex + 1;
+        var left = _draftAccentGradientStops[leftIndex];
+        var right = _draftAccentGradientStops[rightIndex];
+        var midpoint = Color.FromRgb(
+            (byte)((left.R + right.R) / 2),
+            (byte)((left.G + right.G) / 2),
+            (byte)((left.B + right.B) / 2));
+
+        _draftAccentGradientStops.Insert(rightIndex, midpoint);
+        _selectedAccentGradientStop = rightIndex;
+        _accentColor = midpoint;
+        ColorToHsv(_accentColor, out _accentHue, out _accentSaturation, out _accentValue);
+        _draftThemePreset = "Custom";
+        ApplyAccentPickerChange(markDirty: true);
+    }
+
+    private void RemoveAccentGradientStop_Click(object sender, RoutedEventArgs e)
+    {
+        if (_draftAccentGradientStops.Count <= 2)
+            return;
+
+        _draftAccentGradientStops.RemoveAt(_selectedAccentGradientStop);
+        _selectedAccentGradientStop = Math.Clamp(
+            _selectedAccentGradientStop,
+            0,
+            _draftAccentGradientStops.Count - 1);
+        _accentColor = _draftAccentGradientStops[_selectedAccentGradientStop];
+        ColorToHsv(_accentColor, out _accentHue, out _accentSaturation, out _accentValue);
+        _draftThemePreset = "Custom";
+        ApplyAccentPickerChange(markDirty: true);
+    }
+
+    private void AccentSpectrum_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
+    {
+        _isAccentSpectrumDragging = true;
+        AccentSpectrumSurface.CaptureMouse();
+        UpdateAccentSpectrumFromPoint(e.GetPosition(AccentSpectrumSurface));
+        e.Handled = true;
+    }
+
+    private void AccentSpectrum_MouseMove(object sender, MouseEventArgs e)
+    {
+        if (_isAccentSpectrumDragging && e.LeftButton == MouseButtonState.Pressed)
+            UpdateAccentSpectrumFromPoint(e.GetPosition(AccentSpectrumSurface));
+    }
+
+    private void AccentSpectrum_MouseLeftButtonUp(object sender, MouseButtonEventArgs e)
+    {
+        _isAccentSpectrumDragging = false;
+        AccentSpectrumSurface.ReleaseMouseCapture();
+        e.Handled = true;
+    }
+
+    private void AccentHue_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
+    {
+        _isAccentHueDragging = true;
+        AccentHueSurface.CaptureMouse();
+        UpdateAccentHueFromPoint(e.GetPosition(AccentHueSurface));
+        e.Handled = true;
+    }
+
+    private void AccentHue_MouseMove(object sender, MouseEventArgs e)
+    {
+        if (_isAccentHueDragging && e.LeftButton == MouseButtonState.Pressed)
+            UpdateAccentHueFromPoint(e.GetPosition(AccentHueSurface));
+    }
+
+    private void AccentHue_MouseLeftButtonUp(object sender, MouseButtonEventArgs e)
+    {
+        _isAccentHueDragging = false;
+        AccentHueSurface.ReleaseMouseCapture();
+        e.Handled = true;
+    }
+
+    private void AccentPickerSurface_SizeChanged(object sender, SizeChangedEventArgs e) =>
+        PositionAccentPickerMarkers();
+
+    private void UpdateAccentSpectrumFromPoint(Point point)
+    {
+        var width = Math.Max(1d, AccentSpectrumSurface.ActualWidth);
+        var height = Math.Max(1d, AccentSpectrumSurface.ActualHeight);
+        _accentSaturation = Math.Clamp(point.X / width, 0d, 1d);
+        _accentValue = 1d - Math.Clamp(point.Y / height, 0d, 1d);
+        SetSelectedAccentColor(HsvToColor(_accentHue, _accentSaturation, _accentValue));
+    }
+
+    private void UpdateAccentHueFromPoint(Point point)
+    {
+        var width = Math.Max(1d, AccentHueSurface.ActualWidth);
+        _accentHue = Math.Clamp(point.X / width, 0d, 1d) * 360d;
+        SetSelectedAccentColor(HsvToColor(_accentHue, _accentSaturation, _accentValue));
+    }
+
+    private void SetSelectedAccentColor(Color color)
+    {
+        _accentColor = Color.FromRgb(color.R, color.G, color.B);
+        ColorToHsv(_accentColor, out _accentHue, out _accentSaturation, out _accentValue);
+        _draftAccentGradientStops[_selectedAccentGradientStop] = _accentColor;
+        _draftThemePreset = "Custom";
+        ApplyAccentPickerChange(markDirty: true);
+    }
+
+    private void ApplyAccentPickerChange(bool markDirty)
+    {
+        RefreshAccentResources();
+        UpdateAccentPaletteAppearance();
+        UpdateQuickNicknameSurfaceAppearance(QuickNicknameBox.IsKeyboardFocusWithin);
+        ApplyTopNavigationAppearance();
+        UpdateAccentPickerVisuals();
+
+        if (markDirty)
+            MarkAppearanceDirty();
+    }
+
+    private void UpdateAccentPickerVisuals()
+    {
+        if (AccentSpectrumBase is null ||
+            AccentSpectrumSurface is null ||
+            AccentHueSurface is null)
+        {
+            return;
+        }
+
+        AccentSpectrumBase.Fill = new SolidColorBrush(HsvToColor(_accentHue, 1d, 1d));
+        AccentGradientPreview.Background = CreateAccentGradientBrush();
+        if (!AccentHexTextBox.IsKeyboardFocusWithin)
+        {
+            AccentHexTextBox.Text =
+                $"#{_accentColor.R:X2}{_accentColor.G:X2}{_accentColor.B:X2}";
+        }
+
+        var stopButtons = new[]
+        {
+            AccentGradientStop0,
+            AccentGradientStop1,
+            AccentGradientStop2,
+            AccentGradientStop3,
+            AccentGradientStop4
+        };
+
+        for (var index = 0; index < stopButtons.Length; index++)
+        {
+            var button = stopButtons[index];
+            var visible = index < _draftAccentGradientStops.Count;
+            button.Visibility = visible ? Visibility.Visible : Visibility.Collapsed;
+
+            if (!visible)
+                continue;
+
+            button.Background = new SolidColorBrush(_draftAccentGradientStops[index]);
+            button.BorderThickness = index == _selectedAccentGradientStop
+                ? new Thickness(2.5d)
+                : new Thickness(1d);
+            button.BorderBrush = index == _selectedAccentGradientStop
+                ? Brushes.White
+                : new SolidColorBrush(Color.FromRgb(74, 74, 74));
+            button.ToolTip = index == _selectedAccentGradientStop
+                ? $"Точка {index + 1} · выбрана"
+                : $"Выбрать точку {index + 1}";
+        }
+
+        PositionAccentPickerMarkers();
+        RemoveAccentGradientStopButton.IsEnabled = _draftAccentGradientStops.Count > 2;
+        AddAccentGradientStopButton.IsEnabled = _draftAccentGradientStops.Count < 5;
+    }
+
+    private void PositionAccentPickerMarkers()
+    {
+        if (AccentSpectrumSurface is not null &&
+            AccentSpectrumSelectorTransform is not null)
+        {
+            AccentSpectrumSelectorTransform.X =
+                _accentSaturation * AccentSpectrumSurface.ActualWidth
+                - AccentSpectrumSelector.ActualWidth / 2d;
+            AccentSpectrumSelectorTransform.Y =
+                (1d - _accentValue) * AccentSpectrumSurface.ActualHeight
+                - AccentSpectrumSelector.ActualHeight / 2d;
+        }
+
+        if (AccentHueSurface is not null &&
+            AccentHueMarkerTransform is not null)
+        {
+            AccentHueMarkerTransform.X =
+                _accentHue / 360d * AccentHueSurface.ActualWidth
+                - AccentHueMarker.ActualWidth / 2d;
+        }
+    }
+
+    private void AccentHexTextBox_LostKeyboardFocus(object sender, KeyboardFocusChangedEventArgs e)
+    {
+        var value = AccentHexTextBox.Text.Trim();
+        if (!value.StartsWith('#'))
+            value = "#" + value;
+
+        try
+        {
+            if (ColorConverter.ConvertFromString(value) is not Color color)
+                throw new FormatException("Invalid color.");
+
+            SetSelectedAccentColor(color);
+            AccentHexTextBox.Text = $"#{_accentColor.R:X2}{_accentColor.G:X2}{_accentColor.B:X2}";
+        }
+        catch (FormatException)
+        {
+            AccentHexTextBox.Text = $"#{_accentColor.R:X2}{_accentColor.G:X2}{_accentColor.B:X2}";
+        }
+    }
+
+    private static Color HsvToColor(double hue, double saturation, double value)
+    {
+        hue = ((hue % 360d) + 360d) % 360d;
+        saturation = Math.Clamp(saturation, 0d, 1d);
+        value = Math.Clamp(value, 0d, 1d);
+
+        var chroma = value * saturation;
+        var segment = hue / 60d;
+        var secondary = chroma * (1d - Math.Abs(segment % 2d - 1d));
+        var (red, green, blue) = segment switch
+        {
+            < 1d => (chroma, secondary, 0d),
+            < 2d => (secondary, chroma, 0d),
+            < 3d => (0d, chroma, secondary),
+            < 4d => (0d, secondary, chroma),
+            < 5d => (secondary, 0d, chroma),
+            _ => (chroma, 0d, secondary)
+        };
+        var match = value - chroma;
+
+        return Color.FromRgb(
+            (byte)Math.Clamp(Math.Round((red + match) * 255d), 0d, 255d),
+            (byte)Math.Clamp(Math.Round((green + match) * 255d), 0d, 255d),
+            (byte)Math.Clamp(Math.Round((blue + match) * 255d), 0d, 255d));
+    }
+
+    private static void ColorToHsv(
+        Color color,
+        out double hue,
+        out double saturation,
+        out double value)
+    {
+        var red = color.R / 255d;
+        var green = color.G / 255d;
+        var blue = color.B / 255d;
+        var maximum = Math.Max(red, Math.Max(green, blue));
+        var minimum = Math.Min(red, Math.Min(green, blue));
+        var delta = maximum - minimum;
+
+        if (delta < 0.000001d)
+            hue = 0d;
+        else if (maximum == red)
+            hue = 60d * (((green - blue) / delta) % 6d);
+        else if (maximum == green)
+            hue = 60d * (((blue - red) / delta) + 2d);
+        else
+            hue = 60d * (((red - green) / delta) + 4d);
+
+        if (hue < 0d)
+            hue += 360d;
+
+        saturation = maximum <= 0d ? 0d : delta / maximum;
+        value = maximum;
     }
 
     private void TabOpacitySlider_ValueChanged(
@@ -912,23 +1306,6 @@ public partial class MainWindow : Window
         DrawerLiquidShape.Fill = background;
     }
 
-    private void AccentIntensitySlider_ValueChanged(
-        object sender,
-        RoutedPropertyChangedEventArgs<double> e)
-    {
-        if (AccentIntensityValueText is null)
-            return;
-
-        AccentIntensityValueText.Text = $"{AccentIntensitySlider.Value:0}%";
-        if (!_isApplyingSettings && IsLoaded)
-        {
-            RefreshAccentResources();
-            UpdateAccentPaletteAppearance();
-            UpdateQuickNicknameSurfaceAppearance(QuickNicknameBox.IsKeyboardFocusWithin);
-            ApplyTopNavigationAppearance();
-            MarkAppearanceDirty();
-        }
-    }
 
     private void MarkAppearanceDirty()
     {
@@ -958,7 +1335,10 @@ public partial class MainWindow : Window
         if (SaveNotificationBorder is null || SaveNotificationTransform is null)
             return;
 
-        _saveNotificationTimer?.Stop();
+        _saveNotificationTimer ??= new DispatcherTimer();
+        _saveNotificationTimer.Tick -= SaveNotificationTimer_Tick;
+        _saveNotificationTimer.Tick += SaveNotificationTimer_Tick;
+        _saveNotificationTimer.Stop();
 
         SaveNotificationBorder.BeginAnimation(UIElement.OpacityProperty, null);
         SaveNotificationTransform.BeginAnimation(TranslateTransform.YProperty, null);
@@ -966,32 +1346,28 @@ public partial class MainWindow : Window
         SaveNotificationBorder.Opacity = 0d;
         SaveNotificationTransform.Y = -42d;
 
-        var entrance = new DoubleAnimation(0d, 1d, TimeSpan.FromMilliseconds(185d))
+        var entrance = new DoubleAnimation(0d, 1d, TimeSpan.FromMilliseconds(180d))
         {
+            FillBehavior = FillBehavior.Stop,
             EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
         };
         entrance.Completed += (_, _) =>
         {
-            if (SaveNotificationBorder.Visibility == Visibility.Visible &&
-                _saveNotificationTimer is not null)
-            {
-                _saveNotificationTimer.Interval = TimeSpan.FromSeconds(2);
-                _saveNotificationTimer.Stop();
-                _saveNotificationTimer.Start();
-            }
+            if (SaveNotificationBorder.Visibility == Visibility.Visible)
+                SaveNotificationBorder.Opacity = 1d;
         };
 
         SaveNotificationBorder.BeginAnimation(UIElement.OpacityProperty, entrance);
         SaveNotificationTransform.BeginAnimation(
             TranslateTransform.YProperty,
-            new DoubleAnimation(-42d, 0d, TimeSpan.FromMilliseconds(220d))
+            new DoubleAnimation(-42d, 0d, TimeSpan.FromMilliseconds(210d))
             {
+                FillBehavior = FillBehavior.Stop,
                 EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
             });
 
-        _saveNotificationTimer ??= new DispatcherTimer();
-        _saveNotificationTimer.Tick -= SaveNotificationTimer_Tick;
-        _saveNotificationTimer.Tick += SaveNotificationTimer_Tick;
+        _saveNotificationTimer.Interval = TimeSpan.FromSeconds(2);
+        _saveNotificationTimer.Start();
     }
 
     private void SaveNotificationTimer_Tick(object? sender, EventArgs e)
@@ -1001,18 +1377,27 @@ public partial class MainWindow : Window
 
         _saveNotificationTimer.Stop();
         SaveNotificationBorder.BeginAnimation(UIElement.OpacityProperty, null);
+        SaveNotificationTransform.BeginAnimation(TranslateTransform.YProperty, null);
 
+        // A real linear opacity animation, not an instant visibility switch.
         var fadeOut = new DoubleAnimation(1d, 0d, TimeSpan.FromMilliseconds(75d))
         {
-            EasingFunction = new CubicEase { EasingMode = EasingMode.EaseIn }
+            FillBehavior = FillBehavior.Stop
         };
         fadeOut.Completed += (_, _) =>
         {
-            SaveNotificationBorder.Visibility = Visibility.Collapsed;
+            SaveNotificationBorder.BeginAnimation(UIElement.OpacityProperty, null);
             SaveNotificationBorder.Opacity = 0d;
-            SaveNotificationTransform.Y = -42d;
+            SaveNotificationBorder.Visibility = Visibility.Collapsed;
         };
         SaveNotificationBorder.BeginAnimation(UIElement.OpacityProperty, fadeOut);
+
+        SaveNotificationTransform.BeginAnimation(
+            TranslateTransform.YProperty,
+            new DoubleAnimation(0d, -12d, TimeSpan.FromMilliseconds(75d))
+            {
+                FillBehavior = FillBehavior.Stop
+            });
     }
 
     private static void SetPanelOffset(FrameworkElement panel, double y)
@@ -1449,6 +1834,11 @@ public partial class MainWindow : Window
 
         _isDrawerOpen = false;
         _isDrawerAnimating = true;
+        _saveNotificationTimer?.Stop();
+        SaveNotificationBorder.BeginAnimation(UIElement.OpacityProperty, null);
+        SaveNotificationTransform.BeginAnimation(TranslateTransform.YProperty, null);
+        SaveNotificationBorder.Visibility = Visibility.Collapsed;
+        SaveNotificationBorder.Opacity = 0d;
         DrawerBackdrop.IsHitTestVisible = false;
         DrawerMotionHost.IsHitTestVisible = false;
 
@@ -1573,24 +1963,12 @@ public partial class MainWindow : Window
             return;
         }
 
-        _settings.SelectedVersionId = version.Id;
+        _draftSelectedVersionId = version.Id;
         PlayButton.ToolTip = $"Minecraft {version.Id}";
-        _ = SaveSelectedVersionAsync(version.Id);
         UpdateMainSummary();
+        MarkProfileSettingsDirty();
     }
 
-    private async Task SaveSelectedVersionAsync(string versionId)
-    {
-        try
-        {
-            _settings.SelectedVersionId = versionId;
-            await _settingsService.SaveAsync(_settings);
-        }
-        catch (Exception ex)
-        {
-            StartupLog.Write("Не удалось сохранить выбранную версию Minecraft.", ex);
-        }
-    }
 
     private void Loader_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
@@ -1601,10 +1979,9 @@ public partial class MainWindow : Window
             return;
         }
 
-        var loader = GetSelectedMainLoader();
-        _settings.SelectedLoader = loader;
+        _draftSelectedLoader = GetSelectedMainLoader();
         UpdateMainSummary();
-        _ = SaveSelectedLoaderAsync(loader);
+        MarkProfileSettingsDirty();
     }
 
     private string GetSelectedMainLoader()
@@ -1623,18 +2000,6 @@ public partial class MainWindow : Window
             MainLoaderCombo.Items.OfType<ComboBoxItem>().FirstOrDefault();
     }
 
-    private async Task SaveSelectedLoaderAsync(string loader)
-    {
-        try
-        {
-            _settings.SelectedLoader = loader;
-            await _settingsService.SaveAsync(_settings);
-        }
-        catch (Exception ex)
-        {
-            StartupLog.Write("Не удалось сохранить выбранный загрузчик Minecraft.", ex);
-        }
-    }
 
     private void OpenMinecraftFolder_Click(object sender, RoutedEventArgs e)
     {
@@ -1733,19 +2098,35 @@ public partial class MainWindow : Window
         updatedSettings.GameWidth = resolution.Width;
         updatedSettings.GameHeight = resolution.Height;
         updatedSettings.IsFullscreen = FullscreenCheckBox.IsChecked == true;
+        updatedSettings.SelectedVersionId =
+            (MainVersionCombo.SelectedItem as MinecraftVersion)?.Id ?? _draftSelectedVersionId;
+        updatedSettings.SelectedLoader = GetSelectedMainLoader();
+        updatedSettings.SelectedModpackId = _draftSelectedModpackId;
+        updatedSettings.PlayerNickname = _draftPlayerNickname;
 
         try
         {
             await _settingsService.SaveAsync(updatedSettings);
 
-            // Commit the draft to the in-memory settings only after the disk write succeeds.
+            // Commit only this section after its explicit save button succeeds.
             _settings.MaximumRamMb = updatedSettings.MaximumRamMb;
             _settings.GameWidth = updatedSettings.GameWidth;
             _settings.GameHeight = updatedSettings.GameHeight;
             _settings.IsFullscreen = updatedSettings.IsFullscreen;
+            _settings.SelectedVersionId = updatedSettings.SelectedVersionId;
+            _settings.SelectedLoader = updatedSettings.SelectedLoader;
+            _settings.SelectedModpackId = updatedSettings.SelectedModpackId;
+            _settings.PlayerNickname = updatedSettings.PlayerNickname;
+
+            _draftSelectedVersionId = _settings.SelectedVersionId;
+            _draftSelectedLoader = _settings.SelectedLoader;
+            _draftSelectedModpackId = _settings.SelectedModpackId;
+            _draftPlayerNickname = _settings.PlayerNickname;
 
             UpdateMainSummary();
+            UpdateQuickModpackSelectionDisplay();
             GameSettingsStatusText.Text = "Профиль сохранён на этом компьютере.";
+            QuickNicknameBox.ToolTip = $"Ник «{_settings.PlayerNickname}» сохранён.";
             ShowSavedNotification();
             return true;
         }
@@ -2471,7 +2852,8 @@ public partial class MainWindow : Window
             updatedSettings.TabOpacityPercent = (int)Math.Round(100d - TabOpacitySlider.Value);
             updatedSettings.DrawerBackgroundOpacityPercent =
                 (int)Math.Round(100d - DrawerBackgroundOpacitySlider.Value);
-            updatedSettings.AccentIntensityPercent = (int)Math.Round(AccentIntensitySlider.Value);
+            updatedSettings.AccentGradientStops =
+                string.Join(";", _draftAccentGradientStops.Select(color => color.ToString()));
             updatedSettings.ButtonSoundPreset = _draftButtonSoundPreset;
 
             await _settingsService.SaveAsync(updatedSettings);
@@ -2497,6 +2879,7 @@ public partial class MainWindow : Window
     {
         target.WallpaperPath = source.WallpaperPath;
         target.ThemePreset = source.ThemePreset;
+        target.AccentGradientStops = source.AccentGradientStops;
         target.BackgroundDimPercent = source.BackgroundDimPercent;
         target.WallpaperDepthPercent = source.WallpaperDepthPercent;
         target.WallpaperClarityPercent = source.WallpaperClarityPercent;
@@ -2509,7 +2892,7 @@ public partial class MainWindow : Window
         target.WallpaperOffsetYPercent = source.WallpaperOffsetYPercent;
         target.TabOpacityPercent = source.TabOpacityPercent;
         target.DrawerBackgroundOpacityPercent = source.DrawerBackgroundOpacityPercent;
-        target.AccentIntensityPercent = source.AccentIntensityPercent;
+        target.AccentGradientStops = source.AccentGradientStops;
         target.ButtonSoundPreset = source.ButtonSoundPreset;
     }
 
@@ -2518,7 +2901,7 @@ public partial class MainWindow : Window
     private void UpdateQuickModpackSelectionDisplay()
     {
         var selected = _localModpacks.FirstOrDefault(pack =>
-            string.Equals(pack.Id, _settings.SelectedModpackId, StringComparison.Ordinal));
+            string.Equals(pack.Id, _draftSelectedModpackId, StringComparison.Ordinal));
 
         _isSyncingQuickModpackSelection = true;
         try
@@ -2526,7 +2909,7 @@ public partial class MainWindow : Window
             QuickModpackList.SelectedItem = selected;
             QuickModpackButton.ToolTip = selected is null
                 ? "Выбрать локальную сборку"
-                : $"Выбранная сборка: {selected.Name}";
+                : $"Выбранная сборка: {selected.Name} · сохранится кнопкой «Сохранить профиль»";
             QuickModpackEmptyText.Visibility = _localModpacks.Count == 0
                 ? Visibility.Visible
                 : Visibility.Collapsed;
@@ -2554,7 +2937,7 @@ public partial class MainWindow : Window
         QuickModpackPickerPanel.Visibility = Visibility.Collapsed;
     }
 
-    private async void QuickModpackList_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    private void QuickModpackList_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
         if (_isSyncingQuickModpackSelection ||
             QuickModpackList.SelectedItem is not LocalModpack pack)
@@ -2562,35 +2945,19 @@ public partial class MainWindow : Window
             return;
         }
 
-        _settings.SelectedModpackId = pack.Id;
-        QuickModpackButton.ToolTip = $"Выбранная сборка: {pack.Name}";
+        _draftSelectedModpackId = pack.Id;
+        QuickModpackButton.ToolTip =
+            $"Выбранная сборка: {pack.Name} · сохранится кнопкой «Сохранить профиль»";
         QuickModpackPickerPanel.Visibility = Visibility.Collapsed;
-
-        try
-        {
-            await _settingsService.SaveAsync(_settings);
-        }
-        catch (Exception ex)
-        {
-            StartupLog.Write("Не удалось сохранить выбранную локальную сборку.", ex);
-            QuickModpackButton.ToolTip = "Не удалось сохранить выбранную сборку.";
-        }
+        MarkProfileSettingsDirty();
     }
 
-    private async void ClearQuickModpackSelection_Click(object sender, RoutedEventArgs e)
+    private void ClearQuickModpackSelection_Click(object sender, RoutedEventArgs e)
     {
-        _settings.SelectedModpackId = string.Empty;
+        _draftSelectedModpackId = string.Empty;
         UpdateQuickModpackSelectionDisplay();
         QuickModpackPickerPanel.Visibility = Visibility.Collapsed;
-
-        try
-        {
-            await _settingsService.SaveAsync(_settings);
-        }
-        catch (Exception ex)
-        {
-            StartupLog.Write("Не удалось сбросить выбранную сборку.", ex);
-        }
+        MarkProfileSettingsDirty();
     }
 
     private void OpenPacksFromQuickPicker_Click(object sender, RoutedEventArgs e)
@@ -2623,33 +2990,30 @@ public partial class MainWindow : Window
         Keyboard.ClearFocus();
     }
 
-    private async Task SaveQuickNicknameAsync()
+    private Task SaveQuickNicknameAsync()
     {
         var nickname = QuickNicknameBox.Text.Trim();
         if (nickname.Length is < 3 or > 25 ||
             nickname.Any(c => !char.IsAsciiLetterOrDigit(c) && c != '_'))
         {
-            QuickNicknameBox.Text = _settings.PlayerNickname;
+            QuickNicknameBox.Text = _draftPlayerNickname;
             QuickNicknameBox.ToolTip =
                 "Ник должен содержать 3–25 символов: латинские буквы, цифры и подчёркивание.";
-            return;
+            return Task.CompletedTask;
         }
 
-        if (string.Equals(_settings.PlayerNickname, nickname, StringComparison.Ordinal))
-            return;
+        _draftPlayerNickname = nickname;
+        QuickNicknameBox.ToolTip = string.Equals(
+            _draftPlayerNickname,
+            _settings.PlayerNickname,
+            StringComparison.Ordinal)
+            ? "Ник сохранён."
+            : "Ник будет сохранён кнопкой «Сохранить профиль».";
 
-        try
-        {
-            _settings.PlayerNickname = nickname;
-            await _settingsService.SaveAsync(_settings);
-            QuickNicknameBox.ToolTip = $"Ник «{nickname}» сохранён.";
-        }
-        catch (Exception ex)
-        {
-            StartupLog.Write("Не удалось сохранить никнейм с главного экрана.", ex);
-            QuickNicknameBox.Text = _settings.PlayerNickname;
-            QuickNicknameBox.ToolTip = "Не удалось сохранить никнейм.";
-        }
+        if (!string.Equals(_draftPlayerNickname, _settings.PlayerNickname, StringComparison.Ordinal))
+            MarkProfileSettingsDirty();
+
+        return Task.CompletedTask;
     }
 
     private async void CreateModpack_Click(object sender, RoutedEventArgs e)
@@ -2878,7 +3242,7 @@ public partial class MainWindow : Window
 
         if (version is not null)
         {
-            _settings.SelectedVersionId = version.Id;
+            _draftSelectedVersionId = version.Id;
             PlayButton.ToolTip = $"Minecraft {version.Id}";
         }
     }
