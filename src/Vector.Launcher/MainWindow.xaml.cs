@@ -8,6 +8,7 @@ using System.IO;
 using System.Net.Http;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
@@ -161,6 +162,9 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
+
+        // A routed click handler covers every Button even when its visual tree is created later.
+        AddHandler(ButtonBase.ClickEvent, new RoutedEventHandler(ButtonAudio_Click), true);
 
         _drawerHostTransform.Children.Add(_drawerHostScale);
         _drawerHostTransform.Children.Add(_drawerHostTranslation);
@@ -1355,8 +1359,14 @@ public partial class MainWindow : Window
 
     private void ShowSavedNotification()
     {
-        if (SaveNotificationBorder is null || SaveNotificationTransform is null)
+        if (SaveNotificationBorder is null ||
+            SaveNotificationTransform is null ||
+            !_isDrawerOpen ||
+            _isDrawerAnimating ||
+            DrawerOverlay.Visibility != Visibility.Visible)
+        {
             return;
+        }
 
         _saveNotificationTimer ??= new DispatcherTimer();
         _saveNotificationTimer.Tick -= SaveNotificationTimer_Tick;
@@ -1367,7 +1377,11 @@ public partial class MainWindow : Window
         SaveNotificationTransform.BeginAnimation(TranslateTransform.YProperty, null);
         SaveNotificationBorder.Visibility = Visibility.Visible;
         SaveNotificationBorder.Opacity = 0d;
-        SaveNotificationTransform.Y = -42d;
+        SaveNotificationTransform.Y = 0d;
+
+        // The toast is a sibling of DrawerMotionHost on DrawerCanvas, so it does not
+        // inherit the drawer's scale/translation morph. Anchor it to the final panel bounds.
+        PositionSaveNotification();
 
         var entrance = new DoubleAnimation(0d, 1d, TimeSpan.FromMilliseconds(180d))
         {
@@ -1380,7 +1394,6 @@ public partial class MainWindow : Window
                 return;
 
             SaveNotificationBorder.Opacity = 1d;
-            // Keep the toast fully visible for two seconds after its entrance animation.
             _saveNotificationTimer.Interval = TimeSpan.FromSeconds(2);
             _saveNotificationTimer.Stop();
             _saveNotificationTimer.Start();
@@ -1389,11 +1402,35 @@ public partial class MainWindow : Window
         SaveNotificationBorder.BeginAnimation(UIElement.OpacityProperty, entrance);
         SaveNotificationTransform.BeginAnimation(
             TranslateTransform.YProperty,
-            new DoubleAnimation(-42d, 0d, TimeSpan.FromMilliseconds(210d))
+            new DoubleAnimation(12d, 0d, TimeSpan.FromMilliseconds(170d))
             {
+                // The base value is already zero, so the transform cannot snap back after the animation.
                 FillBehavior = FillBehavior.Stop,
                 EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
             });
+    }
+
+    private void PositionSaveNotification()
+    {
+        DrawerCanvas.UpdateLayout();
+        SaveNotificationBorder.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+
+        var hostWidth = DrawerMotionHost.ActualWidth > 0d
+            ? DrawerMotionHost.ActualWidth
+            : DrawerMotionHost.Width;
+        var hostLeft = Canvas.GetLeft(DrawerMotionHost);
+        var hostTop = Canvas.GetTop(DrawerMotionHost);
+
+        if (!double.IsFinite(hostLeft))
+            hostLeft = Math.Max(0d, (DrawerCanvas.ActualWidth - hostWidth) / 2d);
+        if (!double.IsFinite(hostTop))
+            hostTop = Math.Max(0d, (DrawerCanvas.ActualHeight - DrawerMotionHost.ActualHeight) / 2d);
+
+        var toastWidth = SaveNotificationBorder.DesiredSize.Width;
+        Canvas.SetLeft(
+            SaveNotificationBorder,
+            hostLeft + Math.Max(0d, (hostWidth - toastWidth) / 2d));
+        Canvas.SetTop(SaveNotificationBorder, hostTop + 16d);
     }
 
     private void SaveNotificationTimer_Tick(object? sender, EventArgs e)
@@ -1404,6 +1441,7 @@ public partial class MainWindow : Window
         _saveNotificationTimer.Stop();
         SaveNotificationBorder.BeginAnimation(UIElement.OpacityProperty, null);
         SaveNotificationTransform.BeginAnimation(TranslateTransform.YProperty, null);
+        SaveNotificationTransform.Y = 0d;
 
         // A real linear opacity animation, not an instant visibility switch.
         var fadeOut = new DoubleAnimation(1d, 0d, TimeSpan.FromMilliseconds(75d))
@@ -1414,7 +1452,9 @@ public partial class MainWindow : Window
         fadeOut.Completed += (_, _) =>
         {
             SaveNotificationBorder.BeginAnimation(UIElement.OpacityProperty, null);
+            SaveNotificationTransform.BeginAnimation(TranslateTransform.YProperty, null);
             SaveNotificationBorder.Opacity = 0d;
+            SaveNotificationTransform.Y = 0d;
             SaveNotificationBorder.Visibility = Visibility.Collapsed;
         };
         SaveNotificationBorder.BeginAnimation(UIElement.OpacityProperty, fadeOut);
@@ -1866,6 +1906,7 @@ public partial class MainWindow : Window
         SaveNotificationTransform.BeginAnimation(TranslateTransform.YProperty, null);
         SaveNotificationBorder.Visibility = Visibility.Collapsed;
         SaveNotificationBorder.Opacity = 0d;
+        SaveNotificationTransform.Y = 0d;
         DrawerBackdrop.IsHitTestVisible = false;
         DrawerMotionHost.IsHitTestVisible = false;
 
@@ -2835,7 +2876,7 @@ public partial class MainWindow : Window
             return;
         }
 
-        _buttonSoundService.PlayPress();
+        // The routed ButtonBase.Click handler plays this preview once, like every other button.
         var presetName = (ButtonSoundPresetComboBox.SelectedItem as ComboBoxItem)?.Content?.ToString()
             ?? "выбранный звук";
         ButtonSoundPreviewStatusText.Text = $"Проверен звук: {presetName}.";
@@ -3829,11 +3870,9 @@ public partial class MainWindow : Window
         if (!_buttonAudioAttached.Add(button))
             return;
 
-        // These handlers run directly in WPF's input event dispatch: no timer,
-        // debounce, animation-completion wait, or queued UI work is inserted.
+        // Hover remains attached to each button; press sounds are handled once
+        // through the bubbling ButtonBase.Click event on the window.
         button.MouseEnter += ButtonAudio_MouseEnter;
-        button.PreviewMouseLeftButtonDown += ButtonAudio_MouseDown;
-        button.PreviewKeyDown += ButtonAudio_PreviewKeyDown;
     }
 
     private void ButtonAudio_MouseEnter(object sender, MouseEventArgs e)
@@ -3842,25 +3881,10 @@ public partial class MainWindow : Window
             _buttonSoundService?.PlayHover();
     }
 
-    private void ButtonAudio_MouseDown(object sender, MouseButtonEventArgs e)
+    private void ButtonAudio_Click(object sender, RoutedEventArgs e)
     {
-        if (sender is Button button &&
-            button.IsEnabled &&
-            !ReferenceEquals(button, ButtonSoundPreviewButton))
-        {
+        if (e.Source is ButtonBase button && button.IsEnabled)
             _buttonSoundService?.PlayPress();
-        }
-    }
-
-    private void ButtonAudio_PreviewKeyDown(object sender, KeyEventArgs e)
-    {
-        if (sender is Button button &&
-            button.IsEnabled &&
-            !ReferenceEquals(button, ButtonSoundPreviewButton) &&
-            e.Key is Key.Enter or Key.Space)
-        {
-            _buttonSoundService?.PlayPress();
-        }
     }
 
     private void AttachMagneticEffects(DependencyObject parent)
