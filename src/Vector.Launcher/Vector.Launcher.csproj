@@ -26,6 +26,7 @@
   <ItemGroup>
     <Resource Include="Fonts\PressStart2P-Regular.ttf" />
     <Resource Include="Fonts\OFL.txt" />
+    <Resource Include="Assets\Vector-Logo.png" />
   </ItemGroup>
 
 </Project>
