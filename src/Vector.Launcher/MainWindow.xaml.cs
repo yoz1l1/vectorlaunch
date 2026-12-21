@@ -75,7 +75,7 @@ public partial class MainWindow : Window
     private Point _drawerTargetCenter;
     private Size _drawerSourceSize;
     private Size _drawerLiquidDropSize;
-    private const double DrawerOpenSpeedFactor = 1.32d;
+    private const double DrawerOpenSpeedFactor = 1.584d;
 
     private Size _drawerTargetSize;
     private Point _drawerMorphFromCenter;
@@ -96,6 +96,7 @@ public partial class MainWindow : Window
     private bool _isSyncingLoaderSelection;
     private bool _isShuttingDown;
     private long _cursorLastMoveTimestamp;
+    private long _lastTabHoverSoundTimestamp;
     private SoundPlayer? _shutdownSoundPlayer;
     private MemoryStream? _shutdownSoundStream;
     private bool _cursorGlowNeedsRendering;
@@ -508,9 +509,11 @@ public partial class MainWindow : Window
         SetPanelOffset(_activeDrawerPanel, 8);
 
         sourceButton.ApplyTemplate();
+        sourceButton.BeginAnimation(UIElement.OpacityProperty, null);
         var presenter = sourceButton.Template.FindName(
             "ButtonContentPresenter",
             sourceButton) as ContentPresenter;
+        presenter?.BeginAnimation(UIElement.OpacityProperty, null);
 
         _drawerSourceButton = sourceButton;
         _drawerSourceButtonOpacity = sourceButton.Opacity;
@@ -1084,19 +1087,62 @@ public partial class MainWindow : Window
         new Point(0.5, 0)
     ];
 
-    private void RestoreDrawerSourceButton()
+    private void HideDrawerSourceButton()
     {
         if (_drawerSourcePresenter is not null)
         {
             _drawerSourcePresenter.BeginAnimation(UIElement.OpacityProperty, null);
-            _drawerSourcePresenter.Opacity = _drawerSourcePresenterOpacity;
-            _drawerSourcePresenter = null;
+            _drawerSourcePresenter.Opacity = 0d;
         }
 
         if (_drawerSourceButton is not null)
         {
-            _drawerSourceButton.Opacity = _drawerSourceButtonOpacity;
-            _drawerSourceButton = null;
+            _drawerSourceButton.BeginAnimation(UIElement.OpacityProperty, null);
+            _drawerSourceButton.Opacity = 0d;
+        }
+    }
+
+    private void RestoreDrawerSourceButton(bool fadeIn = false)
+    {
+        var presenter = _drawerSourcePresenter;
+        var button = _drawerSourceButton;
+        var presenterOpacity = _drawerSourcePresenterOpacity;
+        var buttonOpacity = _drawerSourceButtonOpacity;
+
+        _drawerSourcePresenter = null;
+        _drawerSourceButton = null;
+
+        var fadeDuration = TimeSpan.FromMilliseconds(145d);
+        if (presenter is not null)
+        {
+            presenter.BeginAnimation(UIElement.OpacityProperty, null);
+            presenter.Opacity = presenterOpacity;
+            if (fadeIn && presenterOpacity > 0d)
+            {
+                presenter.BeginAnimation(
+                    UIElement.OpacityProperty,
+                    new DoubleAnimation(0d, presenterOpacity, fadeDuration)
+                    {
+                        FillBehavior = FillBehavior.Stop,
+                        EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
+                    });
+            }
+        }
+
+        if (button is not null)
+        {
+            button.BeginAnimation(UIElement.OpacityProperty, null);
+            button.Opacity = buttonOpacity;
+            if (fadeIn && buttonOpacity > 0d)
+            {
+                button.BeginAnimation(
+                    UIElement.OpacityProperty,
+                    new DoubleAnimation(0d, buttonOpacity, fadeDuration)
+                    {
+                        FillBehavior = FillBehavior.Stop,
+                        EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
+                    });
+            }
         }
     }
 
@@ -1293,7 +1339,7 @@ public partial class MainWindow : Window
             DrawerPanelContent.BeginAnimation(OpacityProperty, null);
             DrawerMotionHost.Opacity = 0;
             DrawerPanelContent.Opacity = 0;
-            RestoreDrawerSourceButton();
+            RestoreDrawerSourceButton(fadeIn: true);
             _activeDrawerPanel = null;
         }
         else
@@ -1339,6 +1385,7 @@ public partial class MainWindow : Window
         _isDrawerAnimating = true;
         DrawerBackdrop.IsHitTestVisible = false;
         DrawerMotionHost.IsHitTestVisible = false;
+        HideDrawerSourceButton();
 
         var collapseDuration = TimeSpan.FromMilliseconds(500d);
         var collapseEase = new CubicEase { EasingMode = EasingMode.EaseIn };
@@ -1445,7 +1492,7 @@ public partial class MainWindow : Window
             GetPanelTransform(_activeDrawerPanel).Y = 0d;
         }
 
-        RestoreDrawerSourceButton();
+        RestoreDrawerSourceButton(fadeIn: true);
         _activeDrawerPanel = null;
         SetCursorGlowEnabled(true);
         _isDrawerAnimating = false;
@@ -3622,11 +3669,31 @@ public partial class MainWindow : Window
         StartMagneticRenderLoop();
     }
 
+    private static bool IsTopNavigationTab(Button button) =>
+        button.Tag?.ToString() is "Profile" or "Packs" or "AI" or "Look";
+
+    private void PlayTopNavigationHover(Button button)
+    {
+        if (_isDrawerOpen || _isDrawerAnimating || !IsTopNavigationTab(button))
+            return;
+
+        var now = Stopwatch.GetTimestamp();
+        if (_lastTabHoverSoundTimestamp != 0 &&
+            Stopwatch.GetElapsedTime(_lastTabHoverSoundTimestamp, now) < TimeSpan.FromMilliseconds(125d))
+        {
+            return;
+        }
+
+        _lastTabHoverSoundTimestamp = now;
+        _audioService?.PlayHover();
+    }
+
     private void MagneticButton_MouseEnter(object sender, MouseEventArgs e)
     {
         if (sender is not Button button || !_magneticStates.TryGetValue(button, out var state))
             return;
 
+        PlayTopNavigationHover(button);
         state.IsHovered = true;
         state.IsPressed = false;
         var insideDrawer = IsInsideDrawerOverlay(button);
