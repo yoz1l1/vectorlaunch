@@ -19,6 +19,7 @@
         SnapsToDevicePixels="True"
         Loaded="MainWindow_Loaded"
         PreviewMouseMove="Window_PreviewMouseMove"
+        PreviewMouseDown="Window_PreviewMouseDown"
         PreviewKeyDown="MainWindow_PreviewKeyDown"
         MouseLeave="Window_PreviewMouseLeave">
     <shell:WindowChrome.WindowChrome>
@@ -1167,7 +1168,7 @@
                     Margin="0"
                     Background="#F2161616"
                     BorderBrush="#66FFFFFF" BorderThickness="1,1,0,1"
-                    CornerRadius="24,0,0,24" Padding="18"
+                    CornerRadius="24,0,0,24" Padding="14"
                     Opacity="0" IsHitTestVisible="False"
                     ClipToBounds="True">
                 <Border.RenderTransform>
@@ -1177,11 +1178,8 @@
                     <DropShadowEffect Color="#000000" BlurRadius="28"
                                       ShadowDepth="2" Opacity="0.48" />
                 </Border.Effect>
-                <ScrollViewer VerticalScrollBarVisibility="Hidden"
-                              HorizontalScrollBarVisibility="Disabled"
-                              CanContentScroll="False">
-                    <StackPanel>
-                        <Grid Height="36" Margin="0,0,0,12">
+                <StackPanel>
+                        <Grid Height="28" Margin="0,0,0,6">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*" />
                                 <ColumnDefinition Width="Auto" />
@@ -1202,7 +1200,7 @@
 
                         <Border Background="#1BFFFFFF" BorderBrush="#303030"
                                 BorderThickness="1" CornerRadius="12"
-                                Padding="12" Margin="0,0,0,2">
+                                Padding="8,5" Margin="0,0,0,1">
                             <Grid>
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="*" />
@@ -1279,13 +1277,13 @@
                             </Grid>
                         </Border>
 
-                        <TextBlock Text="ИНСТРУМЕНТЫ" FontSize="7.5"
-                                   Foreground="#A5A5A5" Margin="2,18,0,8" />
+                        <TextBlock Text="ИНСТРУМЕНТЫ" FontSize="6.5"
+                                   Foreground="#A5A5A5" Margin="2,8,0,4" />
                         <UniformGrid Columns="3" Rows="1">
                             <Button x:Name="DrawingBrushModeButton" Tag="NoMagnetic"
                                     Style="{StaticResource MagneticIconButtonStyle}"
-                                    Width="68" Height="44" MinWidth="60" MinHeight="44"
-                                    Margin="2" BorderBrush="#DCDCDC"
+                                    Width="68" Height="34" MinWidth="60" MinHeight="34"
+                                    Margin="1" BorderBrush="#DCDCDC"
                                     ToolTip="Кисть" Click="DrawingBrushModeButton_Click">
                                 <Path Data="M4,19 C5.8,17.2 7.6,17.3 9.2,18.3 L19.5,8 C20.7,6.8 20.7,4.9 19.5,3.7 C18.3,2.5 16.4,2.5 15.2,3.7 L4.9,14 C3.9,15.6 3.8,17.4 4,19 Z M3,21 L8,21"
                                       Stroke="#F3F3F3" StrokeThickness="1.45"
@@ -1295,8 +1293,8 @@
                             </Button>
                             <Button x:Name="DrawingEraserModeButton" Tag="NoMagnetic"
                                     Style="{StaticResource MagneticIconButtonStyle}"
-                                    Width="68" Height="44" MinWidth="60" MinHeight="44"
-                                    Margin="2" BorderBrush="#464646"
+                                    Width="68" Height="34" MinWidth="60" MinHeight="34"
+                                    Margin="1" BorderBrush="#464646"
                                     ToolTip="Ластик" Click="DrawingEraserModeButton_Click">
                                 <Path Data="M4,14 L13,5 C14.2,3.8 16.1,3.8 17.3,5 L21,8.7 C22.2,9.9 22.2,11.8 21,13 L12,22 L7,22 L3,18 C1.8,16.8 2.8,15.2 4,14 Z M9,22 L16,15"
                                       Stroke="#F3F3F3" StrokeThickness="1.4"
@@ -1306,8 +1304,8 @@
                             </Button>
                             <Button x:Name="DrawingFillModeButton" Tag="NoMagnetic"
                                     Style="{StaticResource MagneticIconButtonStyle}"
-                                    Width="68" Height="44" MinWidth="60" MinHeight="44"
-                                    Margin="2" BorderBrush="#464646"
+                                    Width="68" Height="34" MinWidth="60" MinHeight="34"
+                                    Margin="1" BorderBrush="#464646"
                                     ToolTip="Заливка замкнутой области"
                                     Click="DrawingFillModeButton_Click">
                                 <Path Data="M4,12 L12,4 L21,13 L13,21 L4,12 Z M7,15 L16,6 M15,17 C15,14.8 18,13 19.5,11 C21,13 23,15 23,17.2 C23,19.1 21.5,21 19.5,21 C17,21 15,19.4 15,17 Z"
@@ -1318,7 +1316,7 @@
                             </Button>
                         </UniformGrid>
 
-                        <Grid Margin="0,18,0,7">
+                        <Grid Margin="0,9,0,4">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*" />
                                 <ColumnDefinition Width="Auto" />
@@ -1333,7 +1331,7 @@
                         <Border Background="#101010" BorderBrush="#414141"
                                 BorderThickness="1" CornerRadius="10" Padding="4">
                             <Grid x:Name="DrawingSpectrumSurface"
-                                  Height="150" ClipToBounds="True"
+                                  Height="106" ClipToBounds="True"
                                   Background="Transparent" Cursor="Cross"
                                   MouseLeftButtonDown="DrawingSpectrum_MouseLeftButtonDown"
                                   MouseMove="DrawingSpectrum_MouseMove"
@@ -1371,9 +1369,9 @@
                                 </Ellipse>
                             </Grid>
                         </Border>
-                        <TextBlock Text="ОТТЕНОК" FontSize="7"
-                                   Foreground="#858585" Margin="0,10,0,5" />
-                        <Grid x:Name="DrawingHueSurface" Height="22"
+                        <TextBlock Text="ОТТЕНОК" FontSize="6.5"
+                                   Foreground="#858585" Margin="0,5,0,3" />
+                        <Grid x:Name="DrawingHueSurface" Height="17"
                               Background="Transparent" Cursor="Hand"
                               MouseLeftButtonDown="DrawingHue_MouseLeftButtonDown"
                               MouseMove="DrawingHue_MouseMove"
@@ -1404,7 +1402,7 @@
                             </Border>
                         </Grid>
 
-                        <Grid Margin="0,15,0,0">
+                        <Grid Margin="0,7,0,0">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*" />
                                 <ColumnDefinition Width="Auto" />
@@ -1414,11 +1412,11 @@
                             <TextBlock x:Name="DrawingOpacityValueText" Grid.Column="1"
                                        Text="100%" FontSize="7" Foreground="#F0F0F0" />
                         </Grid>
-                        <Slider x:Name="DrawingOpacitySlider" Style="{StaticResource AccentSliderStyle}"
+                        <Slider x:Name="DrawingOpacitySlider" Height="18" Style="{StaticResource AccentSliderStyle}"
                                 Minimum="5" Maximum="100" Value="100"
                                 ValueChanged="DrawingOpacitySlider_ValueChanged" />
 
-                        <Grid Margin="0,14,0,0">
+                        <Grid Margin="0,6,0,0">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*" />
                                 <ColumnDefinition Width="Auto" />
@@ -1428,11 +1426,11 @@
                             <TextBlock x:Name="DrawingWidthValueText" Grid.Column="1"
                                        Text="6 px" FontSize="7" Foreground="#F0F0F0" />
                         </Grid>
-                        <Slider x:Name="DrawingWidthSlider" Style="{StaticResource AccentSliderStyle}"
+                        <Slider x:Name="DrawingWidthSlider" Height="18" Style="{StaticResource AccentSliderStyle}"
                                 Minimum="1" Maximum="28" Value="6"
                                 ValueChanged="DrawingWidthSlider_ValueChanged" />
 
-                        <Grid Margin="0,13,0,0">
+                        <Grid Margin="0,5,0,0">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*" />
                                 <ColumnDefinition Width="Auto" />
@@ -1442,11 +1440,11 @@
                             <TextBlock x:Name="DrawingSoftnessValueText" Grid.Column="1"
                                        Text="45%" FontSize="7" Foreground="#F0F0F0" />
                         </Grid>
-                        <Slider x:Name="DrawingSoftnessSlider" Style="{StaticResource AccentSliderStyle}"
+                        <Slider x:Name="DrawingSoftnessSlider" Height="18" Style="{StaticResource AccentSliderStyle}"
                                 Minimum="0" Maximum="100" Value="45"
                                 ValueChanged="DrawingSoftnessSlider_ValueChanged" />
 
-                        <Grid Margin="0,13,0,0">
+                        <Grid Margin="0,5,0,0">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*" />
                                 <ColumnDefinition Width="Auto" />
@@ -1456,14 +1454,14 @@
                             <TextBlock x:Name="EraserSizeValueText" Grid.Column="1"
                                        Text="28 px" FontSize="7" Foreground="#F0F0F0" />
                         </Grid>
-                        <Slider x:Name="EraserSizeSlider" Style="{StaticResource AccentSliderStyle}"
+                        <Slider x:Name="EraserSizeSlider" Height="18" Style="{StaticResource AccentSliderStyle}"
                                 Minimum="8" Maximum="80" Value="28"
                                 ValueChanged="EraserSizeSlider_ValueChanged" />
 
-                        <UniformGrid Columns="2" Rows="1" Margin="0,18,0,0">
+                        <UniformGrid Columns="2" Rows="1" Margin="0,7,0,0">
                             <Button x:Name="UndoDrawingButton" Tag="NoMagnetic"
                                     Style="{StaticResource MagneticIconButtonStyle}"
-                                    Margin="2" MinHeight="42"
+                                    Margin="2" MinHeight="32"
                                     ToolTip="Отменить последнее действие · Ctrl+Z"
                                     Click="UndoDrawing_Click">
                                 <Path Data="M10,5 L4,11 L10,17 M4,11 H13 C17,11 20,14 20,18"
@@ -1474,7 +1472,7 @@
                             </Button>
                             <Button x:Name="RedoDrawingButton" Tag="NoMagnetic"
                                     Style="{StaticResource MagneticIconButtonStyle}"
-                                    Margin="2" MinHeight="42"
+                                    Margin="2" MinHeight="32"
                                     ToolTip="Повторить отменённое действие · Ctrl+Y"
                                     Click="RedoDrawing_Click">
                                 <Path Data="M14,5 L20,11 L14,17 M20,11 H11 C7,11 4,14 4,18"
@@ -1486,20 +1484,19 @@
                         </UniformGrid>
                         <Border Background="#1EFFFFFF" BorderBrush="#30FFFFFF"
                                 BorderThickness="1" CornerRadius="10"
-                                Padding="10" Margin="0,9,0,0">
+                                Padding="6" Margin="0,5,0,0">
                             <TextBlock Text="Ctrl+Z — отменить последний штрих или действие. Ctrl+Y — вернуть отменённое. Работает и с ластиком, и с заливкой."
-                                       FontSize="6.3" Foreground="#C3C3C3"
-                                       TextWrapping="Wrap" LineHeight="12"
+                                       FontSize="5.8" Foreground="#C3C3C3"
+                                       TextWrapping="Wrap" LineHeight="10"
                                        LineStackingStrategy="BlockLineHeight" />
                         </Border>
 
                         <Button Content="Очистить весь холст" Tag="NoMagnetic"
                                 Style="{StaticResource DrawerSecondaryButtonStyle}"
-                                MinHeight="40" Margin="0,16,0,10"
+                                MinHeight="32" Margin="0,8,0,0"
                                 Click="ClearDrawingCanvas_Click" />
                         <TextBlock x:Name="DrawingStatusText" Visibility="Collapsed" />
-                    </StackPanel>
-                </ScrollViewer>
+                </StackPanel>
             </Border>
 
             <Button x:Name="DrawingDockToggleButton" Tag="NoMagnetic"
