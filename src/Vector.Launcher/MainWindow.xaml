@@ -1271,7 +1271,7 @@
                                             <Button x:Name="AccentRoseButton" Tag="Rose" Style="{StaticResource AccentSwatchButtonStyle}" Background="#FF86A5" ToolTip="Розовый" Click="AccentSwatch_Click" />
                                             <Button x:Name="AccentOceanButton" Tag="Ocean" Style="{StaticResource AccentSwatchButtonStyle}" Background="#55D6D0" ToolTip="Океан" Click="AccentSwatch_Click" />
                                         </UniformGrid>
-                                        <TextBlock Text="Цвет меняется сразу; выбор сохраняется автоматически."
+                                        <TextBlock Text="Цвет применяется сразу; сохрани оформление кнопкой ниже."
                                                    FontSize="6.5" Foreground="#858585" Margin="0,3,0,0"
                                                    TextWrapping="Wrap" LineHeight="12.5" LineStackingStrategy="BlockLineHeight" />
                                         <Grid Margin="0,12,0,3">
