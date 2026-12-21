@@ -183,21 +183,17 @@ public partial class MainWindow : Window
     private DrawingSnapshot? _pendingDrawingSnapshot;
     private readonly List<DrawingSnapshot> _drawingUndoStack = [];
     private readonly List<DrawingSnapshot> _drawingRedoStack = [];
-    private Button[] _drawingPaletteButtons = [];
+    private double _drawingHue;
+    private double _drawingSaturation = 1d;
+    private double _drawingValue = 1d;
+    private bool _isDrawingSpectrumDragging;
+    private bool _isDrawingHueDragging;
 
     private sealed record DrawingSnapshot(byte[] StrokesIsf, byte[] FillPng);
 
     public MainWindow()
     {
         InitializeComponent();
-
-        _drawingPaletteButtons =
-        [
-            DrawingPalette00, DrawingPalette01, DrawingPalette02, DrawingPalette03, DrawingPalette04, DrawingPalette05,
-            DrawingPalette06, DrawingPalette07, DrawingPalette08, DrawingPalette09, DrawingPalette10, DrawingPalette11,
-            DrawingPalette12, DrawingPalette13, DrawingPalette14, DrawingPalette15, DrawingPalette16, DrawingPalette17,
-            DrawingPalette18, DrawingPalette19, DrawingPalette20, DrawingPalette21, DrawingPalette22, DrawingPalette23
-        ];
 
         // A routed click handler covers every Button even when its visual tree is created later.
         AddHandler(ButtonBase.ClickEvent, new RoutedEventHandler(ButtonAudio_Click), true);
@@ -2462,8 +2458,9 @@ public partial class MainWindow : Window
             SaveDrawingCanvas();
         };
 
+        ColorToHsv(_drawingColor, out _drawingHue, out _drawingSaturation, out _drawingValue);
         UpdateDrawingToolValues();
-        UpdateDrawingPaletteSelection();
+        UpdateDrawingSpectrumVisuals();
         UpdateDrawingToolSelection();
         UpdateDrawingHistoryButtons();
     }
@@ -2953,6 +2950,7 @@ public partial class MainWindow : Window
         DrawingCanvas.DefaultDrawingAttributes.Width = width;
         DrawingCanvas.DefaultDrawingAttributes.Height = width;
         DrawingCanvas.DefaultDrawingAttributes.Color = GetDrawingColorWithOpacity();
+        DrawingColorPreview.Background = new SolidColorBrush(GetDrawingColorWithOpacity());
 
         var softness = Math.Clamp(DrawingSoftnessSlider.Value, 0d, 100d);
         DrawingSoftnessValueText.Text = $"{softness:0}%";
@@ -2968,36 +2966,113 @@ public partial class MainWindow : Window
     private void ApplyDrawingColor(Color color)
     {
         _drawingColor = Color.FromRgb(color.R, color.G, color.B);
+        ColorToHsv(_drawingColor, out _drawingHue, out _drawingSaturation, out _drawingValue);
         UpdateDrawingToolValues();
-        UpdateDrawingPaletteSelection();
+        UpdateDrawingSpectrumVisuals();
     }
 
-    private void UpdateDrawingPaletteSelection()
+    private void DrawingSpectrum_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
     {
-        if (_drawingPaletteButtons.Length == 0)
-            return;
+        _isDrawingSpectrumDragging = true;
+        DrawingSpectrumSurface.CaptureMouse();
+        UpdateDrawingSpectrumFromPoint(e.GetPosition(DrawingSpectrumSurface));
+        e.Handled = true;
+    }
 
-        foreach (var button in _drawingPaletteButtons)
+    private void DrawingSpectrum_MouseMove(object sender, MouseEventArgs e)
+    {
+        if (_isDrawingSpectrumDragging && e.LeftButton == MouseButtonState.Pressed)
+            UpdateDrawingSpectrumFromPoint(e.GetPosition(DrawingSpectrumSurface));
+    }
+
+    private void DrawingSpectrum_MouseLeftButtonUp(object sender, MouseButtonEventArgs e)
+    {
+        _isDrawingSpectrumDragging = false;
+        DrawingSpectrumSurface.ReleaseMouseCapture();
+        e.Handled = true;
+    }
+
+    private void DrawingHue_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
+    {
+        _isDrawingHueDragging = true;
+        DrawingHueSurface.CaptureMouse();
+        UpdateDrawingHueFromPoint(e.GetPosition(DrawingHueSurface));
+        e.Handled = true;
+    }
+
+    private void DrawingHue_MouseMove(object sender, MouseEventArgs e)
+    {
+        if (_isDrawingHueDragging && e.LeftButton == MouseButtonState.Pressed)
+            UpdateDrawingHueFromPoint(e.GetPosition(DrawingHueSurface));
+    }
+
+    private void DrawingHue_MouseLeftButtonUp(object sender, MouseButtonEventArgs e)
+    {
+        _isDrawingHueDragging = false;
+        DrawingHueSurface.ReleaseMouseCapture();
+        e.Handled = true;
+    }
+
+    private void DrawingSpectrumSurface_SizeChanged(object sender, SizeChangedEventArgs e) =>
+        UpdateDrawingSpectrumVisuals();
+
+    private void UpdateDrawingSpectrumFromPoint(Point point)
+    {
+        var width = Math.Max(1d, DrawingSpectrumSurface.ActualWidth);
+        var height = Math.Max(1d, DrawingSpectrumSurface.ActualHeight);
+        _drawingSaturation = Math.Clamp(point.X / width, 0d, 1d);
+        _drawingValue = 1d - Math.Clamp(point.Y / height, 0d, 1d);
+        ApplyDrawingHsvColor();
+    }
+
+    private void UpdateDrawingHueFromPoint(Point point)
+    {
+        var width = Math.Max(1d, DrawingHueSurface.ActualWidth);
+        _drawingHue = Math.Clamp(point.X / width, 0d, 1d) * 360d;
+        if (_drawingSaturation < 0.05d)
+            _drawingSaturation = 1d;
+        ApplyDrawingHsvColor();
+    }
+
+    private void ApplyDrawingHsvColor()
+    {
+        _drawingColor = HsvToColor(_drawingHue, _drawingSaturation, _drawingValue);
+        UpdateDrawingToolValues();
+        UpdateDrawingSpectrumVisuals();
+    }
+
+    private void UpdateDrawingSpectrumVisuals()
+    {
+        if (DrawingSpectrumBase is null ||
+            DrawingSpectrumSurface is null ||
+            DrawingHueSurface is null)
         {
-            var swatchColor = button.Background is SolidColorBrush brush
-                ? brush.Color
-                : Colors.Transparent;
-            var selected = swatchColor.R == _drawingColor.R &&
-                swatchColor.G == _drawingColor.G &&
-                swatchColor.B == _drawingColor.B;
-
-            button.BorderBrush = new SolidColorBrush(
-                selected ? Color.FromRgb(245, 245, 245) : Color.FromRgb(72, 72, 72));
-            button.BorderThickness = new Thickness(selected ? 2d : 1d);
-        }
-    }
-
-    private void DrawingColorSwatch_Click(object sender, RoutedEventArgs e)
-    {
-        if (sender is not Button button || button.Background is not SolidColorBrush brush)
             return;
+        }
 
-        ApplyDrawingColor(brush.Color);
+        DrawingSpectrumBase.Fill = new SolidColorBrush(HsvToColor(_drawingHue, 1d, 1d));
+
+        if (DrawingSpectrumSelectorTransform is not null &&
+            DrawingSpectrumSelector is not null)
+        {
+            DrawingSpectrumSelectorTransform.X =
+                _drawingSaturation * DrawingSpectrumSurface.ActualWidth
+                - DrawingSpectrumSelector.ActualWidth / 2d;
+            DrawingSpectrumSelectorTransform.Y =
+                (1d - _drawingValue) * DrawingSpectrumSurface.ActualHeight
+                - DrawingSpectrumSelector.ActualHeight / 2d;
+        }
+
+        if (DrawingHueMarkerTransform is not null &&
+            DrawingHueMarker is not null)
+        {
+            DrawingHueMarkerTransform.X =
+                _drawingHue / 360d * DrawingHueSurface.ActualWidth
+                - DrawingHueMarker.ActualWidth / 2d;
+        }
+
+        DrawingColorPreview.Background = new SolidColorBrush(
+            GetDrawingColorWithOpacity());
     }
 
     private void DrawingWidthSlider_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e) =>
@@ -3017,7 +3092,7 @@ public partial class MainWindow : Window
         _drawingModeEnabled = enabled;
         DrawingCanvas.IsHitTestVisible = enabled;
         UpdateDrawingEditingMode();
-        DrawingModeButton.Content = enabled ? "Выключить холст" : "Включить холст";
+        DrawingModeToggle.IsChecked = enabled;
 
         if (enabled)
         {
@@ -3054,8 +3129,11 @@ public partial class MainWindow : Window
                 : Color.FromRgb(70, 70, 70));
     }
 
-    private void DrawingModeButton_Click(object sender, RoutedEventArgs e) =>
-        SetDrawingMode(!_drawingModeEnabled);
+    private void DrawingModeToggle_Checked(object sender, RoutedEventArgs e) =>
+        SetDrawingMode(true);
+
+    private void DrawingModeToggle_Unchecked(object sender, RoutedEventArgs e) =>
+        SetDrawingMode(false);
 
     private void DrawingBrushModeButton_Click(object sender, RoutedEventArgs e)
     {
