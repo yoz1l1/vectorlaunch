@@ -148,7 +148,7 @@
             </Setter>
         </Style>
 
-        <Style x:Key="DrawerActionButtonStyle" TargetType="Button" BasedOn="{StaticResource MagneticButtonBaseStyle}">
+        <Style x:Key="DrawerActionButtonStyle" TargetType="Button">
             <Setter Property="FontFamily" Value="pack://application:,,,/Vector.Launcher;component/Fonts/#Press Start 2P" />
             <Setter Property="FontSize" Value="9" />
             <Setter Property="FontWeight" Value="Normal" />
@@ -160,6 +160,48 @@
             <Setter Property="Foreground" Value="#F1F1F1" />
             <Setter Property="Background" Value="#191919" />
             <Setter Property="BorderBrush" Value="#505050" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="SnapsToDevicePixels" Value="True" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Grid SnapsToDevicePixels="True">
+                            <Border x:Name="ActionSurface"
+                                    Background="{TemplateBinding Background}"
+                                    BorderBrush="{TemplateBinding BorderBrush}"
+                                    BorderThickness="{TemplateBinding BorderThickness}"
+                                    CornerRadius="18"
+                                    Padding="{TemplateBinding Padding}">
+                                <ContentPresenter
+                                    HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                    VerticalAlignment="{TemplateBinding VerticalContentAlignment}"
+                                    RecognizesAccessKey="True">
+                                    <ContentPresenter.Resources>
+                                        <Style TargetType="{x:Type TextBlock}">
+                                            <Setter Property="FontFamily" Value="pack://application:,,,/Vector.Launcher;component/Fonts/#Press Start 2P" />
+                                            <Setter Property="TextWrapping" Value="Wrap" />
+                                            <Setter Property="TextAlignment" Value="Center" />
+                                        </Style>
+                                    </ContentPresenter.Resources>
+                                </ContentPresenter>
+                            </Border>
+                        </Grid>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="ActionSurface" Property="Background" Value="#292929" />
+                                <Setter TargetName="ActionSurface" Property="BorderBrush" Value="#969696" />
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="ActionSurface" Property="Background" Value="#353535" />
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter Property="Opacity" Value="0.45" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
         </Style>
 
         <Style x:Key="DrawerPrimaryButtonStyle" TargetType="Button" BasedOn="{StaticResource DrawerActionButtonStyle}">
@@ -471,9 +513,59 @@
 
         <Style x:Key="DrawerCheckBoxStyle" TargetType="CheckBox">
             <Setter Property="Foreground" Value="#D1D1D1" />
-            <Setter Property="FontSize" Value="11" />
-            <Setter Property="Margin" Value="0,8,0,0" />
+            <Setter Property="FontFamily" Value="pack://application:,,,/Vector.Launcher;component/Fonts/#Press Start 2P" />
+            <Setter Property="FontSize" Value="7" />
+            <Setter Property="Margin" Value="0,7,0,0" />
             <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="VerticalContentAlignment" Value="Center" />
+            <Setter Property="HorizontalAlignment" Value="Left" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="CheckBox">
+                        <Grid VerticalAlignment="Center">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="16" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <Border x:Name="CheckSurface"
+                                    Width="14" Height="14"
+                                    Background="#151515"
+                                    BorderBrush="#777777"
+                                    BorderThickness="1"
+                                    CornerRadius="4"
+                                    VerticalAlignment="Center" />
+                            <Path x:Name="CheckMark"
+                                  Grid.Column="0"
+                                  Data="M3,7 L6,10 L11,4"
+                                  Stroke="#151515"
+                                  StrokeThickness="1.8"
+                                  StrokeStartLineCap="Round"
+                                  StrokeEndLineCap="Round"
+                                  Visibility="Collapsed"
+                                  HorizontalAlignment="Center"
+                                  VerticalAlignment="Center" />
+                            <ContentPresenter Grid.Column="1"
+                                              Margin="9,0,0,0"
+                                              VerticalAlignment="Center"
+                                              HorizontalAlignment="Left"
+                                              RecognizesAccessKey="True" />
+                        </Grid>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter TargetName="CheckSurface" Property="Background" Value="#E7E7E7" />
+                                <Setter TargetName="CheckSurface" Property="BorderBrush" Value="#FFFFFF" />
+                                <Setter TargetName="CheckMark" Property="Visibility" Value="Visible" />
+                            </Trigger>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="CheckSurface" Property="BorderBrush" Value="#C0C0C0" />
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter Property="Opacity" Value="0.45" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
         </Style>
 
         <Style x:Key="AccentSliderStyle" TargetType="Slider">
@@ -916,7 +1008,7 @@
                             <TextBlock x:Name="DrawerTitleText" Text="Профиль игрока"
                                        FontSize="20" FontWeight="SemiBold" Margin="0,3,0,0" />
                         </StackPanel>
-                        <Button Grid.Column="1" Tag="DrawerCloseButton"
+                        <Button Grid.Column="1" Tag="NoMagnetic"
                                 HorizontalAlignment="Right" VerticalAlignment="Center"
                                 Style="{StaticResource MagneticIconButtonStyle}"
                                 Width="34" Height="34" MinWidth="34" MinHeight="34" Padding="0"
@@ -928,6 +1020,74 @@
                     </Grid>
 
                     <Grid x:Name="DrawerContentHost" Grid.Row="1" ClipToBounds="True">
+                        <Grid.Resources>
+                            <Style x:Key="DrawerScrollPageButtonStyle" TargetType="RepeatButton">
+                                <Setter Property="Focusable" Value="False" />
+                                <Setter Property="IsTabStop" Value="False" />
+                                <Setter Property="Template">
+                                    <Setter.Value>
+                                        <ControlTemplate TargetType="RepeatButton">
+                                            <Border Background="Transparent" />
+                                        </ControlTemplate>
+                                    </Setter.Value>
+                                </Setter>
+                            </Style>
+                            <Style x:Key="DrawerScrollThumbStyle" TargetType="Thumb">
+                                <Setter Property="MinHeight" Value="28" />
+                                <Setter Property="Background" Value="#555555" />
+                                <Setter Property="Template">
+                                    <Setter.Value>
+                                        <ControlTemplate TargetType="Thumb">
+                                            <Border x:Name="ScrollThumbSurface"
+                                                    Background="{TemplateBinding Background}"
+                                                    CornerRadius="3"
+                                                    Margin="1,1,1,1" />
+                                            <ControlTemplate.Triggers>
+                                                <Trigger Property="IsMouseOver" Value="True">
+                                                    <Setter TargetName="ScrollThumbSurface" Property="Background" Value="#777777" />
+                                                </Trigger>
+                                                <Trigger Property="IsDragging" Value="True">
+                                                    <Setter TargetName="ScrollThumbSurface" Property="Background" Value="#999999" />
+                                                </Trigger>
+                                            </ControlTemplate.Triggers>
+                                        </ControlTemplate>
+                                    </Setter.Value>
+                                </Setter>
+                            </Style>
+                            <Style TargetType="{x:Type ScrollBar}">
+                                <Setter Property="Width" Value="5" />
+                                <Setter Property="Background" Value="Transparent" />
+                                <Setter Property="Opacity" Value="0.34" />
+                                <Setter Property="Template">
+                                    <Setter.Value>
+                                        <ControlTemplate TargetType="ScrollBar">
+                                            <Grid Background="Transparent">
+                                                <Track x:Name="PART_Track"
+                                                       IsDirectionReversed="True"
+                                                       Orientation="{TemplateBinding Orientation}">
+                                                    <Track.DecreaseRepeatButton>
+                                                        <RepeatButton Command="ScrollBar.PageUpCommand"
+                                                                      Style="{StaticResource DrawerScrollPageButtonStyle}" />
+                                                    </Track.DecreaseRepeatButton>
+                                                    <Track.Thumb>
+                                                        <Thumb Style="{StaticResource DrawerScrollThumbStyle}" />
+                                                    </Track.Thumb>
+                                                    <Track.IncreaseRepeatButton>
+                                                        <RepeatButton Command="ScrollBar.PageDownCommand"
+                                                                      Style="{StaticResource DrawerScrollPageButtonStyle}" />
+                                                    </Track.IncreaseRepeatButton>
+                                                </Track>
+                                            </Grid>
+                                            <ControlTemplate.Triggers>
+                                                <Trigger Property="IsMouseOver" Value="True">
+                                                    <Setter Property="Opacity" Value="0.65" />
+                                                </Trigger>
+                                            </ControlTemplate.Triggers>
+                                        </ControlTemplate>
+                                    </Setter.Value>
+                                </Setter>
+                            </Style>
+                        </Grid.Resources>
                         <!-- PLAYER PROFILE -->
                         <ScrollViewer x:Name="ProfilePanel" Visibility="Collapsed"
                                       VerticalScrollBarVisibility="Auto"
@@ -942,41 +1102,10 @@
                                       </ScrollViewer.Resources>
                             <StackPanel Margin="7,12,10,20">
                                 <TextBlock Text="PLAYER PROFILE" FontSize="10" FontWeight="Bold" Foreground="#9A9A9A" />
-                                <TextBlock Text="Твой игровой профиль" FontSize="23" FontWeight="SemiBold" Margin="0,5,0,4" />
-                                <TextBlock Text="Версия, загрузчик и производительность — отдельно от остальных настроек."
-                                           Foreground="#A4A4A4" FontSize="7.5" Margin="0,0,0,19" TextWrapping="Wrap" LineHeight="12.5" LineStackingStrategy="BlockLineHeight" />
-                                <Border Background="#191919" BorderBrush="#393939" BorderThickness="1" CornerRadius="14" Padding="14" Margin="0,0,0,14">
-                                    <StackPanel>
-                                        <TextBlock Text="ВЕРСИЯ MINECRAFT" FontSize="10" FontWeight="Bold" Foreground="#A7A7A7" />
-                                        <ComboBox x:Name="GameVersionCombo" Style="{StaticResource HomeComboBoxStyle}"
-                                                  FontSize="8.5"
-                                                  ItemContainerStyle="{StaticResource HomeComboBoxItemStyle}"
-                                                  DisplayMemberPath="Id" IsTextSearchEnabled="True" Margin="0,8,0,7"
-                                                  SelectionChanged="GameVersion_SelectionChanged" />
-                                        <TextBlock x:Name="VersionDescriptionText" Text="Выбери стабильный релиз Minecraft."
-                                                   FontSize="7" Foreground="#8B8B8B" TextWrapping="Wrap" LineHeight="12.5" LineStackingStrategy="BlockLineHeight" />
-                                    </StackPanel>
-                                </Border>
-                                <Border Background="#191919" BorderBrush="#393939" BorderThickness="1" CornerRadius="14" Padding="14" Margin="0,0,0,14">
-                                    <StackPanel>
-                                        <TextBlock Text="ТИП ИГРОВОГО ЯДРА" FontSize="10" FontWeight="Bold" Foreground="#A7A7A7" />
-                                        <ComboBox x:Name="LoaderComboBox" Style="{StaticResource DrawerComboBoxStyle}"
-                                                  ItemContainerStyle="{StaticResource DrawerComboBoxItemStyle}"
-                                                  Margin="0,8,0,7" SelectedIndex="0"
-                                                  SelectionChanged="Loader_SelectionChanged">
-                                            <ComboBoxItem Content="Vanilla — оригинальная игра" Tag="Vanilla" />
-                                            <ComboBoxItem Content="Fabric — лёгкий и быстрый" Tag="Fabric" />
-                                            <ComboBoxItem Content="Forge — большая экосистема модов" Tag="Forge" />
-                                            <ComboBoxItem Content="NeoForge — современная ветка" Tag="NeoForge" />
-                                            <ComboBoxItem Content="Quilt — гибкая мод-платформа" Tag="Quilt" />
-                                        </ComboBox>
-                                        <TextBlock x:Name="LoaderDescriptionText" Text="Чистая версия Minecraft без модового загрузчика."
-                                                   FontSize="7" Foreground="#8B8B8B" TextWrapping="Wrap" LineHeight="12.5" LineStackingStrategy="BlockLineHeight" />
-                                    </StackPanel>
-                                </Border>
-                                <TextBlock Text="НИКНЕЙМ" FontSize="10" FontWeight="Bold" Foreground="#A7A7A7" />
-                                <TextBox x:Name="PlayerNicknameBox" Style="{StaticResource DrawerTextBoxStyle}"
-                                         Margin="0,8,0,16" MaxLength="25" />
+                                <TextBlock Text="Твой игровой профиль" FontSize="17" FontWeight="SemiBold" Margin="0,5,0,5" />
+                                <TextBlock Text="Настройки производительности и режима окна."
+                                           Foreground="#A4A4A4" FontSize="7.5" Margin="0,0,0,16"
+                                           TextWrapping="Wrap" LineHeight="13" LineStackingStrategy="BlockLineHeight" />
                                 <Border Background="#191919" BorderBrush="#393939" BorderThickness="1" CornerRadius="14" Padding="14" Margin="0,0,0,14">
                                     <StackPanel>
                                         <Grid Margin="0,0,0,4">
@@ -1009,8 +1138,8 @@
                                 </Border>
                                 <Border Background="#1E1E1E" BorderBrush="#414141" BorderThickness="1"
                                         CornerRadius="12" Padding="12" Margin="0,0,0,14">
-                                    <TextBlock Text="Vector сохраняет эти параметры локально. Никнейм — подпись профиля, а не авторизация Minecraft."
-                                               FontSize="7" Foreground="#BCBCBC" TextWrapping="Wrap" LineHeight="12.5" LineStackingStrategy="BlockLineHeight" />
+                                    <TextBlock Text="Параметры сохраняются локально и используются при подготовке игрового профиля."
+                                               FontSize="7" Foreground="#BCBCBC" TextWrapping="Wrap" LineHeight="13" LineStackingStrategy="BlockLineHeight" />
                                 </Border>
                                 <Button Content="Сохранить профиль" Style="{StaticResource DrawerPrimaryButtonStyle}"
                                         Click="SaveGameSettings_Click" MinHeight="42"
@@ -1314,7 +1443,7 @@
                             <StackPanel Margin="7,12,10,20">
                                 <TextBlock Text="БИБЛИОТЕКА СБОРOК" FontSize="10" FontWeight="Bold"
                                            Foreground="#9A9A9A" />
-                                <TextBlock Text="Твои сборки" FontSize="22" FontWeight="SemiBold" Margin="0,5,0,4" />
+                                <TextBlock Text="Твои сборки" FontSize="17" FontWeight="SemiBold" Margin="0,5,0,5" />
                                 <TextBlock Text="Создавай архивы и собирай личную коллекцию."
                                            Foreground="#A4A4A4" FontSize="7.5" Margin="0,0,0,15" TextWrapping="Wrap" LineHeight="12.5" LineStackingStrategy="BlockLineHeight" />
                                 <Grid Margin="0,5,0,0">
@@ -1374,7 +1503,7 @@
                                       </ScrollViewer.Resources>
                             <StackPanel Margin="7,12,10,20">
                                 <TextBlock Text="VECTOR AI / LOCAL AGENT" FontSize="10" FontWeight="Bold" Foreground="#9A9A9A" />
-                                <TextBlock Text="Qwen — твой помощник" FontSize="23" FontWeight="SemiBold" Margin="0,5,0,4" />
+                                <TextBlock Text="Vector — твой помощник" FontSize="17" FontWeight="SemiBold" Margin="0,5,0,5" />
                                 <TextBlock Text="Локальная модель запускается только по твоему запросу и выгружается из памяти после ответа."
                                            Foreground="#A4A4A4" FontSize="7.5" Margin="0,0,0,17" TextWrapping="Wrap" LineHeight="12.5" LineStackingStrategy="BlockLineHeight" />
                                 <Border Background="#191919" BorderBrush="#393939" BorderThickness="1" CornerRadius="14"
@@ -1408,7 +1537,7 @@
                                          Height="78" AcceptsReturn="True" TextWrapping="Wrap"
                                          VerticalScrollBarVisibility="Auto" Margin="0,8,0,9"
                                          ToolTip="Напиши вопрос о Vector или Minecraft..." />
-                                <Button x:Name="AskAssistantButton" Content="Отправить Qwen"
+                                <Button x:Name="AskAssistantButton" Content="Отправить Vector"
                                         Style="{StaticResource DrawerPrimaryButtonStyle}"
                                         MinHeight="48" HorizontalAlignment="Stretch"
                                         Click="AskAssistant_Click" />
@@ -1431,7 +1560,7 @@
                                                        LineStackingStrategy="BlockLineHeight"
                                                        Foreground="#D6D6D6"
                                                        TextWrapping="Wrap"
-                                                       Text="Привет. Напиши вопрос — Qwen будет работать только во время ответа." />
+                                                       Text="Привет. Напиши вопрос — Vector будет работать только во время ответа." />
                                         </ScrollViewer>
                                     </StackPanel>
                                 </Border>

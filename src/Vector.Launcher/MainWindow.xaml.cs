@@ -167,7 +167,6 @@ public partial class MainWindow : Window
             StartupLog.Write("Не удалось подготовить звук нажатий.", ex);
         }
 
-        GameVersionCombo.ItemsSource = _releaseVersions;
         MainVersionCombo.ItemsSource = _releaseVersions;
         ModpacksItems.ItemsSource = _localModpacks;
         QuickModpackList.ItemsSource = _localModpacks;
@@ -244,7 +243,6 @@ public partial class MainWindow : Window
         {
             _settings = await _settingsService.LoadAsync();
 
-            PlayerNicknameBox.Text = _settings.PlayerNickname;
             QuickNicknameBox.Text = _settings.PlayerNickname;
             RamSlider.Value = Math.Clamp(_settings.MaximumRamMb, 1024, 16384);
             BackgroundDimSlider.Value = Math.Clamp(_settings.BackgroundDimPercent, 10, 90);
@@ -271,9 +269,7 @@ public partial class MainWindow : Window
             FullscreenCheckBox.IsChecked = _settings.IsFullscreen;
 
             SelectResolution(_settings.GameWidth, _settings.GameHeight);
-            SelectLoader(_settings.SelectedLoader);
             SelectMainLoader(_settings.SelectedLoader);
-            UpdateLoaderDescription(_settings.SelectedLoader);
 
             AmbientMusicCheckBox.IsChecked = _settings.AmbientMusicEnabled;
             MusicVolumeSlider.Value = Math.Clamp(_settings.MusicVolumePercent, 0, 30);
@@ -314,33 +310,31 @@ public partial class MainWindow : Window
                 string.Equals(v.Id, _settings.SelectedVersionId, StringComparison.OrdinalIgnoreCase));
 
             _isSyncingVersionSelection = true;
-            GameVersionCombo.SelectedItem = selected ?? _releaseVersions.FirstOrDefault();
-            MainVersionCombo.SelectedItem = GameVersionCombo.SelectedItem;
+            MainVersionCombo.SelectedItem = selected ?? _releaseVersions.FirstOrDefault();
             _isSyncingVersionSelection = false;
 
-            if (GameVersionCombo.SelectedItem is MinecraftVersion selectedVersion)
+            if (MainVersionCombo.SelectedItem is MinecraftVersion selectedVersion)
             {
                 _settings.SelectedVersionId = selectedVersion.Id;
                 PlayButton.ToolTip = $"Minecraft {selectedVersion.Id}";
-                VersionDescriptionText.Text = $"{_releaseVersions.Count:N0} стабильных релизов в каталоге.";
                 UpdateMainSummary();
             }
             else
             {
-                VersionDescriptionText.Text = "Каталог версий пуст.";
+                PlayButton.ToolTip = "Каталог версий пуст.";
             }
         }
         catch (HttpRequestException)
         {
-            VersionDescriptionText.Text = "Не удалось загрузить версии. Проверь интернет-подключение.";
+            PlayButton.ToolTip = "Не удалось загрузить версии. Проверь интернет-подключение.";
         }
         catch (TaskCanceledException)
         {
-            VersionDescriptionText.Text = "Сервер версий не ответил вовремя.";
+            PlayButton.ToolTip = "Сервер версий не ответил вовремя.";
         }
         catch (Exception ex)
         {
-            VersionDescriptionText.Text = "Ошибка каталога: " + ex.Message;
+            PlayButton.ToolTip = "Ошибка каталога версий.";
             StartupLog.Write("Не удалось обновить каталог версий.", ex);
         }
     }
@@ -870,7 +864,11 @@ public partial class MainWindow : Window
             });
     }
 
-    private void CloseDrawer_Click(object sender, RoutedEventArgs e) => CloseDrawer();
+    private void CloseDrawer_Click(object sender, RoutedEventArgs e)
+    {
+        _audioService?.PlayClick();
+        CloseDrawer();
+    }
 
     private void DrawerBackdrop_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
     {
@@ -1349,34 +1347,14 @@ public partial class MainWindow : Window
 
     private void GameVersion_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
-        if (_isSyncingVersionSelection || sender is not ComboBox source)
-            return;
-
-        if (source.SelectedItem is not MinecraftVersion version)
-            return;
-
-        _isSyncingVersionSelection = true;
-        try
+        if (_isSyncingVersionSelection ||
+            !ReferenceEquals(sender, MainVersionCombo) ||
+            MainVersionCombo.SelectedItem is not MinecraftVersion version)
         {
-            if (!ReferenceEquals(source, GameVersionCombo) &&
-                !Equals(GameVersionCombo.SelectedItem, version))
-            {
-                GameVersionCombo.SelectedItem = version;
-            }
-
-            if (!ReferenceEquals(source, MainVersionCombo) &&
-                !Equals(MainVersionCombo.SelectedItem, version))
-            {
-                MainVersionCombo.SelectedItem = version;
-            }
-        }
-        finally
-        {
-            _isSyncingVersionSelection = false;
+            return;
         }
 
         _settings.SelectedVersionId = version.Id;
-        VersionDescriptionText.Text = $"{version.DisplayType} · {version.DisplayReleaseTime}";
         PlayButton.ToolTip = $"Minecraft {version.Id}";
         _ = SaveSelectedVersionAsync(version.Id);
         UpdateMainSummary();
@@ -1397,74 +1375,22 @@ public partial class MainWindow : Window
 
     private void Loader_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
-        if (LoaderComboBox is null ||
-            MainLoaderCombo is null ||
-            LoaderDescriptionText is null ||
-            _isApplyingSettings ||
+        if (_isApplyingSettings ||
             _isSyncingLoaderSelection ||
-            sender is not ComboBox source)
+            !ReferenceEquals(sender, MainLoaderCombo))
         {
             return;
         }
 
-        var loader = ReferenceEquals(source, MainLoaderCombo)
-            ? GetSelectedMainLoader()
-            : GetSelectedLoader();
-
-        _isSyncingLoaderSelection = true;
-        try
-        {
-            if (!ReferenceEquals(source, LoaderComboBox))
-                SelectLoader(loader);
-
-            if (!ReferenceEquals(source, MainLoaderCombo))
-                SelectMainLoader(loader);
-        }
-        finally
-        {
-            _isSyncingLoaderSelection = false;
-        }
-
+        var loader = GetSelectedMainLoader();
         _settings.SelectedLoader = loader;
-        UpdateLoaderDescription(loader);
         UpdateMainSummary();
         _ = SaveSelectedLoaderAsync(loader);
-    }
-
-    private void UpdateLoaderDescription(string loader)
-    {
-        if (LoaderDescriptionText is null)
-            return;
-
-        LoaderDescriptionText.Text = loader switch
-        {
-            "Fabric" => "Лёгкая основа для модов. Для дополнительного FPS можно отдельно добавить Sodium и Lithium.",
-            "Forge" => "Большая экосистема модов. Доступность конкретной версии зависит от Forge installer.",
-            "NeoForge" => "Современная ветка Forge для поддерживаемых версий Minecraft.",
-            "Quilt" => "Альтернативный лёгкий загрузчик, совместимость модов нужно проверять отдельно.",
-            _ => "Чистая версия Minecraft без модового загрузчика."
-        };
-    }
-
-    private string GetSelectedLoader()
-    {
-        return (LoaderComboBox.SelectedItem as ComboBoxItem)?.Tag?.ToString() ?? "Vanilla";
     }
 
     private string GetSelectedMainLoader()
     {
         return (MainLoaderCombo.SelectedItem as ComboBoxItem)?.Tag?.ToString() ?? "Vanilla";
-    }
-
-    private void SelectLoader(string? loader)
-    {
-        var selected = LoaderComboBox.Items
-            .OfType<ComboBoxItem>()
-            .FirstOrDefault(item =>
-                string.Equals(item.Tag?.ToString(), loader, StringComparison.OrdinalIgnoreCase));
-
-        LoaderComboBox.SelectedItem = selected ??
-            LoaderComboBox.Items.OfType<ComboBoxItem>().FirstOrDefault();
     }
 
     private void SelectMainLoader(string? loader)
@@ -1639,21 +1565,6 @@ public partial class MainWindow : Window
 
     private async Task<bool> SaveProfileSettingsAsync()
     {
-        var nickname = PlayerNicknameBox.Text.Trim();
-        if (nickname.Length is < 3 or > 25 ||
-            nickname.Any(c => !char.IsAsciiLetterOrDigit(c) && c != '_'))
-        {
-            GameSettingsStatusText.Text =
-                "Ник: 3–25 символов, только латинские буквы, цифры и подчёркивание.";
-            return false;
-        }
-
-        if (GameVersionCombo.SelectedItem is not MinecraftVersion version)
-        {
-            GameSettingsStatusText.Text = "Выбери версию Minecraft.";
-            return false;
-        }
-
         var presetIndex = Math.Clamp(
             (int)Math.Round(ResolutionSlider.Value),
             0,
@@ -1662,10 +1573,6 @@ public partial class MainWindow : Window
 
         try
         {
-            _settings.PlayerNickname = nickname;
-            QuickNicknameBox.Text = nickname;
-            _settings.SelectedVersionId = version.Id;
-            _settings.SelectedLoader = GetSelectedLoader();
             _settings.MaximumRamMb = Math.Clamp(
                 (int)Math.Round(RamSlider.Value / 512d) * 512,
                 1024,
@@ -1702,8 +1609,11 @@ public partial class MainWindow : Window
         if (!await SaveProfileSettingsAsync())
             return;
 
-        if (GameVersionCombo.SelectedItem is not MinecraftVersion version)
+        if (MainVersionCombo.SelectedItem is not MinecraftVersion version)
+        {
+            GameSettingsStatusText.Text = "Сначала выбери версию Minecraft на главном экране.";
             return;
+        }
 
         _isInstallingProfile = true;
         ProfileInstallProgressBar.Value = 0;
@@ -2451,7 +2361,6 @@ public partial class MainWindow : Window
         try
         {
             _settings.PlayerNickname = nickname;
-            PlayerNicknameBox.Text = nickname;
             await _settingsService.SaveAsync(_settings);
             QuickNicknameBox.ToolTip = $"Ник «{nickname}» сохранён.";
         }
@@ -2527,13 +2436,13 @@ public partial class MainWindow : Window
         }
 
         AskAssistantButton.IsEnabled = false;
-        AiWorkingText.Text = "Qwen отвечает…";
+        AiWorkingText.Text = "Vector отвечает…";
         AiStatusIndicator.Fill = new SolidColorBrush(Color.FromRgb(232, 183, 105));
 
         try
         {
             AiResultText.Text = await _qwenAgent.AskAsync(prompt);
-            AiStatusText.Text = "Qwen обработала запрос и выгрузила модель из памяти.";
+            AiStatusText.Text = "Vector обработал запрос и выгрузил модель из памяти.";
             AiStatusIndicator.Fill = new SolidColorBrush(Color.FromRgb(92, 207, 159));
         }
         catch (Exception ex)
@@ -2654,8 +2563,7 @@ public partial class MainWindow : Window
 
     private void UpdateMainSummary()
     {
-        var version = MainVersionCombo.SelectedItem as MinecraftVersion
-            ?? GameVersionCombo.SelectedItem as MinecraftVersion;
+        var version = MainVersionCombo.SelectedItem as MinecraftVersion;
 
         if (version is not null)
         {
