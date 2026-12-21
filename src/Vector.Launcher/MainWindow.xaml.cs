@@ -1966,7 +1966,7 @@ public partial class MainWindow : Window
         _cursorGlowLastPosition = position;
         _cursorGlowHasLastPosition = true;
         _cursorGlowTarget = position;
-        _cursorGlowTargetOpacity = 0.62;
+        _cursorGlowTargetOpacity = 0.70;
         _cursorGlowNeedsRendering = true;
 
         if (!_cursorGlowInitialized)
@@ -2027,13 +2027,27 @@ public partial class MainWindow : Window
 
     private void UpdateCursorGlowVisuals()
     {
-        CursorGlowCanvas.Opacity = Math.Clamp(_cursorGlowOpacity, 0d, 0.66d);
+        CursorGlowCanvas.Opacity = Math.Clamp(_cursorGlowOpacity, 0d, 0.74d);
+
+        Canvas.SetLeft(CursorGlowAura, _cursorGlowTarget.X - CursorGlowAura.Width / 2d);
+        Canvas.SetTop(CursorGlowAura, _cursorGlowTarget.Y - CursorGlowAura.Height / 2d);
+        Canvas.SetLeft(CursorGlowHalo, _cursorGlowTarget.X - CursorGlowHalo.Width / 2d);
+        Canvas.SetTop(CursorGlowHalo, _cursorGlowTarget.Y - CursorGlowHalo.Height / 2d);
         Canvas.SetLeft(CursorGlowCore, _cursorGlowTarget.X - CursorGlowCore.Width / 2d);
         Canvas.SetTop(CursorGlowCore, _cursorGlowTarget.Y - CursorGlowCore.Height / 2d);
 
-        CursorGlowScale.ScaleX = _cursorGlowStretch;
-        CursorGlowScale.ScaleY = 1d - Math.Clamp(_cursorGlowStretch - 1d, 0d, 0.7d) * 0.20d;
-        CursorGlowRotate.Angle = _cursorGlowAngle;
+        var directionX = Math.Cos(_cursorGlowAngle * Math.PI / 180d);
+        var directionY = Math.Sin(_cursorGlowAngle * Math.PI / 180d);
+        var trailCenterX = _cursorGlowTarget.X - directionX * 34d;
+        var trailCenterY = _cursorGlowTarget.Y - directionY * 34d;
+        Canvas.SetLeft(CursorGlowTrail, trailCenterX - CursorGlowTrail.Width / 2d);
+        Canvas.SetTop(CursorGlowTrail, trailCenterY - CursorGlowTrail.Height / 2d);
+        CursorGlowTrailRotate.Angle = _cursorGlowAngle;
+        CursorGlowTrail.Opacity = Math.Clamp((_cursorGlowStretch - 1d) * 1.65d, 0d, 0.72d);
+
+        CursorGlowAuraScale.ScaleX = _cursorGlowStretch;
+        CursorGlowAuraScale.ScaleY =
+            1d - Math.Clamp(_cursorGlowStretch - 1d, 0d, 0.7d) * 0.18d;
     }
 
     // All buttons share one lightweight magnetic motion controller.
