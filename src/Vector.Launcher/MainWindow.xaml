@@ -363,9 +363,9 @@
             <Setter Property="Fill">
                 <Setter.Value>
                     <RadialGradientBrush>
-                        <GradientStop Color="#72FFFFFF" Offset="0" />
-                        <GradientStop Color="#42FFFFFF" Offset="0.38" />
-                        <GradientStop Color="#18FFFFFF" Offset="0.72" />
+                        <GradientStop Color="#90FFFFFF" Offset="0" />
+                        <GradientStop Color="#5AFFFFFF" Offset="0.36" />
+                        <GradientStop Color="#24FFFFFF" Offset="0.70" />
                         <GradientStop Color="#00FFFFFF" Offset="1" />
                     </RadialGradientBrush>
                 </Setter.Value>
@@ -2248,12 +2248,11 @@
                 </Ellipse.RenderTransform>
             </Ellipse>
             <Path x:Name="CursorGlowRibbon"
-                  Stroke="#3EFFFFFF" StrokeThickness="10"
-                  StrokeStartLineCap="Round" StrokeEndLineCap="Round"
-                  StrokeLineJoin="Round" Opacity="0" IsHitTestVisible="False">
+                  Fill="#55FFFFFF" Stroke="Transparent" StrokeThickness="0"
+                  Opacity="0" IsHitTestVisible="False">
                 <Path.Effect>
-                    <DropShadowEffect Color="#FFFFFF" BlurRadius="16"
-                                      ShadowDepth="0" Opacity="0.30" />
+                    <DropShadowEffect Color="#FFFFFF" BlurRadius="22"
+                                      ShadowDepth="0" Opacity="0.52" />
                 </Path.Effect>
             </Path>
             <Ellipse x:Name="CursorGlowTrailDot0" Width="22.00" Height="22.00"
