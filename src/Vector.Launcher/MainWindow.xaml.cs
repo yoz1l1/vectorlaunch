@@ -912,7 +912,9 @@ public partial class MainWindow : Window
             55,
             100);
         var alpha = (byte)Math.Round(opacityPercent * 255d / 100d);
-        DrawerPanel.Background = new SolidColorBrush(Color.FromArgb(alpha, 24, 24, 24));
+        var background = new SolidColorBrush(Color.FromArgb(alpha, 24, 24, 24));
+        DrawerPanel.Background = background;
+        DrawerLiquidShape.Fill = background;
     }
 
     private void AccentIntensitySlider_ValueChanged(
