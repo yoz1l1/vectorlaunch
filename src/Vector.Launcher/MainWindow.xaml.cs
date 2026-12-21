@@ -123,6 +123,8 @@ public partial class MainWindow : Window
     private readonly BezierSegment[] _drawerLiquidSegments = new BezierSegment[8];
     private readonly List<MagneticButtonState> _settledMagneticStates = [];
     private readonly ScaleTransform _drawerHostScale = new(1d, 1d);
+    private readonly TranslateTransform _drawerHostTranslation = new();
+    private readonly TransformGroup _drawerHostTransform = new();
     private readonly ScaleTransform _mainScreenScale = new(1d, 1d);
     private readonly BlurEffect _mainScreenBlur = new() { Radius = 0d };
     private double _drawerSourceScaleX = 0.18d;
@@ -134,8 +136,10 @@ public partial class MainWindow : Window
     {
         InitializeComponent();
 
+        _drawerHostTransform.Children.Add(_drawerHostScale);
+        _drawerHostTransform.Children.Add(_drawerHostTranslation);
         DrawerMotionHost.RenderTransformOrigin = new Point(0.5d, 0.5d);
-        DrawerMotionHost.RenderTransform = _drawerHostScale;
+        DrawerMotionHost.RenderTransform = _drawerHostTransform;
         MainScreenLayer.RenderTransformOrigin = new Point(0.5d, 0.5d);
         MainScreenLayer.RenderTransform = _mainScreenScale;
         MainScreenLayer.Effect = _mainScreenBlur;
@@ -492,11 +496,9 @@ public partial class MainWindow : Window
         Canvas.SetLeft(DrawerMotionHost, hostLeft);
         Canvas.SetTop(DrawerMotionHost, hostTop);
 
-        // RenderTransformOrigin may sit just outside the card when the selected tab is above it.
-        // This keeps the card's first frame anchored to the actual button centre.
-        DrawerMotionHost.RenderTransformOrigin = new Point(
-            Math.Clamp((_drawerSourceCenter.X - hostLeft) / Math.Max(1d, _drawerTargetSize.Width), 0d, 1d),
-            Math.Clamp((_drawerSourceCenter.Y - hostTop) / Math.Max(1d, _drawerTargetSize.Height), 0d, 1d));
+        // Keep the transform origin at the card centre, then translate that centre
+        // to the exact tab centre. This works even for tabs outside the card bounds.
+        DrawerMotionHost.RenderTransformOrigin = new Point(0.5d, 0.5d);
 
         _drawerSourceScaleX = Math.Clamp(
             _drawerSourceSize.Width / _drawerTargetSize.Width, 0.045d, 0.42d);
@@ -505,8 +507,12 @@ public partial class MainWindow : Window
 
         _drawerHostScale.BeginAnimation(ScaleTransform.ScaleXProperty, null);
         _drawerHostScale.BeginAnimation(ScaleTransform.ScaleYProperty, null);
+        _drawerHostTranslation.BeginAnimation(TranslateTransform.XProperty, null);
+        _drawerHostTranslation.BeginAnimation(TranslateTransform.YProperty, null);
         _drawerHostScale.ScaleX = _drawerSourceScaleX;
         _drawerHostScale.ScaleY = _drawerSourceScaleY;
+        _drawerHostTranslation.X = _drawerSourceCenter.X - _drawerTargetCenter.X;
+        _drawerHostTranslation.Y = _drawerSourceCenter.Y - _drawerTargetCenter.Y;
 
         DrawerMotionHost.BeginAnimation(UIElement.OpacityProperty, null);
         DrawerMotionHost.Opacity = 1d;
@@ -580,6 +586,18 @@ public partial class MainWindow : Window
 
         _drawerHostScale.BeginAnimation(ScaleTransform.ScaleXProperty, expandX);
         _drawerHostScale.BeginAnimation(ScaleTransform.ScaleYProperty, expandY);
+        _drawerHostTranslation.BeginAnimation(
+            TranslateTransform.XProperty,
+            new DoubleAnimation(_drawerHostTranslation.X, 0d, TimeSpan.FromMilliseconds(560d))
+            {
+                EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
+            });
+        _drawerHostTranslation.BeginAnimation(
+            TranslateTransform.YProperty,
+            new DoubleAnimation(_drawerHostTranslation.Y, 0d, TimeSpan.FromMilliseconds(560d))
+            {
+                EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
+            });
 
         DrawerPanelContent.BeginAnimation(
             OpacityProperty,
@@ -605,8 +623,12 @@ public partial class MainWindow : Window
     {
         _drawerHostScale.BeginAnimation(ScaleTransform.ScaleXProperty, null);
         _drawerHostScale.BeginAnimation(ScaleTransform.ScaleYProperty, null);
+        _drawerHostTranslation.BeginAnimation(TranslateTransform.XProperty, null);
+        _drawerHostTranslation.BeginAnimation(TranslateTransform.YProperty, null);
         _drawerHostScale.ScaleX = 1d;
         _drawerHostScale.ScaleY = 1d;
+        _drawerHostTranslation.X = 0d;
+        _drawerHostTranslation.Y = 0d;
 
         DrawerMotionHost.Opacity = 1d;
         DrawerPanelContent.BeginAnimation(OpacityProperty, null);
@@ -1260,6 +1282,18 @@ public partial class MainWindow : Window
 
         _drawerHostScale.BeginAnimation(ScaleTransform.ScaleXProperty, collapseX);
         _drawerHostScale.BeginAnimation(ScaleTransform.ScaleYProperty, collapseY);
+        _drawerHostTranslation.BeginAnimation(
+            TranslateTransform.XProperty,
+            new DoubleAnimation(0d, _drawerSourceCenter.X - _drawerTargetCenter.X, collapseDuration)
+            {
+                EasingFunction = new CubicEase { EasingMode = EasingMode.EaseIn }
+            });
+        _drawerHostTranslation.BeginAnimation(
+            TranslateTransform.YProperty,
+            new DoubleAnimation(0d, _drawerSourceCenter.Y - _drawerTargetCenter.Y, collapseDuration)
+            {
+                EasingFunction = new CubicEase { EasingMode = EasingMode.EaseIn }
+            });
 
         SetTopNavigationState(string.Empty);
     }
@@ -1268,8 +1302,12 @@ public partial class MainWindow : Window
     {
         _drawerHostScale.BeginAnimation(ScaleTransform.ScaleXProperty, null);
         _drawerHostScale.BeginAnimation(ScaleTransform.ScaleYProperty, null);
+        _drawerHostTranslation.BeginAnimation(TranslateTransform.XProperty, null);
+        _drawerHostTranslation.BeginAnimation(TranslateTransform.YProperty, null);
         _drawerHostScale.ScaleX = 1d;
         _drawerHostScale.ScaleY = 1d;
+        _drawerHostTranslation.X = 0d;
+        _drawerHostTranslation.Y = 0d;
         DrawerMotionHost.BeginAnimation(UIElement.OpacityProperty, null);
         DrawerPanelContent.BeginAnimation(OpacityProperty, null);
         DrawerBackdrop.BeginAnimation(OpacityProperty, null);
