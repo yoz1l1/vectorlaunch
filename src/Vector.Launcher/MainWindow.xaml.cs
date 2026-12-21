@@ -1412,25 +1412,27 @@ public partial class MainWindow : Window
 
     private void PositionSaveNotification()
     {
+        // Measure and anchor the toast against the panel's rendered bounds, not
+        // the launcher window or the drawer's pre-animation layout slot.
         DrawerCanvas.UpdateLayout();
-        SaveNotificationBorder.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+        DrawerPanel.UpdateLayout();
+        SaveNotificationBorder.Measure(
+            new Size(DrawerCanvas.ActualWidth, DrawerCanvas.ActualHeight));
 
-        var hostWidth = DrawerMotionHost.ActualWidth > 0d
-            ? DrawerMotionHost.ActualWidth
-            : DrawerMotionHost.Width;
-        var hostLeft = Canvas.GetLeft(DrawerMotionHost);
-        var hostTop = Canvas.GetTop(DrawerMotionHost);
-
-        if (!double.IsFinite(hostLeft))
-            hostLeft = Math.Max(0d, (DrawerCanvas.ActualWidth - hostWidth) / 2d);
-        if (!double.IsFinite(hostTop))
-            hostTop = Math.Max(0d, (DrawerCanvas.ActualHeight - DrawerMotionHost.ActualHeight) / 2d);
+        var panelTopCenter = DrawerPanel.TranslatePoint(
+            new Point(DrawerPanel.ActualWidth / 2d, 0d),
+            DrawerCanvas);
 
         var toastWidth = SaveNotificationBorder.DesiredSize.Width;
-        Canvas.SetLeft(
-            SaveNotificationBorder,
-            hostLeft + Math.Max(0d, (hostWidth - toastWidth) / 2d));
-        Canvas.SetTop(SaveNotificationBorder, hostTop + 16d);
+        var toastHeight = SaveNotificationBorder.DesiredSize.Height;
+        var left = panelTopCenter.X - toastWidth / 2d;
+        var top = panelTopCenter.Y + 16d;
+
+        left = Math.Clamp(left, 8d, Math.Max(8d, DrawerCanvas.ActualWidth - toastWidth - 8d));
+        top = Math.Clamp(top, 8d, Math.Max(8d, DrawerCanvas.ActualHeight - toastHeight - 8d));
+
+        Canvas.SetLeft(SaveNotificationBorder, left);
+        Canvas.SetTop(SaveNotificationBorder, top);
     }
 
     private void SaveNotificationTimer_Tick(object? sender, EventArgs e)
@@ -3333,6 +3335,19 @@ public partial class MainWindow : Window
     private void MinimizeWindow_Click(object sender, RoutedEventArgs e) =>
         WindowState = WindowState.Minimized;
 
+    protected override void OnClosing(System.ComponentModel.CancelEventArgs e)
+    {
+        // Route Alt+F4 and every other normal close path through the same fade.
+        if (!_isShuttingDown)
+        {
+            e.Cancel = true;
+            BeginShutdownSequence();
+            return;
+        }
+
+        base.OnClosing(e);
+    }
+
     private void CloseWindow_Click(object sender, RoutedEventArgs e) =>
         BeginShutdownSequence();
 
@@ -3346,15 +3361,18 @@ public partial class MainWindow : Window
         IsEnabled = false;
         PlayShutdownSound();
 
-        ShutdownOverlay.Opacity = 0d;
-        ShutdownOverlay.Visibility = Visibility.Visible;
+        // Fade the actual window, not a black overlay: the whole launcher
+        // gradually disappears instead of being covered and then closed.
+        ShutdownOverlay.BeginAnimation(UIElement.OpacityProperty, null);
+        ShutdownOverlay.Visibility = Visibility.Collapsed;
 
-        var fadeOut = new DoubleAnimation(0d, 1d, TimeSpan.FromMilliseconds(560))
+        var fadeOut = new DoubleAnimation(1d, 0d, TimeSpan.FromMilliseconds(1200d))
         {
+            FillBehavior = FillBehavior.HoldEnd,
             EasingFunction = new CubicEase { EasingMode = EasingMode.EaseInOut }
         };
         fadeOut.Completed += (_, _) => Close();
-        ShutdownOverlay.BeginAnimation(UIElement.OpacityProperty, fadeOut);
+        BeginAnimation(UIElement.OpacityProperty, fadeOut);
     }
 
     private void PlayShutdownSound()
@@ -3375,7 +3393,7 @@ public partial class MainWindow : Window
     private static byte[] CreateShutdownSoundWave()
     {
         const int sampleRate = 22050;
-        const int sampleCount = (int)(sampleRate * 0.42d);
+        const int sampleCount = (int)(sampleRate * 0.52d);
         const int bytesPerSample = 2;
         var dataLength = sampleCount * bytesPerSample;
         var wave = new byte[44 + dataLength];
@@ -3399,22 +3417,22 @@ public partial class MainWindow : Window
         for (var index = 0; index < sampleCount; index++)
         {
             var progress = index / (double)(sampleCount - 1);
-            var attack = Math.Clamp(progress / 0.075d, 0d, 1d);
+            var attack = Math.Clamp(progress / 0.09d, 0d, 1d);
             var attackEnvelope = Math.Sin(attack * Math.PI / 2d);
-            var releaseEnvelope = Math.Pow(1d - progress, 1.65d);
+            var releaseEnvelope = Math.Pow(1d - progress, 1.9d);
             var envelope = attackEnvelope * releaseEnvelope;
 
-            var upperFrequency = 510d * Math.Pow(0.72d, progress);
-            var lowerFrequency = 340d * Math.Pow(0.76d, progress);
+            // Lower, quieter harmonics keep the shutdown cue warm and subdued.
+            var upperFrequency = 420d * Math.Pow(0.76d, progress);
+            var lowerFrequency = 285d * Math.Pow(0.79d, progress);
             upperPhase += 2d * Math.PI * upperFrequency / sampleRate;
             lowerPhase += 2d * Math.PI * lowerFrequency / sampleRate;
 
-            // A soft two-note power-down chime: no sharp click or noisy transient.
             var warmChime =
-                Math.Sin(upperPhase) * 0.34d +
+                Math.Sin(upperPhase) * 0.29d +
                 Math.Sin(lowerPhase) * 0.19d +
-                Math.Sin(upperPhase * 2d) * 0.035d;
-            var sample = Math.Clamp(warmChime * envelope, -0.75d, 0.75d);
+                Math.Sin(upperPhase * 2d) * 0.012d;
+            var sample = Math.Clamp(warmChime * envelope * 0.52d, -0.45d, 0.45d);
             var pcm = (short)Math.Round(sample * short.MaxValue);
             BinaryPrimitives.WriteInt16LittleEndian(
                 wave.AsSpan(44 + index * bytesPerSample, bytesPerSample),
