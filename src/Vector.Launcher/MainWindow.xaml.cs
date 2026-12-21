@@ -89,10 +89,24 @@ public partial class MainWindow : Window
     private double _cursorGlowStretch = 1;
     private double _cursorGlowTargetStretch = 1;
     private bool _cursorGlowHasLastPosition;
+    private Ellipse[] _cursorGlowTrailDots = [];
+    private Point[] _cursorGlowTrailPositions = [];
+    private bool _cursorGlowTrailPositionsInitialized;
+    private double _cursorGlowTrailOpacity;
+    private double _cursorGlowTrailTargetOpacity;
 
     public MainWindow()
     {
         InitializeComponent();
+
+        _cursorGlowTrailDots =
+        [
+            CursorGlowTrailDot0, CursorGlowTrailDot1, CursorGlowTrailDot2,
+            CursorGlowTrailDot3, CursorGlowTrailDot4, CursorGlowTrailDot5,
+            CursorGlowTrailDot6, CursorGlowTrailDot7, CursorGlowTrailDot8,
+            CursorGlowTrailDot9, CursorGlowTrailDot10, CursorGlowTrailDot11
+        ];
+        _cursorGlowTrailPositions = new Point[_cursorGlowTrailDots.Length];
 
         try
         {
@@ -1956,16 +1970,23 @@ public partial class MainWindow : Window
             {
                 _cursorGlowTargetAngle = Math.Atan2(dy, dx) * 180d / Math.PI;
                 _cursorGlowTargetStretch = 1d + Math.Clamp(distance * 0.012d, 0d, 0.7d);
+                _cursorGlowTrailTargetOpacity = Math.Clamp(distance * 0.055d, 0.12d, 0.90d);
             }
             else
             {
                 _cursorGlowTargetStretch = 1d;
+                _cursorGlowTrailTargetOpacity = 0d;
             }
         }
 
         _cursorGlowLastPosition = position;
         _cursorGlowHasLastPosition = true;
         _cursorGlowTarget = position;
+        if (!_cursorGlowTrailPositionsInitialized)
+        {
+            Array.Fill(_cursorGlowTrailPositions, position);
+            _cursorGlowTrailPositionsInitialized = true;
+        }
         _cursorGlowTargetOpacity = 0.70;
         _cursorGlowNeedsRendering = true;
 
@@ -1982,6 +2003,7 @@ public partial class MainWindow : Window
     {
         _cursorGlowTargetOpacity = 0;
         _cursorGlowTargetStretch = 1d;
+        _cursorGlowTrailTargetOpacity = 0d;
 
         if (_cursorGlowInitialized)
         {
@@ -1995,27 +2017,37 @@ public partial class MainWindow : Window
         if (!_cursorGlowInitialized)
             return;
 
-        var fadeSmoothing = 1d - Math.Exp(-deltaSeconds * 9.5d);
-        var motionSmoothing = 1d - Math.Exp(-deltaSeconds * 18d);
-        var stretchDecay = 1d - Math.Exp(-deltaSeconds * 2.8d);
+        var fadeSmoothing = 1d - Math.Exp(-deltaSeconds * 20d);
+        var motionSmoothing = 1d - Math.Exp(-deltaSeconds * 30d);
+        var stretchDecay = 1d - Math.Exp(-deltaSeconds * 4.2d);
+        var trailFade = 1d - Math.Exp(-deltaSeconds * 6.5d);
+        var trailSmoothing = 1d - Math.Exp(-deltaSeconds * 24d);
 
         _cursorGlowOpacity +=
             (_cursorGlowTargetOpacity - _cursorGlowOpacity) * fadeSmoothing;
         _cursorGlowTargetStretch += (1d - _cursorGlowTargetStretch) * stretchDecay;
         _cursorGlowStretch +=
             (_cursorGlowTargetStretch - _cursorGlowStretch) * motionSmoothing;
+        _cursorGlowTrailTargetOpacity +=
+            (0d - _cursorGlowTrailTargetOpacity) * trailFade;
+        _cursorGlowTrailOpacity +=
+            (_cursorGlowTrailTargetOpacity - _cursorGlowTrailOpacity) * trailSmoothing;
 
         var angleDelta = ((_cursorGlowTargetAngle - _cursorGlowAngle + 540d) % 360d) - 180d;
         _cursorGlowAngle += angleDelta * motionSmoothing;
 
+        UpdateCursorGlowTrailPositions(deltaSeconds);
         UpdateCursorGlowVisuals();
 
         var opacitySettled = Math.Abs(_cursorGlowOpacity - _cursorGlowTargetOpacity) < 0.004d;
         var motionSettled =
             Math.Abs(_cursorGlowStretch - 1d) < 0.008d &&
             Math.Abs(_cursorGlowTargetStretch - 1d) < 0.015d;
+        var trailSettled =
+            _cursorGlowTrailOpacity < 0.004d &&
+            _cursorGlowTrailTargetOpacity < 0.006d;
 
-        if (opacitySettled && motionSettled)
+        if (opacitySettled && motionSettled && trailSettled)
         {
             _cursorGlowOpacity = _cursorGlowTargetOpacity;
             _cursorGlowStretch = 1d;
@@ -2025,25 +2057,54 @@ public partial class MainWindow : Window
         }
     }
 
+    private void UpdateCursorGlowTrailPositions(double deltaSeconds)
+    {
+        if (!_cursorGlowTrailPositionsInitialized)
+        {
+            Array.Fill(_cursorGlowTrailPositions, _cursorGlowTarget);
+            _cursorGlowTrailPositionsInitialized = true;
+        }
+
+        var angle = _cursorGlowAngle * Math.PI / 180d;
+        var directionX = Math.Cos(angle);
+        var directionY = Math.Sin(angle);
+        var headTarget = new Point(
+            _cursorGlowTarget.X - directionX * 12d,
+            _cursorGlowTarget.Y - directionY * 12d);
+
+        for (var index = 0; index < _cursorGlowTrailDots.Length; index++)
+        {
+            var target = index == 0 ? headTarget : _cursorGlowTrailPositions[index - 1];
+            var followRate = 76d - index * 2.6d;
+            var smoothing = 1d - Math.Exp(-deltaSeconds * followRate);
+            var current = _cursorGlowTrailPositions[index];
+
+            _cursorGlowTrailPositions[index] = new Point(
+                current.X + (target.X - current.X) * smoothing,
+                current.Y + (target.Y - current.Y) * smoothing);
+        }
+    }
+
     private void UpdateCursorGlowVisuals()
     {
         CursorGlowCanvas.Opacity = Math.Clamp(_cursorGlowOpacity, 0d, 0.74d);
 
         Canvas.SetLeft(CursorGlowAura, _cursorGlowTarget.X - CursorGlowAura.Width / 2d);
         Canvas.SetTop(CursorGlowAura, _cursorGlowTarget.Y - CursorGlowAura.Height / 2d);
+
+        for (var index = 0; index < _cursorGlowTrailDots.Length; index++)
+        {
+            var dot = _cursorGlowTrailDots[index];
+            var position = _cursorGlowTrailPositions[index];
+            Canvas.SetLeft(dot, position.X - dot.Width / 2d);
+            Canvas.SetTop(dot, position.Y - dot.Height / 2d);
+            dot.Opacity = _cursorGlowTrailOpacity * (0.68d * Math.Pow(0.82d, index));
+        }
+
         Canvas.SetLeft(CursorGlowHalo, _cursorGlowTarget.X - CursorGlowHalo.Width / 2d);
         Canvas.SetTop(CursorGlowHalo, _cursorGlowTarget.Y - CursorGlowHalo.Height / 2d);
         Canvas.SetLeft(CursorGlowCore, _cursorGlowTarget.X - CursorGlowCore.Width / 2d);
         Canvas.SetTop(CursorGlowCore, _cursorGlowTarget.Y - CursorGlowCore.Height / 2d);
-
-        var directionX = Math.Cos(_cursorGlowAngle * Math.PI / 180d);
-        var directionY = Math.Sin(_cursorGlowAngle * Math.PI / 180d);
-        var trailCenterX = _cursorGlowTarget.X - directionX * 34d;
-        var trailCenterY = _cursorGlowTarget.Y - directionY * 34d;
-        Canvas.SetLeft(CursorGlowTrail, trailCenterX - CursorGlowTrail.Width / 2d);
-        Canvas.SetTop(CursorGlowTrail, trailCenterY - CursorGlowTrail.Height / 2d);
-        CursorGlowTrailRotate.Angle = _cursorGlowAngle;
-        CursorGlowTrail.Opacity = Math.Clamp((_cursorGlowStretch - 1d) * 1.65d, 0d, 0.72d);
 
         CursorGlowAuraScale.ScaleX = _cursorGlowStretch;
         CursorGlowAuraScale.ScaleY =
