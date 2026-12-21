@@ -12,6 +12,7 @@ public sealed class SettingsService
     };
 
     private readonly string _settingsFile;
+    private readonly SemaphoreSlim _saveLock = new(1, 1);
 
     public SettingsService()
     {
@@ -23,9 +24,7 @@ public sealed class SettingsService
     public async Task<LauncherSettings> LoadAsync(CancellationToken cancellationToken = default)
     {
         if (!File.Exists(_settingsFile))
-        {
             return new LauncherSettings();
-        }
 
         try
         {
@@ -34,9 +33,7 @@ public sealed class SettingsService
                 stream, JsonOptions, cancellationToken);
 
             if (settings is null)
-            {
                 return new LauncherSettings();
-            }
 
             settings.MaximumRamMb = Math.Clamp(settings.MaximumRamMb, 1024, 16384);
             settings.BackgroundDimPercent = Math.Clamp(settings.BackgroundDimPercent, 10, 90);
@@ -75,25 +72,111 @@ public sealed class SettingsService
         }
     }
 
-    public async Task SaveAsync(
+    // These are the only settings write entry points. Each writes one settings group,
+    // preserving the other group exactly as it exists on disk.
+    public Task SaveProfileSettingsAsync(
         LauncherSettings settings,
-        CancellationToken cancellationToken = default)
-    {
-        ArgumentNullException.ThrowIfNull(settings);
+        CancellationToken cancellationToken = default) =>
+        SaveSectionAsync(settings, CopyProfileSettings, cancellationToken);
 
+    public Task SaveAppearanceSettingsAsync(
+        LauncherSettings settings,
+        CancellationToken cancellationToken = default) =>
+        SaveSectionAsync(settings, CopyAppearanceSettings, cancellationToken);
+
+    private async Task SaveSectionAsync(
+        LauncherSettings source,
+        Action<LauncherSettings, LauncherSettings> copySection,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(source);
+
+        await _saveLock.WaitAsync(cancellationToken);
+        try
+        {
+            var merged = await LoadAsync(cancellationToken);
+            copySection(source, merged);
+            await WriteAtomicAsync(merged, cancellationToken);
+        }
+        finally
+        {
+            _saveLock.Release();
+        }
+    }
+
+    private static void CopyProfileSettings(LauncherSettings source, LauncherSettings target)
+    {
+        target.PlayerNickname = source.PlayerNickname;
+        target.MaximumRamMb = source.MaximumRamMb;
+        target.SelectedVersionId = source.SelectedVersionId;
+        target.SelectedLoader = source.SelectedLoader;
+        target.SelectedModpackId = source.SelectedModpackId;
+        target.GameWidth = source.GameWidth;
+        target.GameHeight = source.GameHeight;
+        target.IsFullscreen = source.IsFullscreen;
+    }
+
+    private static void CopyAppearanceSettings(LauncherSettings source, LauncherSettings target)
+    {
+        target.WallpaperPath = source.WallpaperPath;
+        target.BackgroundDimPercent = source.BackgroundDimPercent;
+        target.WallpaperDepthPercent = source.WallpaperDepthPercent;
+        target.WallpaperClarityPercent = source.WallpaperClarityPercent;
+        target.WallpaperContrastPercent = source.WallpaperContrastPercent;
+        target.WallpaperWarmthPercent = source.WallpaperWarmthPercent;
+        target.WallpaperVignettePercent = source.WallpaperVignettePercent;
+        target.WallpaperSaturationPercent = source.WallpaperSaturationPercent;
+        target.WallpaperZoomPercent = source.WallpaperZoomPercent;
+        target.WallpaperOffsetXPercent = source.WallpaperOffsetXPercent;
+        target.WallpaperOffsetYPercent = source.WallpaperOffsetYPercent;
+        target.ThemePreset = source.ThemePreset;
+        target.TabOpacityPercent = source.TabOpacityPercent;
+        target.DrawerBackgroundOpacityPercent = source.DrawerBackgroundOpacityPercent;
+        target.AccentGradientStops = source.AccentGradientStops;
+        target.ButtonSoundPreset = source.ButtonSoundPreset;
+    }
+
+    private async Task WriteAtomicAsync(
+        LauncherSettings settings,
+        CancellationToken cancellationToken)
+    {
         var directory = Path.GetDirectoryName(_settingsFile)
             ?? throw new InvalidOperationException("Не удалось определить папку настроек.");
 
         Directory.CreateDirectory(directory);
+        var temporaryFile = _settingsFile + ".tmp";
 
-        await using var stream = new FileStream(
-            _settingsFile,
-            FileMode.Create,
-            FileAccess.Write,
-            FileShare.None,
-            bufferSize: 4096,
-            useAsync: true);
+        try
+        {
+            await using (var stream = new FileStream(
+                temporaryFile,
+                FileMode.Create,
+                FileAccess.Write,
+                FileShare.None,
+                bufferSize: 4096,
+                useAsync: true))
+            {
+                await JsonSerializer.SerializeAsync(stream, settings, JsonOptions, cancellationToken);
+                await stream.FlushAsync(cancellationToken);
+            }
 
-        await JsonSerializer.SerializeAsync(stream, settings, JsonOptions, cancellationToken);
+            File.Move(temporaryFile, _settingsFile, overwrite: true);
+        }
+        finally
+        {
+            try
+            {
+                if (File.Exists(temporaryFile))
+                    File.Delete(temporaryFile);
+            }
+            catch (IOException)
+            {
+                // A failed cleanup must not hide the original save error.
+            }
+            catch (UnauthorizedAccessException)
+            {
+                // A failed cleanup must not hide the original save error.
+            }
+        }
     }
 }
