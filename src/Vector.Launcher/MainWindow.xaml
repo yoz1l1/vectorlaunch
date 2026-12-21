@@ -254,7 +254,7 @@
             <Setter Property="Foreground" Value="#FFFFFF" />
         </Style>
 
-        <Style x:Key="AccentSwatchButtonStyle" TargetType="Button" BasedOn="{StaticResource MagneticButtonBaseStyle">
+        <Style x:Key="AccentSwatchButtonStyle" TargetType="Button" BasedOn="{StaticResource MagneticButtonBaseStyle}">
             <Setter Property="Width" Value="27" />
             <Setter Property="Height" Value="27" />
             <Setter Property="MinWidth" Value="27" />
