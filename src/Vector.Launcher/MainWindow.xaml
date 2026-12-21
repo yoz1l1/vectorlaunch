@@ -148,7 +148,7 @@
             </Setter>
         </Style>
 
-        <Style x:Key="DrawerActionButtonStyle" TargetType="Button">
+        <Style x:Key="DrawerActionButtonStyle" TargetType="Button" BasedOn="{StaticResource MagneticButtonBaseStyle}">
             <Setter Property="FontFamily" Value="pack://application:,,,/Vector.Launcher;component/Fonts/#Press Start 2P" />
             <Setter Property="FontSize" Value="9" />
             <Setter Property="FontWeight" Value="Normal" />
@@ -167,16 +167,37 @@
                 <Setter.Value>
                     <ControlTemplate TargetType="Button">
                         <Grid SnapsToDevicePixels="True">
+                            <Border x:Name="ActionGlow"
+                                    Margin="1"
+                                    Background="Transparent"
+                                    BorderBrush="#A0FFFFFF"
+                                    BorderThickness="1"
+                                    CornerRadius="18"
+                                    Opacity="0"
+                                    IsHitTestVisible="False">
+                                <Border.Effect>
+                                    <DropShadowEffect Color="#E8E8E8" BlurRadius="18"
+                                                      ShadowDepth="0" Opacity="0.52" />
+                                </Border.Effect>
+                            </Border>
                             <Border x:Name="ActionSurface"
                                     Background="{TemplateBinding Background}"
                                     BorderBrush="{TemplateBinding BorderBrush}"
                                     BorderThickness="{TemplateBinding BorderThickness}"
                                     CornerRadius="18"
                                     Padding="{TemplateBinding Padding}">
-                                <ContentPresenter
-                                    HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
-                                    VerticalAlignment="{TemplateBinding VerticalContentAlignment}"
-                                    RecognizesAccessKey="True">
+                                <ContentPresenter x:Name="ButtonContentPresenter"
+                                                  HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                                  VerticalAlignment="{TemplateBinding VerticalContentAlignment}"
+                                                  RecognizesAccessKey="True"
+                                                  RenderTransformOrigin="0.5,0.5">
+                                    <ContentPresenter.RenderTransform>
+                                        <TransformGroup>
+                                            <ScaleTransform x:Name="ButtonContentScale" ScaleX="1" ScaleY="1" />
+                                            <SkewTransform x:Name="ButtonContentSkew" AngleX="0" AngleY="0" />
+                                            <TranslateTransform x:Name="ButtonContentTranslation" X="0" Y="0" />
+                                        </TransformGroup>
+                                    </ContentPresenter.RenderTransform>
                                     <ContentPresenter.Resources>
                                         <Style TargetType="{x:Type TextBlock}">
                                             <Setter Property="FontFamily" Value="pack://application:,,,/Vector.Launcher;component/Fonts/#Press Start 2P" />
@@ -190,13 +211,17 @@
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
                                 <Setter TargetName="ActionSurface" Property="Background" Value="#292929" />
-                                <Setter TargetName="ActionSurface" Property="BorderBrush" Value="#969696" />
+                                <Setter TargetName="ActionSurface" Property="BorderBrush" Value="#B8B8B8" />
+                                <Setter Property="Foreground" Value="#F5F5F5" />
+                                <Setter TargetName="ActionGlow" Property="Opacity" Value="0.62" />
                             </Trigger>
                             <Trigger Property="IsPressed" Value="True">
                                 <Setter TargetName="ActionSurface" Property="Background" Value="#353535" />
+                                <Setter TargetName="ActionGlow" Property="Opacity" Value="0.34" />
                             </Trigger>
                             <Trigger Property="IsEnabled" Value="False">
                                 <Setter Property="Opacity" Value="0.45" />
+                                <Setter TargetName="ActionGlow" Property="Opacity" Value="0" />
                             </Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
@@ -230,7 +255,7 @@
             <Setter Property="Foreground" Value="#FFFFFF" />
         </Style>
 
-        <Style x:Key="AccentSwatchButtonStyle" TargetType="Button">
+        <Style x:Key="AccentSwatchButtonStyle" TargetType="Button" BasedOn="{StaticResource MagneticButtonBaseStyle}">
             <Setter Property="Width" Value="27" />
             <Setter Property="Height" Value="27" />
             <Setter Property="MinWidth" Value="27" />
@@ -1037,7 +1062,7 @@
                             <TextBlock x:Name="DrawerTitleText" Text="Профиль игрока"
                                        FontSize="20" FontWeight="SemiBold" Margin="0,3,0,0" />
                         </StackPanel>
-                        <Button Grid.Column="1" Tag="NoMagnetic"
+                        <Button Grid.Column="1"
                                 HorizontalAlignment="Right" VerticalAlignment="Center"
                                 Style="{StaticResource MagneticIconButtonStyle}"
                                 Width="34" Height="34" MinWidth="34" MinHeight="34" Padding="0"
@@ -1307,9 +1332,8 @@
                                 </Grid>
 
                                 <Popup x:Name="WallpaperCropPopup"
-                                       PlacementTarget="{Binding ElementName=EditWallpaperButton}"
                                        Placement="Left" HorizontalOffset="-12" VerticalOffset="0"
-                                       StaysOpen="False" AllowsTransparency="True" PopupAnimation="Fade">
+                                       StaysOpen="True" AllowsTransparency="True" PopupAnimation="Fade">
                                     <Border Width="316" MaxHeight="480"
                                             Background="#F0181818" BorderBrush="#696969"
                                             BorderThickness="1" CornerRadius="16" Padding="10">
@@ -1333,7 +1357,7 @@
                                                     <TextBlock Text="Кадрирование, свет и цветокоррекция"
                                                                FontSize="6" Foreground="#8B8B8B" Margin="0,3,0,0" />
                                                 </StackPanel>
-                                                <Button Grid.Column="1" Tag="NoMagnetic"
+                                                <Button Grid.Column="1" Style="{StaticResource MagneticIconButtonStyle}"
                                                         Width="26" Height="26" MinWidth="26" MinHeight="26"
                                                         Padding="0" Background="#242424" BorderBrush="#555555"
                                                         Click="CloseWallpaperCropPopup_Click" ToolTip="Закрыть">
@@ -1517,7 +1541,7 @@
                                                    FontSize="7.5" Foreground="#A4A4A4" TextWrapping="Wrap" LineHeight="12.5" LineStackingStrategy="BlockLineHeight" />
                                     </StackPanel>
                                 </Border>
-                                <Button Content="Сохранить изменения" Style="{StaticResource DrawerPrimaryButtonStyle}"
+                                <Button x:Name="SaveAppearanceButton" Content="Сохранить изменения" Style="{StaticResource DrawerPrimaryButtonStyle}"
                                         MinHeight="43" Margin="0,16,0,0"
                                         HorizontalAlignment="Stretch" Click="SaveAppearance_Click" />
                                 <TextBlock x:Name="AppearanceStatusText" FontSize="7.5" Foreground="#BFBFBF"
@@ -1620,13 +1644,18 @@
                                                 <ColumnDefinition Width="*" />
                                                 <ColumnDefinition Width="*" />
                                             </Grid.ColumnDefinitions>
-                                            <Button Content="Скачать модель Qwen" Style="{StaticResource DrawerSecondaryButtonStyle}"
+                                            <Button x:Name="InstallQwenButton" Content="Скачать модель Qwen" Style="{StaticResource DrawerSecondaryButtonStyle}"
                                                     Click="InstallQwen_Click" Margin="0,0,6,0" MinHeight="48" />
                                             <Button Grid.Column="1" Content="Ollama" Style="{StaticResource DrawerSecondaryButtonStyle}"
                                                     Click="OpenOllamaDownload_Click" Margin="6,0,0,0" MinHeight="48" />
                                         </Grid>
                                     </StackPanel>
                                 </Border>
+                                <Button x:Name="AnalyzeLogButton"
+                                        Content="Разобрать лог Minecraft"
+                                        Style="{StaticResource DrawerSecondaryButtonStyle}"
+                                        MinHeight="45" Margin="0,10,0,14"
+                                        Click="AnalyzeLog_Click" />
                                 <TextBlock Text="СООБЩЕНИЕ" FontSize="10" FontWeight="Bold" Foreground="#A7A7A7" />
                                 <TextBox x:Name="AiQuestionBox" Style="{StaticResource DrawerTextBoxStyle}"
                                          Height="78" AcceptsReturn="True" TextWrapping="Wrap"

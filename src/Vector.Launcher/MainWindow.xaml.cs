@@ -204,6 +204,7 @@ public partial class MainWindow : Window
             AttachMagneticComboBox(MainVersionCombo);
             AttachMagneticComboBox(MainLoaderCombo);
             AttachMagneticButton(OpenMinecraftFolderButton);
+            WallpaperCropPopup.PlacementTarget = EditWallpaperButton;
         }
         catch (Exception ex)
         {
@@ -1765,15 +1766,20 @@ public partial class MainWindow : Window
 
     private void ToggleWallpaperCropEditor_Click(object sender, RoutedEventArgs e)
     {
-        if (WallpaperImage.Source is null)
+        if (WallpaperImage.Source is null || _wallpaperOriginalBitmap is null)
         {
             AppearanceStatusText.Text = "Сначала выбери фотографию для фона.";
+            EditWallpaperButton.IsEnabled = false;
             return;
         }
 
+        WallpaperCropPopup.PlacementTarget = EditWallpaperButton;
         WallpaperCropPopup.IsOpen = !WallpaperCropPopup.IsOpen;
         if (WallpaperCropPopup.IsOpen)
+        {
             WallpaperZoomSlider.Focus();
+            AppearanceStatusText.Text = "Редактор фотографии открыт. Изменения применяются сразу.";
+        }
     }
 
     private void CloseWallpaperCropPopup_Click(object sender, RoutedEventArgs e)
@@ -2323,7 +2329,19 @@ public partial class MainWindow : Window
     private async void SaveAppearance_Click(object sender, RoutedEventArgs e)
     {
         _appearanceSaveTimer?.Stop();
-        await SaveAppearanceAsync(isAutomatic: false);
+        if (sender is Button button)
+            button.IsEnabled = false;
+
+        AppearanceStatusText.Text = "Сохраняю изменения…";
+        try
+        {
+            await SaveAppearanceAsync(isAutomatic: false);
+        }
+        finally
+        {
+            if (sender is Button saveButton)
+                saveButton.IsEnabled = true;
+        }
     }
 
     private async Task SaveAppearanceAsync(bool isAutomatic)
@@ -2554,6 +2572,19 @@ public partial class MainWindow : Window
         }
     }
 
+    private bool _isAiBusy;
+
+    private void SetAiBusy(bool isBusy)
+    {
+        _isAiBusy = isBusy;
+        if (AskAssistantButton is not null)
+            AskAssistantButton.IsEnabled = !isBusy;
+        if (AnalyzeLogButton is not null)
+            AnalyzeLogButton.IsEnabled = !isBusy;
+        if (InstallQwenButton is not null)
+            InstallQwenButton.IsEnabled = !isBusy;
+    }
+
     private async void AskAssistant_Click(object sender, RoutedEventArgs e)
     {
         var prompt = AiQuestionBox.Text.Trim();
@@ -2563,7 +2594,10 @@ public partial class MainWindow : Window
             return;
         }
 
-        AskAssistantButton.IsEnabled = false;
+        if (_isAiBusy)
+            return;
+
+        SetAiBusy(true);
         AiWorkingText.Text = "Vector отвечает…";
         AiStatusIndicator.Fill = new SolidColorBrush(Color.FromRgb(232, 183, 105));
 
@@ -2586,12 +2620,15 @@ public partial class MainWindow : Window
         finally
         {
             AiWorkingText.Text = string.Empty;
-            AskAssistantButton.IsEnabled = true;
+            SetAiBusy(false);
         }
     }
 
     private async void AnalyzeLog_Click(object sender, RoutedEventArgs e)
     {
+        if (_isAiBusy)
+            return;
+
         var dialog = new OpenFileDialog
         {
             Title = "Выбери latest.log или crash-report",
@@ -2614,8 +2651,9 @@ public partial class MainWindow : Window
                 ? logText[^60000..]
                 : logText;
 
-            AskAssistantButton.IsEnabled = false;
+            SetAiBusy(true);
             AiWorkingText.Text = "Анализирую журнал…";
+            AiStatusIndicator.Fill = new SolidColorBrush(Color.FromRgb(232, 183, 105));
 
             try
             {
@@ -2624,12 +2662,15 @@ public partial class MainWindow : Window
                     context);
 
                 AiStatusText.Text = "Журнал обработан локальной моделью Qwen.";
+                AiStatusIndicator.Fill = new SolidColorBrush(Color.FromRgb(92, 207, 159));
             }
             catch
             {
                 AiResultText.Text = _assistantService.Diagnose(context, dialog.FileName) +
                                     Environment.NewLine + Environment.NewLine +
                                     "Для более подробного анализа установи Ollama и модель Qwen.";
+                AiStatusText.Text = "Журнал разобран локальным резервным анализатором.";
+                AiStatusIndicator.Fill = new SolidColorBrush(Color.FromRgb(119, 125, 141));
             }
         }
         catch (Exception ex)
@@ -2638,13 +2679,17 @@ public partial class MainWindow : Window
         }
         finally
         {
-            AskAssistantButton.IsEnabled = true;
+            SetAiBusy(false);
             AiWorkingText.Text = string.Empty;
         }
     }
 
     private async void InstallQwen_Click(object sender, RoutedEventArgs e)
     {
+        if (_isAiBusy)
+            return;
+
+        SetAiBusy(true);
         AiStatusText.Text = "Подготовка загрузки модели…";
         AiStatusIndicator.Fill = new SolidColorBrush(Color.FromRgb(232, 183, 105));
 
@@ -2660,6 +2705,10 @@ public partial class MainWindow : Window
         {
             AiStatusText.Text = ex.Message;
             AiStatusIndicator.Fill = new SolidColorBrush(Color.FromRgb(218, 112, 112));
+        }
+        finally
+        {
+            SetAiBusy(false);
         }
     }
 
@@ -3226,7 +3275,7 @@ public partial class MainWindow : Window
 
     private void MagneticButton_Loaded(object sender, RoutedEventArgs e)
     {
-        if (sender is Button button && !IsInsideDrawerOverlay(button))
+        if (sender is Button button)
             AttachMagneticButton(button);
     }
 
@@ -3246,10 +3295,6 @@ public partial class MainWindow : Window
 
     private void AttachMagneticEffects(DependencyObject parent)
     {
-        // Moving controls inside the scrollable drawer makes neighbouring buttons overlap.
-        if (ReferenceEquals(parent, DrawerOverlay))
-            return;
-
         if (parent is Button button)
             AttachMagneticButton(button);
         else if (parent is ComboBox comboBox)
@@ -3265,8 +3310,7 @@ public partial class MainWindow : Window
 
     private void AttachMagneticButton(Button button)
     {
-        if (IsInsideDrawerOverlay(button) ||
-            string.Equals(button.Tag?.ToString(), "NoMagnetic", StringComparison.Ordinal) ||
+        if (string.Equals(button.Tag?.ToString(), "NoMagnetic", StringComparison.Ordinal) ||
             _magneticStates.ContainsKey(button))
         {
             return;
@@ -3310,7 +3354,7 @@ public partial class MainWindow : Window
 
     private void AttachMagneticSurface(Border surface)
     {
-        if (IsInsideDrawerOverlay(surface) || _magneticStates.ContainsKey(surface))
+        if (_magneticStates.ContainsKey(surface))
             return;
 
         var scale = new ScaleTransform(1d, 1d);
@@ -3432,7 +3476,7 @@ public partial class MainWindow : Window
 
     private void AttachMagneticComboBox(ComboBox comboBox)
     {
-        if (IsInsideDrawerOverlay(comboBox) || _magneticStates.ContainsKey(comboBox))
+        if (_magneticStates.ContainsKey(comboBox))
             return;
 
         var scale = new ScaleTransform(1, 1);
@@ -3555,11 +3599,16 @@ public partial class MainWindow : Window
 
         state.IsHovered = true;
         state.IsPressed = false;
+        var insideDrawer = IsInsideDrawerOverlay(button);
         var roundWindowButton = string.Equals(button.Tag?.ToString(), "RoundWindowButton", StringComparison.Ordinal);
         var roundFolderButton = string.Equals(button.Tag?.ToString(), "RoundFolderButton", StringComparison.Ordinal);
-        state.TargetScaleX = roundWindowButton ? 1.04 : roundFolderButton ? 1.045 : 1.028;
-        state.TargetScaleY = roundWindowButton ? state.TargetScaleX : roundFolderButton ? 1.04 : 1.023;
-        if (roundWindowButton || roundFolderButton)
+        state.TargetScaleX = insideDrawer
+            ? 1.014
+            : roundWindowButton ? 1.04 : roundFolderButton ? 1.045 : 1.028;
+        state.TargetScaleY = insideDrawer
+            ? 1.012
+            : roundWindowButton ? state.TargetScaleX : roundFolderButton ? 1.04 : 1.023;
+        if (insideDrawer || roundWindowButton || roundFolderButton)
         {
             state.TargetX = 0;
             state.TargetY = 0;
@@ -3581,6 +3630,7 @@ public partial class MainWindow : Window
         var nx = Math.Clamp((point.X / button.ActualWidth - 0.5) * 2, -1, 1);
         var ny = Math.Clamp((point.Y / button.ActualHeight - 0.5) * 2, -1, 1);
 
+        var insideDrawer = IsInsideDrawerOverlay(button);
         var roundWindowButton = string.Equals(button.Tag?.ToString(), "RoundWindowButton", StringComparison.Ordinal);
         var roundFolderButton = string.Equals(button.Tag?.ToString(), "RoundFolderButton", StringComparison.Ordinal);
 
@@ -3597,23 +3647,34 @@ public partial class MainWindow : Window
         }
         else
         {
-            var travelX = roundFolderButton
-                ? Math.Clamp(button.ActualWidth * 0.052, 2.5, 5.4)
-                : Math.Clamp(button.ActualWidth * 0.030, 2.2, 7.5);
-            var travelY = roundFolderButton
-                ? Math.Clamp(button.ActualHeight * 0.15, 2.2, 5.2)
-                : Math.Clamp(button.ActualHeight * 0.12, 1.8, 4.8);
+            var travelX = insideDrawer
+                ? Math.Clamp(button.ActualWidth * 0.010, 0.65, 2.2)
+                : roundFolderButton
+                    ? Math.Clamp(button.ActualWidth * 0.052, 2.5, 5.4)
+                    : Math.Clamp(button.ActualWidth * 0.030, 2.2, 7.5);
+            var travelY = insideDrawer
+                ? Math.Clamp(button.ActualHeight * 0.040, 0.7, 1.8)
+                : roundFolderButton
+                    ? Math.Clamp(button.ActualHeight * 0.15, 2.2, 5.2)
+                    : Math.Clamp(button.ActualHeight * 0.12, 1.8, 4.8);
             state.TargetX = nx * travelX;
             state.TargetY = ny * travelY;
-            state.TargetScaleX = state.IsPressed ? 0.988 : roundFolderButton
-                ? 1.045 + Math.Abs(nx) * 0.012
-                : 1.026 + Math.Abs(nx) * 0.010;
-            state.TargetScaleY = state.IsPressed ? 0.988 : roundFolderButton
-                ? 1.040 + Math.Abs(ny) * 0.010
-                : 1.022 + Math.Abs(ny) * 0.008;
+            state.TargetScaleX = insideDrawer
+                ? state.IsPressed ? 0.995 : 1.014 + Math.Abs(nx) * 0.004
+                : state.IsPressed ? 0.988 : roundFolderButton
+                    ? 1.045 + Math.Abs(nx) * 0.012
+                    : 1.026 + Math.Abs(nx) * 0.010;
+            state.TargetScaleY = insideDrawer
+                ? state.IsPressed ? 0.995 : 1.012 + Math.Abs(ny) * 0.004
+                : state.IsPressed ? 0.988 : roundFolderButton
+                    ? 1.040 + Math.Abs(ny) * 0.010
+                    : 1.022 + Math.Abs(ny) * 0.008;
             state.PointerNormalizedX = nx;
             state.PointerNormalizedY = ny;
-            UpdateMagneticContentTarget(state, button, nx, ny, state.IsPressed);
+            if (insideDrawer)
+                ResetMagneticContentTarget(state);
+            else
+                UpdateMagneticContentTarget(state, button, nx, ny, state.IsPressed);
         }
 
         _movingMagneticStates.Add(state);
@@ -3640,11 +3701,14 @@ public partial class MainWindow : Window
             return;
 
         state.IsPressed = true;
+        var insideDrawer = IsInsideDrawerOverlay(button);
         var roundWindowButton = string.Equals(button.Tag?.ToString(), "RoundWindowButton", StringComparison.Ordinal);
-        if (!roundWindowButton)
+        if (!roundWindowButton && !insideDrawer)
             UpdateMagneticContentTarget(state, button, state.PointerNormalizedX, state.PointerNormalizedY, pressed: true);
-        state.TargetScaleX = 0.988;
-        state.TargetScaleY = roundWindowButton ? 0.988 : 0.986;
+        else
+            ResetMagneticContentTarget(state);
+        state.TargetScaleX = insideDrawer ? 0.995 : 0.988;
+        state.TargetScaleY = insideDrawer ? 0.995 : roundWindowButton ? 0.988 : 0.986;
         if (roundWindowButton)
         {
             state.TargetX = 0;
@@ -3652,8 +3716,9 @@ public partial class MainWindow : Window
         }
         else
         {
-            state.TargetX *= 0.55;
-            state.TargetY *= 0.55;
+            var movementRetention = insideDrawer ? 0.28 : 0.55;
+            state.TargetX *= movementRetention;
+            state.TargetY *= movementRetention;
         }
         _movingMagneticStates.Add(state);
         StartMagneticRenderLoop();
@@ -3667,11 +3732,16 @@ public partial class MainWindow : Window
         state.IsPressed = false;
         if (state.IsHovered)
         {
+            var insideDrawer = IsInsideDrawerOverlay(button);
             var roundWindowButton = string.Equals(button.Tag?.ToString(), "RoundWindowButton", StringComparison.Ordinal);
             var roundFolderButton = string.Equals(button.Tag?.ToString(), "RoundFolderButton", StringComparison.Ordinal);
-            state.TargetScaleX = roundWindowButton ? 1.04 : roundFolderButton ? 1.045 : 1.028;
-            state.TargetScaleY = roundWindowButton ? state.TargetScaleX : roundFolderButton ? 1.04 : 1.023;
-            if (roundWindowButton)
+            state.TargetScaleX = insideDrawer
+                ? 1.014
+                : roundWindowButton ? 1.04 : roundFolderButton ? 1.045 : 1.028;
+            state.TargetScaleY = insideDrawer
+                ? 1.012
+                : roundWindowButton ? state.TargetScaleX : roundFolderButton ? 1.04 : 1.023;
+            if (insideDrawer || roundWindowButton)
                 ResetMagneticContentTarget(state);
             else
                 UpdateMagneticContentTarget(state, button, state.PointerNormalizedX, state.PointerNormalizedY, pressed: false);
