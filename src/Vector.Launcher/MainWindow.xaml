@@ -944,7 +944,7 @@
                                 <TextBlock Text="PLAYER PROFILE" FontSize="10" FontWeight="Bold" Foreground="#9A9A9A" />
                                 <TextBlock Text="Твой игровой профиль" FontSize="23" FontWeight="SemiBold" Margin="0,5,0,4" />
                                 <TextBlock Text="Версия, загрузчик и производительность — отдельно от остальных настроек."
-                                           Foreground="#A4A4A4" FontSize="7.5" Margin="0,0,0,19" TextWrapping="Wrap" / LineHeight="12.5" LineStackingStrategy="BlockLineHeight">
+                                           Foreground="#A4A4A4" FontSize="7.5" Margin="0,0,0,19" TextWrapping="Wrap" LineHeight="12.5" LineStackingStrategy="BlockLineHeight" />
                                 <Border Background="#191919" BorderBrush="#393939" BorderThickness="1" CornerRadius="14" Padding="14" Margin="0,0,0,14">
                                     <StackPanel>
                                         <TextBlock Text="ВЕРСИЯ MINECRAFT" FontSize="10" FontWeight="Bold" Foreground="#A7A7A7" />
@@ -954,7 +954,7 @@
                                                   DisplayMemberPath="Id" IsTextSearchEnabled="True" Margin="0,8,0,7"
                                                   SelectionChanged="GameVersion_SelectionChanged" />
                                         <TextBlock x:Name="VersionDescriptionText" Text="Выбери стабильный релиз Minecraft."
-                                                   FontSize="7" Foreground="#8B8B8B" TextWrapping="Wrap" / LineHeight="12.5" LineStackingStrategy="BlockLineHeight">
+                                                   FontSize="7" Foreground="#8B8B8B" TextWrapping="Wrap" LineHeight="12.5" LineStackingStrategy="BlockLineHeight" />
                                     </StackPanel>
                                 </Border>
                                 <Border Background="#191919" BorderBrush="#393939" BorderThickness="1" CornerRadius="14" Padding="14" Margin="0,0,0,14">
@@ -971,7 +971,7 @@
                                             <ComboBoxItem Content="Quilt — гибкая мод-платформа" Tag="Quilt" />
                                         </ComboBox>
                                         <TextBlock x:Name="LoaderDescriptionText" Text="Чистая версия Minecraft без модового загрузчика."
-                                                   FontSize="7" Foreground="#8B8B8B" TextWrapping="Wrap" / LineHeight="12.5" LineStackingStrategy="BlockLineHeight">
+                                                   FontSize="7" Foreground="#8B8B8B" TextWrapping="Wrap" LineHeight="12.5" LineStackingStrategy="BlockLineHeight" />
                                     </StackPanel>
                                 </Border>
                                 <TextBlock Text="НИКНЕЙМ" FontSize="10" FontWeight="Bold" Foreground="#A7A7A7" />
@@ -988,20 +988,20 @@
                                                 Minimum="1024" Maximum="16384" Value="4096" TickFrequency="512"
                                                 IsSnapToTickEnabled="False" ValueChanged="RamSlider_ValueChanged" />
                                         <Grid Margin="0,0,0,16">
-                                            <TextBlock Text="1 ГБ" FontSize="7" Foreground="#7D7D7D" / LineHeight="12.5" LineStackingStrategy="BlockLineHeight">
-                                            <TextBlock Text="16 ГБ" FontSize="7" Foreground="#7D7D7D" HorizontalAlignment="Right" / LineHeight="12.5" LineStackingStrategy="BlockLineHeight">
+                                            <TextBlock Text="1 ГБ" FontSize="7" Foreground="#7D7D7D" LineHeight="12.5" LineStackingStrategy="BlockLineHeight" />
+                                            <TextBlock Text="16 ГБ" FontSize="7" Foreground="#7D7D7D" HorizontalAlignment="Right" LineHeight="12.5" LineStackingStrategy="BlockLineHeight" />
                                         </Grid>
                                         <Grid Margin="0,0,0,3">
                                             <TextBlock Text="РАЗРЕШЕНИЕ ОКНА" FontSize="10" FontWeight="Bold" Foreground="#A7A7A7" />
                                             <TextBlock x:Name="ResolutionValueText" Text="1280 × 720" FontSize="7.5"
-                                                       Foreground="#D5D5D5" HorizontalAlignment="Right" / LineHeight="12.5" LineStackingStrategy="BlockLineHeight">
+                                                       Foreground="#D5D5D5" HorizontalAlignment="Right" LineHeight="12.5" LineStackingStrategy="BlockLineHeight" />
                                         </Grid>
                                         <Slider x:Name="ResolutionSlider" Style="{StaticResource AccentSliderStyle}"
                                                 Minimum="0" Maximum="5" Value="1" TickFrequency="1"
                                                 IsSnapToTickEnabled="False" ValueChanged="ResolutionSlider_ValueChanged" />
                                         <Grid Margin="0,0,0,8">
-                                            <TextBlock Text="854 × 480" FontSize="6.5" Foreground="#7D7D7D" / LineHeight="12.5" LineStackingStrategy="BlockLineHeight">
-                                            <TextBlock Text="2560 × 1440" FontSize="6.5" Foreground="#7D7D7D" HorizontalAlignment="Right" / LineHeight="12.5" LineStackingStrategy="BlockLineHeight">
+                                            <TextBlock Text="854 × 480" FontSize="6.5" Foreground="#7D7D7D" LineHeight="12.5" LineStackingStrategy="BlockLineHeight" />
+                                            <TextBlock Text="2560 × 1440" FontSize="6.5" Foreground="#7D7D7D" HorizontalAlignment="Right" LineHeight="12.5" LineStackingStrategy="BlockLineHeight" />
                                         </Grid>
                                         <CheckBox x:Name="FullscreenCheckBox" Content="Полноэкранный режим"
                                                   Style="{StaticResource DrawerCheckBoxStyle}" Margin="0,3,0,0" />
@@ -1010,7 +1010,7 @@
                                 <Border Background="#1E1E1E" BorderBrush="#414141" BorderThickness="1"
                                         CornerRadius="12" Padding="12" Margin="0,0,0,14">
                                     <TextBlock Text="Vector сохраняет эти параметры локально. Никнейм — подпись профиля, а не авторизация Minecraft."
-                                               FontSize="7" Foreground="#BCBCBC" TextWrapping="Wrap" / LineHeight="12.5" LineStackingStrategy="BlockLineHeight">
+                                               FontSize="7" Foreground="#BCBCBC" TextWrapping="Wrap" LineHeight="12.5" LineStackingStrategy="BlockLineHeight" />
                                 </Border>
                                 <Button Content="Сохранить профиль" Style="{StaticResource DrawerPrimaryButtonStyle}"
                                         Click="SaveGameSettings_Click" MinHeight="42"
@@ -1022,7 +1022,7 @@
                                 <ProgressBar x:Name="ProfileInstallProgressBar" Height="5" Minimum="0" Maximum="100"
                                              Value="0" Background="#282828" Foreground="#808080" Margin="0,14,0,0" />
                                 <TextBlock x:Name="GameSettingsStatusText" Text="" FontSize="7"
-                                           Foreground="#BFBFBF" Margin="2,8,0,0" TextWrapping="Wrap" / LineHeight="12.5" LineStackingStrategy="BlockLineHeight">
+                                           Foreground="#BFBFBF" Margin="2,8,0,0" TextWrapping="Wrap" LineHeight="12.5" LineStackingStrategy="BlockLineHeight" />
                             </StackPanel>
                         </ScrollViewer>
 
@@ -1041,9 +1041,9 @@
                                            Foreground="#9A9A9A" />
                                 <TextBlock Text="Твоя атмосфера" FontSize="22" FontWeight="SemiBold" Margin="0,5,0,4" />
                                 <TextBlock Text="Сделай главный экран таким, каким хочешь его видеть."
-                                           Foreground="#A4A4A4" FontSize="7.5" Margin="0,0,0,7" TextWrapping="Wrap" / LineHeight="12.5" LineStackingStrategy="BlockLineHeight">
+                                           Foreground="#A4A4A4" FontSize="7.5" Margin="0,0,0,7" TextWrapping="Wrap" LineHeight="12.5" LineStackingStrategy="BlockLineHeight" />
                                 <TextBlock Text="Изменения применяются сразу и автоматически сохраняются на этом компьютере."
-                                           Foreground="#BDBDBD" FontSize="7" Margin="0,0,0,14" TextWrapping="Wrap" / LineHeight="12.5" LineStackingStrategy="BlockLineHeight">
+                                           Foreground="#BDBDBD" FontSize="7" Margin="0,0,0,14" TextWrapping="Wrap" LineHeight="12.5" LineStackingStrategy="BlockLineHeight" />
 
                                 <Border Background="#191919" BorderBrush="#393939" BorderThickness="1"
                                         CornerRadius="13" Padding="13" Margin="0,0,0,16">
@@ -1063,12 +1063,12 @@
                                         </ComboBox>
                                         <TextBlock Text="Меняет акцент кнопок, подсветки и ползунков."
                                                    FontSize="7" Foreground="#858585" Margin="0,6,0,0"
-                                                   TextWrapping="Wrap" / LineHeight="12.5" LineStackingStrategy="BlockLineHeight">
+                                                   TextWrapping="Wrap" LineHeight="12.5" LineStackingStrategy="BlockLineHeight" />
                                         <Grid Margin="0,14,0,3">
                                             <TextBlock Text="ПРОЗРАЧНОСТЬ ВКЛАДОК" FontSize="10"
                                                        FontWeight="Bold" Foreground="#A4A4A4" />
                                             <TextBlock x:Name="TabOpacityValueText" Text="88%" FontSize="7.5"
-                                                       Foreground="#F0F0F0" HorizontalAlignment="Right" / LineHeight="12.5" LineStackingStrategy="BlockLineHeight">
+                                                       Foreground="#F0F0F0" HorizontalAlignment="Right" LineHeight="12.5" LineStackingStrategy="BlockLineHeight" />
                                         </Grid>
                                         <Slider x:Name="TabOpacitySlider" Style="{StaticResource AccentSliderStyle}"
                                                 Minimum="25" Maximum="100" Value="88"
@@ -1077,7 +1077,7 @@
                                             <TextBlock Text="ИНТЕНСИВНОСТЬ ЦВЕТОВОГО АКЦЕНТА" FontSize="9"
                                                        FontWeight="Bold" Foreground="#A4A4A4" />
                                             <TextBlock x:Name="AccentIntensityValueText" Text="100%" FontSize="7.5"
-                                                       Foreground="#F0F0F0" HorizontalAlignment="Right" / LineHeight="12.5" LineStackingStrategy="BlockLineHeight">
+                                                       Foreground="#F0F0F0" HorizontalAlignment="Right" LineHeight="12.5" LineStackingStrategy="BlockLineHeight" />
                                         </Grid>
                                         <Slider x:Name="AccentIntensitySlider" Style="{StaticResource AccentSliderStyle}"
                                                 Minimum="0" Maximum="150" Value="100"
@@ -1103,16 +1103,16 @@
                                                 <TextBlock x:Name="WallpaperPlaceholderText" Text="PHOTO"
                                                            FontFamily="Segoe UI" FontSize="6.5"
                                                            Foreground="#858585" HorizontalAlignment="Center"
-                                                           VerticalAlignment="Center" / LineHeight="12.5" LineStackingStrategy="BlockLineHeight">
+                                                           VerticalAlignment="Center" LineHeight="12.5" LineStackingStrategy="BlockLineHeight" />
                                             </Grid>
                                         </Border>
                                         <StackPanel Grid.Column="1" VerticalAlignment="Center"
                                                     Margin="9,0,6,0">
                                             <TextBlock x:Name="WallpaperPathText" Text="Стандартный фон Vector"
                                                        FontSize="7" Foreground="#F0F0F0"
-                                                       TextTrimming="CharacterEllipsis" / LineHeight="12.5" LineStackingStrategy="BlockLineHeight">
+                                                       TextTrimming="CharacterEllipsis" LineHeight="12.5" LineStackingStrategy="BlockLineHeight" />
                                             <TextBlock Text="Фон и его кадрирование"
-                                                       FontSize="6.5" Foreground="#929292" Margin="0,4,0,0" / LineHeight="12.5" LineStackingStrategy="BlockLineHeight">
+                                                       FontSize="6.5" Foreground="#929292" Margin="0,4,0,0" LineHeight="12.5" LineStackingStrategy="BlockLineHeight" />
                                         </StackPanel>
                                         <Button x:Name="EditWallpaperButton" Grid.Column="2"
                                                 Style="{StaticResource MagneticIconButtonStyle}"
@@ -1122,7 +1122,7 @@
                                                 ToolTip="Редактировать кадрирование фотографии">
                                             <TextBlock Text="&#xE70F;" FontFamily="Segoe MDL2 Assets"
                                                        FontSize="8.5" HorizontalAlignment="Center"
-                                                       VerticalAlignment="Center" / LineHeight="12.5" LineStackingStrategy="BlockLineHeight">
+                                                       VerticalAlignment="Center" LineHeight="12.5" LineStackingStrategy="BlockLineHeight" />
                                         </Button>
                                     </Grid>
                                 </Border>
@@ -1149,7 +1149,7 @@
                                                        Foreground="#A4A4A4" />
                                             <TextBlock x:Name="WallpaperZoomValueText" Text="100%"
                                                        FontSize="7" Foreground="#F0F0F0"
-                                                       HorizontalAlignment="Right" / LineHeight="12.5" LineStackingStrategy="BlockLineHeight">
+                                                       HorizontalAlignment="Right" LineHeight="12.5" LineStackingStrategy="BlockLineHeight" />
                                         </Grid>
                                         <Slider x:Name="WallpaperZoomSlider" Style="{StaticResource AccentSliderStyle}"
                                                 Minimum="100" Maximum="180" Value="100"
@@ -1159,7 +1159,7 @@
                                                        FontWeight="Bold" Foreground="#A4A4A4" />
                                             <TextBlock x:Name="WallpaperOffsetXValueText" Text="0"
                                                        FontSize="7" Foreground="#F0F0F0"
-                                                       HorizontalAlignment="Right" / LineHeight="12.5" LineStackingStrategy="BlockLineHeight">
+                                                       HorizontalAlignment="Right" LineHeight="12.5" LineStackingStrategy="BlockLineHeight" />
                                         </Grid>
                                         <Slider x:Name="WallpaperOffsetXSlider" Style="{StaticResource AccentSliderStyle}"
                                                 Minimum="-100" Maximum="100" Value="0"
@@ -1169,14 +1169,14 @@
                                                        FontWeight="Bold" Foreground="#A4A4A4" />
                                             <TextBlock x:Name="WallpaperOffsetYValueText" Text="0"
                                                        FontSize="7" Foreground="#F0F0F0"
-                                                       HorizontalAlignment="Right" / LineHeight="12.5" LineStackingStrategy="BlockLineHeight">
+                                                       HorizontalAlignment="Right" LineHeight="12.5" LineStackingStrategy="BlockLineHeight" />
                                         </Grid>
                                         <Slider x:Name="WallpaperOffsetYSlider" Style="{StaticResource AccentSliderStyle}"
                                                 Minimum="-100" Maximum="100" Value="0"
                                                 ValueChanged="WallpaperCrop_ValueChanged" />
                                         <TextBlock Text="Оригинал фотографии не изменяется."
                                                    FontSize="6.5" Foreground="#858585"
-                                                   Margin="0,5,0,0" / LineHeight="12.5" LineStackingStrategy="BlockLineHeight">
+                                                   Margin="0,5,0,0" LineHeight="12.5" LineStackingStrategy="BlockLineHeight" />
                                     </StackPanel>
                                 </Border>
 
@@ -1184,13 +1184,13 @@
                                     <TextBlock Text="ЗАТЕМНЕНИЕ ФОНА" FontSize="10" FontWeight="Bold"
                                                Foreground="#A4A4A4" />
                                     <TextBlock x:Name="DimValueText" Text="42%" FontSize="7.5"
-                                               Foreground="#D5D5D5" HorizontalAlignment="Right" / LineHeight="12.5" LineStackingStrategy="BlockLineHeight">
+                                               Foreground="#D5D5D5" HorizontalAlignment="Right" LineHeight="12.5" LineStackingStrategy="BlockLineHeight" />
                                 </Grid>
                                 <Slider x:Name="BackgroundDimSlider" Style="{StaticResource AccentSliderStyle}"
                                         Minimum="10" Maximum="90" Value="42" TickFrequency="1"
                                         ValueChanged="BackgroundDimSlider_ValueChanged" />
                                 <TextBlock Text="Сделай изображение темнее или светлее, не меняя оригинальный файл."
-                                           FontSize="7.5" Foreground="#888888" TextWrapping="Wrap" Margin="0,3,0,0" / LineHeight="12.5" LineStackingStrategy="BlockLineHeight">
+                                           FontSize="7.5" Foreground="#888888" TextWrapping="Wrap" Margin="0,3,0,0" LineHeight="12.5" LineStackingStrategy="BlockLineHeight" />
 
                                 <Border Background="#191919" BorderBrush="#393939" BorderThickness="1"
                                         CornerRadius="13" Padding="13" Margin="0,14,0,0">
@@ -1201,7 +1201,7 @@
                                         <Grid Margin="0,0,0,2">
                                             <TextBlock Text="ГЛУБИНА СВЕТА" FontSize="10" FontWeight="Bold" Foreground="#A4A4A4" />
                                             <TextBlock x:Name="WallpaperDepthValueText" Text="24%" FontSize="7.5"
-                                                       Foreground="#D5D5D5" HorizontalAlignment="Right" / LineHeight="12.5" LineStackingStrategy="BlockLineHeight">
+                                                       Foreground="#D5D5D5" HorizontalAlignment="Right" LineHeight="12.5" LineStackingStrategy="BlockLineHeight" />
                                         </Grid>
                                         <Slider x:Name="WallpaperDepthSlider" Style="{StaticResource AccentSliderStyle}"
                                                 Minimum="0" Maximum="100" Value="24"
@@ -1210,7 +1210,7 @@
                                         <Grid Margin="0,9,0,2">
                                             <TextBlock Text="МИКРОКОНТРАСТ" FontSize="10" FontWeight="Bold" Foreground="#A4A4A4" />
                                             <TextBlock x:Name="WallpaperClarityValueText" Text="28%" FontSize="7.5"
-                                                       Foreground="#D5D5D5" HorizontalAlignment="Right" / LineHeight="12.5" LineStackingStrategy="BlockLineHeight">
+                                                       Foreground="#D5D5D5" HorizontalAlignment="Right" LineHeight="12.5" LineStackingStrategy="BlockLineHeight" />
                                         </Grid>
                                         <Slider x:Name="WallpaperClaritySlider" Style="{StaticResource AccentSliderStyle}"
                                                 Minimum="0" Maximum="100" Value="28"
@@ -1219,7 +1219,7 @@
                                         <Grid Margin="0,9,0,2">
                                             <TextBlock Text="КОНТРАСТ" FontSize="10" FontWeight="Bold" Foreground="#A4A4A4" />
                                             <TextBlock x:Name="WallpaperContrastValueText" Text="100%" FontSize="7.5"
-                                                       Foreground="#D5D5D5" HorizontalAlignment="Right" / LineHeight="12.5" LineStackingStrategy="BlockLineHeight">
+                                                       Foreground="#D5D5D5" HorizontalAlignment="Right" LineHeight="12.5" LineStackingStrategy="BlockLineHeight" />
                                         </Grid>
                                         <Slider x:Name="WallpaperContrastSlider" Style="{StaticResource AccentSliderStyle}"
                                                 Minimum="50" Maximum="160" Value="100"
@@ -1228,7 +1228,7 @@
                                         <Grid Margin="0,9,0,2">
                                             <TextBlock Text="ТЕПЛОТА / ХОЛОД" FontSize="10" FontWeight="Bold" Foreground="#A4A4A4" />
                                             <TextBlock x:Name="WallpaperWarmthValueText" Text="0" FontSize="7.5"
-                                                       Foreground="#D5D5D5" HorizontalAlignment="Right" / LineHeight="12.5" LineStackingStrategy="BlockLineHeight">
+                                                       Foreground="#D5D5D5" HorizontalAlignment="Right" LineHeight="12.5" LineStackingStrategy="BlockLineHeight" />
                                         </Grid>
                                         <Slider x:Name="WallpaperWarmthSlider" Style="{StaticResource AccentSliderStyle}"
                                                 Minimum="-50" Maximum="50" Value="0"
@@ -1237,7 +1237,7 @@
                                         <Grid Margin="0,9,0,2">
                                             <TextBlock Text="ВИНЬЕТКА" FontSize="10" FontWeight="Bold" Foreground="#A4A4A4" />
                                             <TextBlock x:Name="WallpaperVignetteValueText" Text="30%" FontSize="7.5"
-                                                       Foreground="#D5D5D5" HorizontalAlignment="Right" / LineHeight="12.5" LineStackingStrategy="BlockLineHeight">
+                                                       Foreground="#D5D5D5" HorizontalAlignment="Right" LineHeight="12.5" LineStackingStrategy="BlockLineHeight" />
                                         </Grid>
                                         <Slider x:Name="WallpaperVignetteSlider" Style="{StaticResource AccentSliderStyle}"
                                                 Minimum="0" Maximum="100" Value="30"
@@ -1246,7 +1246,7 @@
                                         <Grid Margin="0,9,0,2">
                                             <TextBlock Text="НАСЫЩЕННОСТЬ" FontSize="10" FontWeight="Bold" Foreground="#A4A4A4" />
                                             <TextBlock x:Name="WallpaperSaturationValueText" Text="100%" FontSize="7.5"
-                                                       Foreground="#D5D5D5" HorizontalAlignment="Right" / LineHeight="12.5" LineStackingStrategy="BlockLineHeight">
+                                                       Foreground="#D5D5D5" HorizontalAlignment="Right" LineHeight="12.5" LineStackingStrategy="BlockLineHeight" />
                                         </Grid>
                                         <Slider x:Name="WallpaperSaturationSlider" Style="{StaticResource AccentSliderStyle}"
                                                 Minimum="0" Maximum="160" Value="100"
@@ -1264,7 +1264,7 @@
                                             <StackPanel>
                                                 <TextBlock Text="ФОНОВАЯ МУЗЫКА" FontSize="10" FontWeight="Bold" Foreground="#9A9A9A" />
                                                 <TextBlock Text="Спокойный оригинальный ambient без слов." FontSize="7.5"
-                                                           Foreground="#A4A4A4" Margin="0,5,0,0" / LineHeight="12.5" LineStackingStrategy="BlockLineHeight">
+                                                           Foreground="#A4A4A4" Margin="0,5,0,0" LineHeight="12.5" LineStackingStrategy="BlockLineHeight" />
                                             </StackPanel>
                                             <CheckBox x:Name="AmbientMusicCheckBox" IsChecked="True"
                                                       Style="{StaticResource DrawerCheckBoxStyle}"
@@ -1274,7 +1274,7 @@
                                         <Grid Margin="0,18,0,4">
                                             <TextBlock Text="ГРОМКОСТЬ" FontSize="10" FontWeight="Bold" Foreground="#A4A4A4" />
                                             <TextBlock x:Name="MusicVolumeText" Text="12%" FontSize="7.5"
-                                                       Foreground="#D5D5D5" HorizontalAlignment="Right" / LineHeight="12.5" LineStackingStrategy="BlockLineHeight">
+                                                       Foreground="#D5D5D5" HorizontalAlignment="Right" LineHeight="12.5" LineStackingStrategy="BlockLineHeight" />
                                         </Grid>
                                         <Slider x:Name="MusicVolumeSlider" Style="{StaticResource AccentSliderStyle}"
                                                 Minimum="0" Maximum="30" Value="12" TickFrequency="1"
@@ -1290,14 +1290,14 @@
                                         <TextBlock Text="VECTOR" FontSize="17" FontWeight="Bold"
                                                    Foreground="White" Margin="0,8,0,4" />
                                         <TextBlock Text="Минималистичный экран · мягкая подсветка · тёмное стекло"
-                                                   FontSize="7.5" Foreground="#A4A4A4" TextWrapping="Wrap" / LineHeight="12.5" LineStackingStrategy="BlockLineHeight">
+                                                   FontSize="7.5" Foreground="#A4A4A4" TextWrapping="Wrap" LineHeight="12.5" LineStackingStrategy="BlockLineHeight" />
                                     </StackPanel>
                                 </Border>
                                 <Button Content="Сохранить изменения" Style="{StaticResource DrawerPrimaryButtonStyle}"
                                         MinHeight="43" Margin="0,16,0,0"
                                         HorizontalAlignment="Stretch" Click="SaveAppearance_Click" />
                                 <TextBlock x:Name="AppearanceStatusText" FontSize="7.5" Foreground="#BFBFBF"
-                                           Margin="2,9,0,0" TextWrapping="Wrap" / LineHeight="12.5" LineStackingStrategy="BlockLineHeight">
+                                           Margin="2,9,0,0" TextWrapping="Wrap" LineHeight="12.5" LineStackingStrategy="BlockLineHeight" />
                             </StackPanel>
                         </ScrollViewer>
 
@@ -1316,7 +1316,7 @@
                                            Foreground="#9A9A9A" />
                                 <TextBlock Text="Твои сборки" FontSize="22" FontWeight="SemiBold" Margin="0,5,0,4" />
                                 <TextBlock Text="Создавай архивы и собирай личную коллекцию."
-                                           Foreground="#A4A4A4" FontSize="7.5" Margin="0,0,0,15" TextWrapping="Wrap" / LineHeight="12.5" LineStackingStrategy="BlockLineHeight">
+                                           Foreground="#A4A4A4" FontSize="7.5" Margin="0,0,0,15" TextWrapping="Wrap" LineHeight="12.5" LineStackingStrategy="BlockLineHeight" />
                                 <Grid Margin="0,5,0,0">
                                     <Grid.ColumnDefinitions>
                                         <ColumnDefinition Width="*" />
@@ -1343,21 +1343,21 @@
                                                         <TextBlock Text="{Binding Name}" FontSize="9" FontWeight="SemiBold"
                                                                    Foreground="#F1F1F1" />
                                                         <TextBlock Text="{Binding DisplayFileName}" FontSize="7"
-                                                                   Foreground="#8E8E8E" Margin="0,3,0,0" / LineHeight="12.5" LineStackingStrategy="BlockLineHeight">
+                                                                   Foreground="#8E8E8E" Margin="0,3,0,0" LineHeight="12.5" LineStackingStrategy="BlockLineHeight" />
                                                     </StackPanel>
                                                     <TextBlock Grid.Column="1" Text="{Binding DisplaySize}" FontSize="7"
-                                                               Foreground="#AFAFAF" VerticalAlignment="Center" / LineHeight="12.5" LineStackingStrategy="BlockLineHeight">
+                                                               Foreground="#AFAFAF" VerticalAlignment="Center" LineHeight="12.5" LineStackingStrategy="BlockLineHeight" />
                                                 </Grid>
                                             </Border>
                                         </DataTemplate>
                                     </ItemsControl.ItemTemplate>
                                 </ItemsControl>
                                 <TextBlock x:Name="ModpacksEmptyText" Text="Пока нет локальных сборок."
-                                           Foreground="#8B8B8B" FontSize="7.5" Margin="2,6,0,0" / LineHeight="12.5" LineStackingStrategy="BlockLineHeight">
+                                           Foreground="#8B8B8B" FontSize="7.5" Margin="2,6,0,0" LineHeight="12.5" LineStackingStrategy="BlockLineHeight" />
                                 <Border Background="#1B1B1B" BorderBrush="#3C3C3C" BorderThickness="1"
                                         CornerRadius="11" Padding="11" Margin="0,15,0,0">
                                     <TextBlock Text="Общий каталог и публикация сборок другими игроками появятся после подключения сервера. Сейчас здесь работает локальная библиотека."
-                                               FontSize="7.5" Foreground="#BCBCBC" TextWrapping="Wrap" / LineHeight="12.5" LineStackingStrategy="BlockLineHeight">
+                                               FontSize="7.5" Foreground="#BCBCBC" TextWrapping="Wrap" LineHeight="12.5" LineStackingStrategy="BlockLineHeight" />
                                 </Border>
                             </StackPanel>
                         </ScrollViewer>
@@ -1376,7 +1376,7 @@
                                 <TextBlock Text="VECTOR AI / LOCAL AGENT" FontSize="10" FontWeight="Bold" Foreground="#9A9A9A" />
                                 <TextBlock Text="Qwen — твой помощник" FontSize="23" FontWeight="SemiBold" Margin="0,5,0,4" />
                                 <TextBlock Text="Локальная модель запускается только по твоему запросу и выгружается из памяти после ответа."
-                                           Foreground="#A4A4A4" FontSize="7.5" Margin="0,0,0,17" TextWrapping="Wrap" / LineHeight="12.5" LineStackingStrategy="BlockLineHeight">
+                                           Foreground="#A4A4A4" FontSize="7.5" Margin="0,0,0,17" TextWrapping="Wrap" LineHeight="12.5" LineStackingStrategy="BlockLineHeight" />
                                 <Border Background="#191919" BorderBrush="#393939" BorderThickness="1" CornerRadius="14"
                                         Padding="13" Margin="0,0,0,12">
                                     <StackPanel>
@@ -1384,13 +1384,13 @@
                                             <StackPanel>
                                                 <TextBlock Text="QWEN 3.5 · 2B" FontSize="12" FontWeight="Bold" Foreground="#EEEEEE" />
                                                 <TextBlock Text="Локальная модель · без облачных запросов" FontSize="7"
-                                                           Foreground="#959595" Margin="0,4,0,0" / LineHeight="12.5" LineStackingStrategy="BlockLineHeight">
+                                                           Foreground="#959595" Margin="0,4,0,0" LineHeight="12.5" LineStackingStrategy="BlockLineHeight" />
                                             </StackPanel>
                                             <Ellipse x:Name="AiStatusIndicator" Width="8" Height="8" Fill="#7D7D7D"
                                                      HorizontalAlignment="Right" VerticalAlignment="Center" />
                                         </Grid>
                                         <TextBlock x:Name="AiStatusText" Text="Нужно установить Ollama и модель Qwen 3.5 2B."
-                                                   FontSize="7" Foreground="#A4A4A4" TextWrapping="Wrap" Margin="0,10,0,0" / LineHeight="12.5" LineStackingStrategy="BlockLineHeight">
+                                                   FontSize="7" Foreground="#A4A4A4" TextWrapping="Wrap" Margin="0,10,0,0" LineHeight="12.5" LineStackingStrategy="BlockLineHeight" />
                                         <Grid Margin="0,12,0,0">
                                             <Grid.ColumnDefinitions>
                                                 <ColumnDefinition Width="*" />
@@ -1418,7 +1418,7 @@
                                         <Grid>
                                             <TextBlock Text="ОТВЕТ АССИСТЕНТА" FontSize="10" FontWeight="Bold" Foreground="#9A9A9A" />
                                             <TextBlock x:Name="AiWorkingText" Text="" FontSize="7" Foreground="#9A9A9A"
-                                                       HorizontalAlignment="Right" / LineHeight="12.5" LineStackingStrategy="BlockLineHeight">
+                                                       HorizontalAlignment="Right" LineHeight="12.5" LineStackingStrategy="BlockLineHeight" />
                                         </Grid>
                                         <ScrollViewer MinHeight="130" MaxHeight="270"
                                                       VerticalScrollBarVisibility="Auto"
@@ -1438,7 +1438,7 @@
                                 <Border Background="#1E1E1E" BorderBrush="#414141" BorderThickness="1" CornerRadius="12"
                                         Padding="12" Margin="0,12,0,0">
                                     <TextBlock Text="Модель занимает около 3 ГБ. Пока ты ничего не спрашиваешь, Vector не отправляет запросы и не держит модель в оперативной памяти."
-                                               FontSize="7" Foreground="#BCBCBC" TextWrapping="Wrap" / LineHeight="12.5" LineStackingStrategy="BlockLineHeight">
+                                               FontSize="7" Foreground="#BCBCBC" TextWrapping="Wrap" LineHeight="12.5" LineStackingStrategy="BlockLineHeight" />
                                 </Border>
                             </StackPanel>
                         </ScrollViewer>
