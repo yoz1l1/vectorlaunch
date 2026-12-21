@@ -33,7 +33,7 @@ public partial class MainWindow : Window
 
     private readonly ObservableCollection<MinecraftVersion> _releaseVersions = [];
     private readonly ObservableCollection<LocalModpack> _localModpacks = [];
-    private readonly Dictionary<Button, MagneticButtonState> _magneticStates = [];
+    private readonly Dictionary<FrameworkElement, MagneticButtonState> _magneticStates = [];
     private readonly HashSet<MagneticButtonState> _movingMagneticStates = [];
 
     private readonly MinecraftVersionService _versionService = new();
@@ -178,6 +178,9 @@ public partial class MainWindow : Window
         try
         {
             AttachMagneticEffects(MainRoot);
+            AttachMagneticComboBox(MainVersionCombo);
+            AttachMagneticComboBox(MainLoaderCombo);
+            AttachMagneticButton(OpenMinecraftFolderButton);
         }
         catch (Exception ex)
         {
@@ -2372,7 +2375,7 @@ public partial class MainWindow : Window
         _cursorGlowTarget = position;
         _cursorGlowTargetOpacity = 0.70d;
 
-        if (IsCursorOverButton(e.OriginalSource as DependencyObject))
+        if (IsCursorOverInteractiveControl(e.OriginalSource as DependencyObject))
         {
             _cursorGlowHasLastPosition = false;
             _cursorGlowTargetStretch = 1d;
@@ -2443,11 +2446,11 @@ public partial class MainWindow : Window
         StartMagneticRenderLoop();
     }
 
-    private static bool IsCursorOverButton(DependencyObject? element)
+    private static bool IsCursorOverInteractiveControl(DependencyObject? element)
     {
         while (element is not null)
         {
-            if (element is Button)
+            if (element is Button or ComboBox)
                 return true;
 
             element = element is Visual || element is System.Windows.Media.Media3D.Visual3D
@@ -2779,6 +2782,8 @@ public partial class MainWindow : Window
     {
         if (parent is Button button)
             AttachMagneticButton(button);
+        else if (parent is ComboBox comboBox)
+            AttachMagneticComboBox(comboBox);
 
         var count = VisualTreeHelper.GetChildrenCount(parent);
         for (var index = 0; index < count; index++)
@@ -2826,6 +2831,124 @@ public partial class MainWindow : Window
         };
     }
 
+    private void AttachMagneticComboBox(ComboBox comboBox)
+    {
+        if (_magneticStates.ContainsKey(comboBox))
+            return;
+
+        var scale = new ScaleTransform(1, 1);
+        var translation = new TranslateTransform();
+        var group = new TransformGroup();
+        group.Children.Add(scale);
+        group.Children.Add(translation);
+
+        comboBox.RenderTransformOrigin = new Point(0.5, 0.5);
+        comboBox.RenderTransform = group;
+
+        var state = new MagneticButtonState
+        {
+            Scale = scale,
+            Translation = translation
+        };
+        _magneticStates.Add(comboBox, state);
+
+        comboBox.MouseEnter += MagneticComboBox_MouseEnter;
+        comboBox.MouseMove += MagneticComboBox_MouseMove;
+        comboBox.MouseLeave += MagneticComboBox_MouseLeave;
+        comboBox.PreviewMouseLeftButtonDown += MagneticComboBox_MouseDown;
+        comboBox.PreviewMouseLeftButtonUp += MagneticComboBox_MouseUp;
+    }
+
+    private void MagneticComboBox_MouseEnter(object sender, MouseEventArgs e)
+    {
+        if (sender is not ComboBox comboBox ||
+            !_magneticStates.TryGetValue(comboBox, out var state))
+            return;
+
+        state.IsHovered = true;
+        state.IsPressed = false;
+        state.TargetScaleX = comboBox.IsDropDownOpen ? 1.03 : 1.022;
+        state.TargetScaleY = comboBox.IsDropDownOpen ? 1.026 : 1.018;
+        _movingMagneticStates.Add(state);
+        StartMagneticRenderLoop();
+    }
+
+    private void MagneticComboBox_MouseMove(object sender, MouseEventArgs e)
+    {
+        if (sender is not ComboBox comboBox ||
+            !_magneticStates.TryGetValue(comboBox, out var state) ||
+            comboBox.ActualWidth <= 0 ||
+            comboBox.ActualHeight <= 0)
+            return;
+
+        var point = e.GetPosition(comboBox);
+        var nx = Math.Clamp((point.X / comboBox.ActualWidth - 0.5) * 2, -1, 1);
+        var ny = Math.Clamp((point.Y / comboBox.ActualHeight - 0.5) * 2, -1, 1);
+
+        state.PointerNormalizedX = nx;
+        state.PointerNormalizedY = ny;
+
+        var travelX = Math.Clamp(comboBox.ActualWidth * 0.024, 2d, 4.6d);
+        var travelY = Math.Clamp(comboBox.ActualHeight * 0.075, 1.5d, 3.2d);
+        state.TargetX = nx * travelX;
+        state.TargetY = ny * travelY;
+        state.TargetScaleX = state.IsPressed ? 0.989 : 1.022 + Math.Abs(nx) * 0.008;
+        state.TargetScaleY = state.IsPressed ? 0.989 : 1.018 + Math.Abs(ny) * 0.006;
+
+        _movingMagneticStates.Add(state);
+        StartMagneticRenderLoop();
+    }
+
+    private void MagneticComboBox_MouseLeave(object sender, MouseEventArgs e)
+    {
+        if (sender is not ComboBox comboBox ||
+            !_magneticStates.TryGetValue(comboBox, out var state))
+            return;
+
+        state.IsHovered = false;
+        state.IsPressed = false;
+        ResetMagneticTarget(state);
+        _movingMagneticStates.Add(state);
+        StartMagneticRenderLoop();
+    }
+
+    private void MagneticComboBox_MouseDown(object sender, MouseButtonEventArgs e)
+    {
+        if (sender is not ComboBox comboBox ||
+            !_magneticStates.TryGetValue(comboBox, out var state))
+            return;
+
+        _audioService?.PlayClick();
+        state.IsPressed = true;
+        state.TargetScaleX = 0.989;
+        state.TargetScaleY = 0.989;
+        state.TargetX *= 0.55;
+        state.TargetY *= 0.55;
+        _movingMagneticStates.Add(state);
+        StartMagneticRenderLoop();
+    }
+
+    private void MagneticComboBox_MouseUp(object sender, MouseButtonEventArgs e)
+    {
+        if (sender is not ComboBox comboBox ||
+            !_magneticStates.TryGetValue(comboBox, out var state))
+            return;
+
+        state.IsPressed = false;
+        if (state.IsHovered)
+        {
+            state.TargetScaleX = comboBox.IsDropDownOpen ? 1.03 : 1.022;
+            state.TargetScaleY = comboBox.IsDropDownOpen ? 1.026 : 1.018;
+        }
+        else
+        {
+            ResetMagneticTarget(state);
+        }
+
+        _movingMagneticStates.Add(state);
+        StartMagneticRenderLoop();
+    }
+
     private void MagneticButton_MouseEnter(object sender, MouseEventArgs e)
     {
         if (sender is not Button button || !_magneticStates.TryGetValue(button, out var state))
@@ -2834,9 +2957,10 @@ public partial class MainWindow : Window
         state.IsHovered = true;
         state.IsPressed = false;
         var roundWindowButton = string.Equals(button.Tag?.ToString(), "RoundWindowButton", StringComparison.Ordinal);
-        state.TargetScaleX = roundWindowButton ? 1.04 : 1.028;
-        state.TargetScaleY = roundWindowButton ? state.TargetScaleX : 1.023;
-        if (roundWindowButton)
+        var roundFolderButton = string.Equals(button.Tag?.ToString(), "RoundFolderButton", StringComparison.Ordinal);
+        state.TargetScaleX = roundWindowButton ? 1.04 : roundFolderButton ? 1.045 : 1.028;
+        state.TargetScaleY = roundWindowButton ? state.TargetScaleX : roundFolderButton ? 1.04 : 1.023;
+        if (roundWindowButton || roundFolderButton)
         {
             state.TargetX = 0;
             state.TargetY = 0;
@@ -2858,7 +2982,10 @@ public partial class MainWindow : Window
         var nx = Math.Clamp((point.X / button.ActualWidth - 0.5) * 2, -1, 1);
         var ny = Math.Clamp((point.Y / button.ActualHeight - 0.5) * 2, -1, 1);
 
-        if (string.Equals(button.Tag?.ToString(), "RoundWindowButton", StringComparison.Ordinal))
+        var roundWindowButton = string.Equals(button.Tag?.ToString(), "RoundWindowButton", StringComparison.Ordinal);
+        var roundFolderButton = string.Equals(button.Tag?.ToString(), "RoundFolderButton", StringComparison.Ordinal);
+
+        if (roundWindowButton)
         {
             var uniformScale = state.IsPressed
                 ? 0.988
@@ -2871,12 +2998,20 @@ public partial class MainWindow : Window
         }
         else
         {
-            var travelX = Math.Clamp(button.ActualWidth * 0.030, 2.2, 7.5);
-            var travelY = Math.Clamp(button.ActualHeight * 0.12, 1.8, 4.8);
+            var travelX = roundFolderButton
+                ? Math.Clamp(button.ActualWidth * 0.052, 2.5, 5.4)
+                : Math.Clamp(button.ActualWidth * 0.030, 2.2, 7.5);
+            var travelY = roundFolderButton
+                ? Math.Clamp(button.ActualHeight * 0.15, 2.2, 5.2)
+                : Math.Clamp(button.ActualHeight * 0.12, 1.8, 4.8);
             state.TargetX = nx * travelX;
             state.TargetY = ny * travelY;
-            state.TargetScaleX = state.IsPressed ? 0.988 : 1.026 + Math.Abs(nx) * 0.010;
-            state.TargetScaleY = state.IsPressed ? 0.988 : 1.022 + Math.Abs(ny) * 0.008;
+            state.TargetScaleX = state.IsPressed ? 0.988 : roundFolderButton
+                ? 1.045 + Math.Abs(nx) * 0.012
+                : 1.026 + Math.Abs(nx) * 0.010;
+            state.TargetScaleY = state.IsPressed ? 0.988 : roundFolderButton
+                ? 1.040 + Math.Abs(ny) * 0.010
+                : 1.022 + Math.Abs(ny) * 0.008;
             state.PointerNormalizedX = nx;
             state.PointerNormalizedY = ny;
             UpdateMagneticContentTarget(state, button, nx, ny, state.IsPressed);
@@ -2934,8 +3069,9 @@ public partial class MainWindow : Window
         if (state.IsHovered)
         {
             var roundWindowButton = string.Equals(button.Tag?.ToString(), "RoundWindowButton", StringComparison.Ordinal);
-            state.TargetScaleX = roundWindowButton ? 1.04 : 1.028;
-            state.TargetScaleY = roundWindowButton ? state.TargetScaleX : 1.023;
+            var roundFolderButton = string.Equals(button.Tag?.ToString(), "RoundFolderButton", StringComparison.Ordinal);
+            state.TargetScaleX = roundWindowButton ? 1.04 : roundFolderButton ? 1.045 : 1.028;
+            state.TargetScaleY = roundWindowButton ? state.TargetScaleX : roundFolderButton ? 1.04 : 1.023;
             if (roundWindowButton)
                 ResetMagneticContentTarget(state);
             else

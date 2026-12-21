@@ -278,6 +278,21 @@
                 <Setter.Value>
                     <ControlTemplate TargetType="ComboBox">
                         <Grid SnapsToDevicePixels="True">
+                            <Border x:Name="ComboGlow"
+                                    Margin="1"
+                                    CornerRadius="20"
+                                    BorderThickness="1"
+                                    BorderBrush="#BFFFFFFF"
+                                    Background="Transparent"
+                                    Opacity="0"
+                                    IsHitTestVisible="False">
+                                <Border.Effect>
+                                    <DropShadowEffect Color="#FFFFFF"
+                                                      BlurRadius="22"
+                                                      ShadowDepth="0"
+                                                      Opacity="0.62" />
+                                </Border.Effect>
+                            </Border>
                             <Border x:Name="ComboSurface"
                                     Background="{TemplateBinding Background}"
                                     BorderBrush="{TemplateBinding BorderBrush}"
@@ -335,13 +350,16 @@
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
                                 <Setter TargetName="ComboSurface" Property="Background" Value="#202020" />
-                                <Setter TargetName="ComboSurface" Property="BorderBrush" Value="#858585" />
+                                <Setter TargetName="ComboSurface" Property="BorderBrush" Value="#D8D8D8" />
+                                <Setter TargetName="ComboGlow" Property="Opacity" Value="0.48" />
                             </Trigger>
                             <Trigger Property="IsDropDownOpen" Value="True">
-                                <Setter TargetName="ComboSurface" Property="BorderBrush" Value="#B0B0B0" />
+                                <Setter TargetName="ComboSurface" Property="BorderBrush" Value="#FFFFFF" />
+                                <Setter TargetName="ComboGlow" Property="Opacity" Value="0.72" />
                             </Trigger>
                             <Trigger Property="IsKeyboardFocusWithin" Value="True">
-                                <Setter TargetName="ComboSurface" Property="BorderBrush" Value="#A0A0A0" />
+                                <Setter TargetName="ComboSurface" Property="BorderBrush" Value="#D0D0D0" />
+                                <Setter TargetName="ComboGlow" Property="Opacity" Value="0.34" />
                             </Trigger>
                             <Trigger Property="IsEnabled" Value="False">
                                 <Setter TargetName="ComboSurface" Property="Opacity" Value="0.45" />
