@@ -509,9 +509,11 @@ public partial class MainWindow : Window
         SetPanelOffset(_activeDrawerPanel, 8);
 
         sourceButton.ApplyTemplate();
+        sourceButton.BeginAnimation(UIElement.OpacityProperty, null);
         var presenter = sourceButton.Template.FindName(
             "ButtonContentPresenter",
             sourceButton) as ContentPresenter;
+        presenter?.BeginAnimation(UIElement.OpacityProperty, null);
 
         _drawerSourceButton = sourceButton;
         _drawerSourceButtonOpacity = sourceButton.Opacity;
