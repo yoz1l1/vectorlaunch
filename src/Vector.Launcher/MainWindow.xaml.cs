@@ -857,7 +857,7 @@ public partial class MainWindow : Window
 
         foreach (var (button, preset) in swatches)
         {
-            var selected = string.Equals(_settings.ThemePreset, preset, StringComparison.Ordinal);
+            var selected = string.Equals(_draftThemePreset, preset, StringComparison.Ordinal);
             button.BorderThickness = selected ? new Thickness(2.5d) : new Thickness(1d);
             button.BorderBrush = selected
                 ? new SolidColorBrush(GetEffectiveAccentColor())
