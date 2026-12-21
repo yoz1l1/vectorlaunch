@@ -821,21 +821,6 @@ public partial class MainWindow : Window
         Application.Current.Resources["AccentHoverBrush"] = CreateAccentGradientBrush(hover: true);
     }
 
-    private void RefreshAccentResources()
-    {
-        var effectiveAccent = GetEffectiveAccentColor();
-        var hoverAccent = Color.FromRgb(
-            (byte)Math.Min(255, effectiveAccent.R + 24),
-            (byte)Math.Min(255, effectiveAccent.G + 24),
-            (byte)Math.Min(255, effectiveAccent.B + 24));
-
-        Application.Current.Resources["AccentColor"] = effectiveAccent;
-        Application.Current.Resources["AccentHoverColor"] = hoverAccent;
-        if (Application.Current.Resources["AccentBrush"] is SolidColorBrush accentBrush)
-            accentBrush.Color = effectiveAccent;
-        if (Application.Current.Resources["AccentHoverBrush"] is SolidColorBrush hoverBrush)
-            hoverBrush.Color = hoverAccent;
-    }
 
     private void ApplyTopNavigationAppearance()
     {
@@ -884,7 +869,7 @@ public partial class MainWindow : Window
         {
             try
             {
-                if (ColorConverter.ConvertFromString(token) is Color color)
+                if (new ColorConverter().ConvertFromString(token) is Color color)
                     colors.Add(Color.FromRgb(color.R, color.G, color.B));
             }
             catch (FormatException)
@@ -1193,7 +1178,7 @@ public partial class MainWindow : Window
 
         try
         {
-            if (ColorConverter.ConvertFromString(value) is not Color color)
+            if (new ColorConverter().ConvertFromString(value) is not Color color)
                 throw new FormatException("Invalid color.");
 
             SetSelectedAccentColor(color);
@@ -1986,7 +1971,7 @@ public partial class MainWindow : Window
 
     private string GetSelectedMainLoader()
     {
-        return (MainLoaderCombo.SelectedItem as ComboBoxItem)?.Tag?.ToString() ?? "Vanilla";
+        return (MainLoaderCombo.SelectedItem as ComboBoxItem)?.Tag?.ToString() ?? _draftSelectedLoader;
     }
 
     private void SelectMainLoader(string? loader)
