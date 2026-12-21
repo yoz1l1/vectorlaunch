@@ -393,6 +393,22 @@ public partial class MainWindow : Window
             magneticState.TargetScaleY = 1;
             magneticState.TargetX = 0;
             magneticState.TargetY = 0;
+            ResetMagneticContentTarget(magneticState);
+            if (magneticState.ContentScale is { } currentContentScale)
+            {
+                currentContentScale.ScaleX = 1;
+                currentContentScale.ScaleY = 1;
+            }
+            if (magneticState.ContentSkew is { } currentContentSkew)
+            {
+                currentContentSkew.AngleX = 0;
+                currentContentSkew.AngleY = 0;
+            }
+            if (magneticState.ContentTranslation is { } currentContentTranslation)
+            {
+                currentContentTranslation.X = 0;
+                currentContentTranslation.Y = 0;
+            }
             _movingMagneticStates.Remove(magneticState);
         }
 
@@ -2430,6 +2446,21 @@ public partial class MainWindow : Window
                 state.Scale.ScaleY = state.TargetScaleY;
                 state.Translation.X = state.TargetX;
                 state.Translation.Y = state.TargetY;
+                if (state.ContentScale is { } settledContentScale)
+                {
+                    settledContentScale.ScaleX = state.TargetContentScaleX;
+                    settledContentScale.ScaleY = state.TargetContentScaleY;
+                }
+                if (state.ContentSkew is { } settledContentSkew)
+                {
+                    settledContentSkew.AngleX = state.TargetContentSkewX;
+                    settledContentSkew.AngleY = state.TargetContentSkewY;
+                }
+                if (state.ContentTranslation is { } settledContentTranslation)
+                {
+                    settledContentTranslation.X = state.TargetContentX;
+                    settledContentTranslation.Y = state.TargetContentY;
+                }
                 settled.Add(state);
             }
         }
