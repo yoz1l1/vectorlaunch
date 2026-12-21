@@ -495,8 +495,8 @@ public partial class MainWindow : Window
         // RenderTransformOrigin may sit just outside the card when the selected tab is above it.
         // This keeps the card's first frame anchored to the actual button centre.
         DrawerMotionHost.RenderTransformOrigin = new Point(
-            (_drawerSourceCenter.X - hostLeft) / Math.Max(1d, _drawerTargetSize.Width),
-            (_drawerSourceCenter.Y - hostTop) / Math.Max(1d, _drawerTargetSize.Height));
+            Math.Clamp((_drawerSourceCenter.X - hostLeft) / Math.Max(1d, _drawerTargetSize.Width), 0d, 1d),
+            Math.Clamp((_drawerSourceCenter.Y - hostTop) / Math.Max(1d, _drawerTargetSize.Height), 0d, 1d));
 
         _drawerSourceScaleX = Math.Clamp(
             _drawerSourceSize.Width / _drawerTargetSize.Width, 0.045d, 0.42d);
@@ -560,8 +560,7 @@ public partial class MainWindow : Window
         var spring = new BackEase
         {
             EasingMode = EasingMode.EaseOut,
-            Amplitude = 0.055d,
-            Period = 0.42d
+            Amplitude = 0.055d
         };
         var expandX = new DoubleAnimation(
             _drawerSourceScaleX, 1d, TimeSpan.FromMilliseconds(560d))
@@ -574,8 +573,7 @@ public partial class MainWindow : Window
             EasingFunction = new BackEase
             {
                 EasingMode = EasingMode.EaseOut,
-                Amplitude = 0.055d,
-                Period = 0.42d
+                Amplitude = 0.055d
             }
         };
         expandY.Completed += DrawerOpenAnimation_Completed;
