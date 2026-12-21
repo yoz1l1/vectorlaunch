@@ -1172,7 +1172,7 @@
                                       </ScrollViewer.Resources>
                             <StackPanel Margin="7,12,10,20">
                                 <TextBlock Text="PLAYER PROFILE" FontSize="10" FontWeight="Bold" Foreground="#9A9A9A" />
-                                <TextBlock Text="Твой игровой профиль" FontSize="9" FontWeight="SemiBold" Margin="0,3,0,3" />
+                                <TextBlock Text="Твой игровой профиль" FontSize="8.5" FontWeight="SemiBold" Margin="0,3,0,3" />
                                 <TextBlock Text="Настройки производительности и режима окна."
                                            Foreground="#A4A4A4" FontSize="7.5" Margin="0,0,0,16"
                                            TextWrapping="Wrap" LineHeight="13" LineStackingStrategy="BlockLineHeight" />
@@ -1238,7 +1238,7 @@
                             <StackPanel Margin="7,12,10,20">
                                 <TextBlock Text="ПЕРСОНАЛИЗАЦИЯ" FontSize="10" FontWeight="Bold"
                                            Foreground="#9A9A9A" />
-                                <TextBlock Text="Твоя атмосфера" FontSize="9" FontWeight="SemiBold" Margin="0,3,0,3" />
+                                <TextBlock Text="Твоя атмосфера" FontSize="8.5" FontWeight="SemiBold" Margin="0,3,0,3" />
                                 <TextBlock Text="Настрой оформление главного экрана."
                                            Foreground="#A4A4A4" FontSize="6.5" Margin="0,0,0,7" TextWrapping="Wrap" LineHeight="12.5" LineStackingStrategy="BlockLineHeight" />
                                 <TextBlock Text="Изменения сразу видны в предпросмотре и сохраняются только после нажатия «Сохранить изменения»."
@@ -1530,31 +1530,44 @@
                                     </Border>
                                 </Popup>
 
-                                <Border Background="#191919" BorderBrush="#393939" BorderThickness="1" CornerRadius="13"
-                                        Padding="13" Margin="0,20,0,0">
+                                <Border Background="#191919" BorderBrush="#393939" BorderThickness="1"
+                                        CornerRadius="13" Padding="13" Margin="0,20,0,0">
                                     <StackPanel>
-                                        <Grid>
-                                            <StackPanel>
-                                                <TextBlock Text="ФОНОВАЯ МУЗЫКА" FontSize="10" FontWeight="Bold" Foreground="#9A9A9A" />
-                                                <TextBlock Text="Спокойный оригинальный ambient без слов." FontSize="7.5"
-                                                           Foreground="#A4A4A4" Margin="0,5,0,0" LineHeight="12.5" LineStackingStrategy="BlockLineHeight" />
-                                            </StackPanel>
-                                            <CheckBox x:Name="AmbientMusicCheckBox" IsChecked="True"
-                                                      Style="{StaticResource DrawerCheckBoxStyle}"
-                                                      VerticalAlignment="Center" HorizontalAlignment="Right"
-                                                      Checked="AmbientMusic_Changed" Unchecked="AmbientMusic_Changed" />
-                                        </Grid>
-                                        <Grid Margin="0,18,0,4">
-                                            <TextBlock Text="ГРОМКОСТЬ" FontSize="10" FontWeight="Bold" Foreground="#A4A4A4" />
-                                            <TextBlock x:Name="MusicVolumeText" Text="12%" FontSize="7.5"
-                                                       Foreground="#D5D5D5" HorizontalAlignment="Right" LineHeight="12.5" LineStackingStrategy="BlockLineHeight" />
-                                        </Grid>
-                                        <Slider x:Name="MusicVolumeSlider" Style="{StaticResource AccentSliderStyle}"
-                                                Minimum="0" Maximum="30" Value="12" TickFrequency="1"
-                                                ValueChanged="MusicVolumeSlider_ValueChanged" />
+                                        <TextBlock Text="ЗВУКИ ИНТЕРФЕЙСА" FontSize="10" FontWeight="Bold"
+                                                   Foreground="#9A9A9A" />
+                                        <TextBlock Text="Лёгкое касание при наведении работает на всех кнопках."
+                                                   FontSize="7.5" Foreground="#A4A4A4"
+                                                   Margin="0,5,0,12" TextWrapping="Wrap"
+                                                   LineHeight="12.5" LineStackingStrategy="BlockLineHeight" />
+                                        <TextBlock Text="ЗВУК НАЖАТИЯ" FontSize="8.5" FontWeight="Bold"
+                                                   Foreground="#A4A4A4" Margin="0,0,0,6" />
+                                        <ComboBox x:Name="ButtonSoundPresetComboBox"
+                                                  Style="{StaticResource DrawerComboBoxStyle}"
+                                                  ItemContainerStyle="{StaticResource DrawerComboBoxItemStyle}"
+                                                  SelectedValuePath="Tag"
+                                                  SelectedValue="SoftTouch"
+                                                  SelectionChanged="ButtonSoundPresetComboBox_SelectionChanged">
+                                            <ComboBoxItem Content="Мягкое касание" Tag="SoftTouch" />
+                                            <ComboBoxItem Content="Стеклянный щелчок" Tag="Glass" />
+                                            <ComboBoxItem Content="Пиксельный клик" Tag="Pixel" />
+                                            <ComboBoxItem Content="Приглушённый тап" Tag="Muted" />
+                                        </ComboBox>
+                                        <Button x:Name="ButtonSoundPreviewButton"
+                                                Content="ПРОВЕРИТЬ ВЫБРАННЫЙ ЗВУК"
+                                                Style="{StaticResource DrawerSecondaryButtonStyle}"
+                                                MinHeight="38" Margin="0,10,0,0"
+                                                HorizontalAlignment="Stretch"
+                                                Click="ButtonSoundPreview_Click" />
+                                        <TextBlock x:Name="ButtonSoundPreviewStatusText"
+                                                   Text="Нажми кнопку выше, чтобы проверить выбранный звук."
+                                                   FontSize="6.5" Foreground="#858585"
+                                                   Margin="0,7,0,0" TextWrapping="Wrap"
+                                                   LineHeight="12" LineStackingStrategy="BlockLineHeight" />
                                     </StackPanel>
                                 </Border>
 
+                                <Border Background="#191919" BorderBrush="#323232" BorderThickness="1"
+                                        CornerRadius="13" Padding="13" Margin="0,22,0,0">
                                 <Border Background="#191919" BorderBrush="#323232" BorderThickness="1"
                                         CornerRadius="13" Padding="13" Margin="0,22,0,0">
                                     <StackPanel>
@@ -1587,7 +1600,7 @@
                             <StackPanel Margin="7,12,10,20">
                                 <TextBlock Text="БИБЛИОТЕКА СБОРOК" FontSize="10" FontWeight="Bold"
                                            Foreground="#9A9A9A" />
-                                <TextBlock Text="Твои сборки" FontSize="9" FontWeight="SemiBold" Margin="0,3,0,3" />
+                                <TextBlock Text="Твои сборки" FontSize="8.5" FontWeight="SemiBold" Margin="0,3,0,3" />
                                 <TextBlock Text="Создавай архивы и собирай личную коллекцию."
                                            Foreground="#A4A4A4" FontSize="7.5" Margin="0,0,0,15" TextWrapping="Wrap" LineHeight="12.5" LineStackingStrategy="BlockLineHeight" />
                                 <Grid Margin="0,5,0,0">
@@ -1647,7 +1660,7 @@
                                       </ScrollViewer.Resources>
                             <StackPanel Margin="7,12,10,20">
                                 <TextBlock Text="VECTOR AI / LOCAL AGENT" FontSize="10" FontWeight="Bold" Foreground="#9A9A9A" />
-                                <TextBlock Text="Vector — твой помощник" FontSize="17" FontWeight="SemiBold" Margin="0,5,0,5" />
+                                <TextBlock Text="Vector — твой помощник ИИ" FontSize="8.5" FontWeight="SemiBold" Margin="0,3,0,3" />
                                 <TextBlock Text="Локальная модель запускается только по твоему запросу и выгружается из памяти после ответа."
                                            Foreground="#A4A4A4" FontSize="7.5" Margin="0,0,0,17" TextWrapping="Wrap" LineHeight="12.5" LineStackingStrategy="BlockLineHeight" />
                                 <Border Background="#191919" BorderBrush="#393939" BorderThickness="1" CornerRadius="14"
