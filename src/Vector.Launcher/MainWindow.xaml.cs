@@ -252,8 +252,8 @@ public partial class MainWindow : Window
             _accentPickerRefreshPending = false;
             _smoothScrollTargets.Clear();
             _saveNotificationTimer?.Stop();
-            _drawingSaveTimer?.Stop();
             CommitPendingDrawingAction();
+            _drawingSaveTimer?.Stop();
             SaveDrawingCanvas();
 
             _buttonSoundService?.Dispose();
@@ -2777,7 +2777,8 @@ public partial class MainWindow : Window
 
     private void MainWindow_PreviewKeyDown(object sender, KeyEventArgs e)
     {
-        if (!_drawingModeEnabled || (Keyboard.Modifiers & ModifierKeys.Control) == 0)
+        if ((!_drawingModeEnabled && !_drawingDockOpen) ||
+            (Keyboard.Modifiers & ModifierKeys.Control) == 0)
             return;
 
         if (Keyboard.FocusedElement is TextBoxBase)
@@ -3016,7 +3017,7 @@ public partial class MainWindow : Window
         _drawingModeEnabled = enabled;
         DrawingCanvas.IsHitTestVisible = enabled;
         UpdateDrawingEditingMode();
-        DrawingModeButton.Content = enabled ? "Выключить рисование" : "Включить рисование";
+        DrawingModeButton.Content = enabled ? "Выключить холст" : "Включить холст";
 
         if (enabled)
         {
