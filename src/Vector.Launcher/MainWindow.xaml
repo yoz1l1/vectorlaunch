@@ -603,7 +603,7 @@
                       Opacity="0" IsHitTestVisible="False">
                     <Border x:Name="DrawerPanel" CacheMode="BitmapCache"
                             Background="#F0181818" BorderBrush="#42FFFFFF" BorderThickness="1"
-                            CornerRadius="26">
+                            CornerRadius="42">
                 <Border.Effect>
                     <DropShadowEffect Color="#000000" BlurRadius="20" ShadowDepth="3" Opacity="0.38" />
                 </Border.Effect>

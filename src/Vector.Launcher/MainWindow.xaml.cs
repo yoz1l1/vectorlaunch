@@ -90,6 +90,7 @@ public partial class MainWindow : Window
     private bool _cursorGlowNeedsRendering;
     private bool _cursorGlowInitialized;
     private const int CursorTrailHistoryCapacity = 72;
+    private const double DrawerDropMorphPhase = 0.26d;
     private const double CursorTrailDotSpacing = 5d;
     private const double CursorTrailRibbonLength = 100d;
     private const double CursorTrailRibbonPointSpacing = 4d;
@@ -665,59 +666,59 @@ public partial class MainWindow : Window
 
     private static readonly Point[] LiquidDropControlPoints =
     [
-        new Point(0.5, 0.015),
-        new Point(0.66, 0.005),
-        new Point(0.80, 0.10),
-        new Point(0.88, 0.25),
-        new Point(0.96, 0.39),
-        new Point(1, 0.51),
-        new Point(0.98, 0.64),
-        new Point(0.96, 0.78),
-        new Point(0.85, 0.91),
-        new Point(0.70, 0.96),
-        new Point(0.61, 0.995),
-        new Point(0.55, 1),
-        new Point(0.5, 1),
-        new Point(0.45, 1),
-        new Point(0.39, 0.995),
-        new Point(0.30, 0.96),
-        new Point(0.15, 0.91),
-        new Point(0.04, 0.78),
-        new Point(0.02, 0.64),
-        new Point(0, 0.51),
-        new Point(0.04, 0.39),
-        new Point(0.12, 0.25),
-        new Point(0.20, 0.10),
-        new Point(0.34, 0.005),
-        new Point(0.5, 0.015)
+        new Point(0.5, 0.025),
+        new Point(0.68, 0.01),
+        new Point(0.84, 0.09),
+        new Point(0.92, 0.24),
+        new Point(0.98, 0.38),
+        new Point(0.995, 0.48),
+        new Point(0.98, 0.60),
+        new Point(0.94, 0.74),
+        new Point(0.86, 0.86),
+        new Point(0.72, 0.94),
+        new Point(0.62, 0.975),
+        new Point(0.55, 0.985),
+        new Point(0.5, 0.985),
+        new Point(0.45, 0.985),
+        new Point(0.38, 0.975),
+        new Point(0.28, 0.94),
+        new Point(0.14, 0.86),
+        new Point(0.06, 0.74),
+        new Point(0.02, 0.60),
+        new Point(0.005, 0.48),
+        new Point(0.02, 0.38),
+        new Point(0.08, 0.24),
+        new Point(0.16, 0.09),
+        new Point(0.32, 0.01),
+        new Point(0.5, 0.025)
     ];
 
     private static readonly Point[] LiquidPanelControlPoints =
     [
         new Point(0.5, 0),
-        new Point(0.66, 0),
-        new Point(0.82, 0),
-        new Point(0.92, 0),
-        new Point(0.965, 0),
-        new Point(1, 0.035),
-        new Point(1, 0.08),
+        new Point(0.64, 0),
+        new Point(0.79, 0),
+        new Point(0.93, 0),
+        new Point(0.968, 0),
+        new Point(1, 0.032),
+        new Point(1, 0.07),
         new Point(1, 0.34),
         new Point(1, 0.66),
-        new Point(1, 0.92),
-        new Point(1, 0.965),
-        new Point(0.965, 1),
-        new Point(0.92, 1),
-        new Point(0.66, 1),
-        new Point(0.34, 1),
-        new Point(0.08, 1),
-        new Point(0.035, 1),
-        new Point(0, 0.965),
-        new Point(0, 0.92),
+        new Point(1, 0.93),
+        new Point(1, 0.968),
+        new Point(0.968, 1),
+        new Point(0.93, 1),
+        new Point(0.72, 1),
+        new Point(0.28, 1),
+        new Point(0.07, 1),
+        new Point(0.032, 1),
+        new Point(0, 0.968),
+        new Point(0, 0.93),
         new Point(0, 0.66),
         new Point(0, 0.34),
-        new Point(0, 0.08),
-        new Point(0, 0.035),
-        new Point(0.035, 0),
+        new Point(0, 0.07),
+        new Point(0, 0.032),
+        new Point(0.032, 0),
         new Point(0.5, 0)
     ];
 
@@ -767,17 +768,17 @@ public partial class MainWindow : Window
         Point[] toPoints;
         double phaseProgress;
 
-        if (progress < 0.22d)
+        if (progress < DrawerDropMorphPhase)
         {
             fromPoints = LiquidTabControlPoints;
             toPoints = LiquidDropControlPoints;
-            phaseProgress = progress / 0.22d;
+            phaseProgress = progress / DrawerDropMorphPhase;
         }
         else
         {
             fromPoints = LiquidDropControlPoints;
             toPoints = LiquidPanelControlPoints;
-            phaseProgress = (progress - 0.22d) / 0.78d;
+            phaseProgress = (progress - DrawerDropMorphPhase) / (1d - DrawerDropMorphPhase);
         }
 
         phaseProgress = Math.Clamp(phaseProgress, 0, 1);
@@ -857,23 +858,23 @@ public partial class MainWindow : Window
             Lerp(_drawerMorphFromCenter.X, _drawerMorphToCenter.X, eased),
             Lerp(_drawerMorphFromCenter.Y, _drawerMorphToCenter.Y, eased));
 
-        // The first 22% creates a compact drop; the remaining motion expands it into the menu.
+        // The first 26% rounds the tab into a soft drop; the rest expands it into the rounded menu.
         var sourceSize = _drawerMorphClosing ? _drawerMorphToSize : _drawerMorphFromSize;
         var panelSize = _drawerMorphClosing ? _drawerMorphFromSize : _drawerMorphToSize;
         var sizeProgress = shapeProgress;
         double width;
         double height;
 
-        if (sizeProgress <= 0.22d)
+        if (sizeProgress <= DrawerDropMorphPhase)
         {
-            var phase = sizeProgress / 0.22d;
+            var phase = sizeProgress / DrawerDropMorphPhase;
             phase = SmootherStep(phase);
             width = Lerp(sourceSize.Width, _drawerLiquidDropSize.Width, phase);
             height = Lerp(sourceSize.Height, _drawerLiquidDropSize.Height, phase);
         }
         else
         {
-            var phase = (sizeProgress - 0.22d) / 0.78d;
+            var phase = (sizeProgress - DrawerDropMorphPhase) / (1d - DrawerDropMorphPhase);
             phase = SmootherStep(phase);
             width = Lerp(_drawerLiquidDropSize.Width, panelSize.Width, phase);
             height = Lerp(_drawerLiquidDropSize.Height, panelSize.Height, phase);
