@@ -552,18 +552,14 @@
                         </StackPanel>
                     </Button>
                     <Button x:Name="TopLookButton" Tag="Look"
-                            Style="{StaticResource MagneticTabButtonStyle}"
-                            Width="150" MinWidth="150" Height="36" MinHeight="36"
-                            Padding="10,6"
+                            Style="{StaticResource MagneticIconButtonStyle}"
+                            Width="34" Height="34" MinWidth="34" MinHeight="34"
                             Background="#202020" BorderBrush="#777777" Foreground="#FFFFFF"
                             Click="TopNavigation_Click" Margin="0,0,14,0"
-                            ToolTip="Открыть настройки персонализации">
-                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                            <TextBlock Text="&#xE70F;" FontFamily="Segoe MDL2 Assets" FontSize="12"
-                                       Margin="0,0,7,0" VerticalAlignment="Center" />
-                            <TextBlock Text="ПЕРСОНАЛИЗАЦИЯ" FontSize="7"
-                                       VerticalAlignment="Center" />
-                        </StackPanel>
+                            ToolTip="Персонализация">
+                        <TextBlock Text="&#xE70F;" FontFamily="Segoe MDL2 Assets" FontSize="14"
+                                   HorizontalAlignment="Center" VerticalAlignment="Center"
+                                   TextAlignment="Center" />
                     </Button>
                     <Button Tag="RoundWindowButton" Style="{StaticResource MagneticIconButtonStyle}"
                             Width="32" Height="32" MinWidth="32" MinHeight="32" Margin="0,0,7,0"

@@ -1074,6 +1074,19 @@ public partial class MainWindow : Window
             DrawerMotionHost.Opacity = 1;
             DrawerPanelContent.Opacity = 1;
             DrawerMotionHost.IsHitTestVisible = true;
+
+            // OpenDrawer prepares the selected ScrollViewer at Opacity=0.
+            // Unlike page switching, the initial morph had no content fade-in,
+            // leaving every first-open drawer page permanently invisible.
+            if (_activeDrawerPanel is not null)
+            {
+                _activeDrawerPanel.BeginAnimation(OpacityProperty, null);
+                _activeDrawerPanel.Opacity = 0;
+                SetPanelOffset(_activeDrawerPanel, 8);
+                if (_activeDrawerPanel is ScrollViewer scrollViewer)
+                    scrollViewer.ScrollToTop();
+                AnimatePanelIn(_activeDrawerPanel);
+            }
         }
 
         _isDrawerAnimating = false;
