@@ -75,7 +75,7 @@ public partial class MainWindow : Window
     private Point _drawerTargetCenter;
     private Size _drawerSourceSize;
     private Size _drawerLiquidDropSize;
-    private const double DrawerOpenSpeedFactor = 1.2d;
+    private const double DrawerOpenSpeedFactor = 1.32d;
 
     private Size _drawerTargetSize;
     private Point _drawerMorphFromCenter;
