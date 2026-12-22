@@ -558,20 +558,39 @@ public partial class MainWindow : Window
 
     private async void VectorId_Click(object sender, RoutedEventArgs e)
     {
+        await EnsureVectorIdSignInAsync();
+    }
+
+    private async Task<bool> EnsureVectorIdSignInAsync()
+    {
         if (!_communityService.IsConfigured)
         {
-            MessageBox.Show(
-                this,
-                $"Сначала подключи сервер Supabase и сохрани его URL и publishable key в файле:\n{_communityService.ConfigurationPath}",
-                "Vector ID",
-                MessageBoxButton.OK,
-                MessageBoxImage.Information);
-            return;
+            var configurationDialog = new SupabaseConfigurationDialog(string.Empty, string.Empty)
+            {
+                Owner = this
+            };
+            if (configurationDialog.ShowDialog() != true)
+                return false;
+
+            try
+            {
+                _communityService.SaveConfiguration(
+                    configurationDialog.ProjectUrl,
+                    configurationDialog.PublishableKey);
+            }
+            catch (Exception ex)
+            {
+                ShowError("Не удалось сохранить настройки каталога", ex);
+                return false;
+            }
         }
+
+        if (_communityService.IsSignedIn)
+            return true;
 
         var dialog = new VectorIdDialog(_settings.PlayerNickname) { Owner = this };
         if (dialog.ShowDialog() != true)
-            return;
+            return false;
 
         try
         {
@@ -589,7 +608,7 @@ public partial class MainWindow : Window
                         "Vector ID",
                         MessageBoxButton.OK,
                         MessageBoxImage.Information);
-                    return;
+                    return false;
                 }
             }
             else
@@ -603,10 +622,12 @@ public partial class MainWindow : Window
             await RefreshVectorIdStatusAsync();
             await RefreshCommunityCatalogAsync();
             SetStatus($"Выполнен вход в Vector ID: {_communityService.CurrentNickname}.");
+            return _communityService.IsSignedIn;
         }
         catch (Exception ex)
         {
             ShowError("Не удалось выполнить вход в Vector ID", ex);
+            return false;
         }
     }
 
@@ -725,8 +746,8 @@ public partial class MainWindow : Window
 
         if (!_communityService.IsSignedIn)
         {
-            VectorId_Click(sender, e);
-            if (!_communityService.IsSignedIn)
+            await RefreshVectorIdStatusAsync();
+            if (!_communityService.IsSignedIn && !await EnsureVectorIdSignInAsync())
                 return;
         }
 
