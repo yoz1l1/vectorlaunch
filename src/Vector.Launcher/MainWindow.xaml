@@ -2343,7 +2343,7 @@
                                                                     MinHeight="30" Padding="9,4"
                                                                     Click="EditModpack_Click" />
                                                         </Grid>
-                                                        <TextBlock Text="{Binding DisplayCreatorNickname, StringFormat=Создатель: {0}}"
+                                                        <TextBlock Text="{Binding DisplayCreator}"
                                                                    FontSize="7" Foreground="#AFAFAF"
                                                                    Margin="0,7,0,0" />
                                                         <TextBlock Text="{Binding Description}" FontSize="7.2"
