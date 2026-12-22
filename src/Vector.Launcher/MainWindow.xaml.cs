@@ -4422,11 +4422,12 @@ public partial class MainWindow : Window
         BuildEditorDriveUrlBox.Text = pack?.CommunityDriveUrl ?? string.Empty;
         BuildEditorStatusText.Text = string.Empty;
         BuildEditorStatusText.Visibility = Visibility.Collapsed;
-        BuildEditorSaveButton.Content = mode == "Create"
-            ? "Создать сборку"
-            : pack?.IsPublishedToCommunity == true
-                ? "Сохранить публикацию"
-                : "Сохранить сборку";
+        BuildEditorSaveButton.Content = mode switch
+        {
+            "Create" => "Создать сборку",
+            "Publish" => "Опубликовать в каталог",
+            _ => pack?.IsPublishedToCommunity == true ? "Сохранить публикацию" : "Сохранить сборку"
+        };
 
         var active = Color.FromRgb(64, 64, 64);
         var idle = Color.FromRgb(31, 31, 31);
@@ -4472,6 +4473,13 @@ public partial class MainWindow : Window
                 driveUrl, out normalizedDriveUrl, out var linkError))
         {
             BuildEditorStatusText.Text = linkError;
+            BuildEditorStatusText.Visibility = Visibility.Visible;
+            return;
+        }
+
+        if (_buildEditorMode == "Publish" && string.IsNullOrWhiteSpace(normalizedDriveUrl))
+        {
+            BuildEditorStatusText.Text = "Вставь ссылку на ZIP в Google Drive, чтобы опубликовать сборку.";
             BuildEditorStatusText.Visibility = Visibility.Visible;
             return;
         }
