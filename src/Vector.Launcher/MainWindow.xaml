@@ -2038,7 +2038,8 @@
                                                           VerticalScrollBarVisibility="Auto"
                                                           HorizontalScrollBarVisibility="Disabled"
                                                           CanContentScroll="False"
-                                                          PreviewMouseWheel="DrawerScrollViewer_PreviewMouseWheel">
+                                                          PreviewMouseWheel="DrawerScrollViewer_PreviewMouseWheel"
+                                          PreviewKeyDown="BuildsContentScrollViewer_PreviewKeyDown">
                                                 <ScrollViewer.Resources>
                                                     <Style TargetType="{x:Type ScrollBar}">
                                                         <Setter Property="Width" Value="3" />
@@ -2240,6 +2241,27 @@
                                     <Setter Property="FontFamily" Value="Segoe UI" />
                                     <Setter Property="TextWrapping" Value="Wrap" />
                                 </Style>
+                                <Style x:Key="BuildCardStyle" TargetType="{x:Type Border}">
+                                    <Setter Property="Background" Value="#1B1B1B" />
+                                    <Setter Property="BorderBrush" Value="#373737" />
+                                    <Setter Property="BorderThickness" Value="1" />
+                                    <Setter Property="CornerRadius" Value="15" />
+                                    <Setter Property="RenderTransformOrigin" Value="0.5,0.5" />
+                                    <Setter Property="RenderTransform">
+                                        <Setter.Value>
+                                            <TranslateTransform Y="0" />
+                                        </Setter.Value>
+                                    </Setter>
+                                    <Style.Triggers>
+                                        <Trigger Property="IsMouseOver" Value="True">
+                                            <Setter Property="Background" Value="#232323" />
+                                            <Setter Property="BorderBrush" Value="#777777" />
+                                        </Trigger>
+                                        <Trigger Property="IsEnabled" Value="False">
+                                            <Setter Property="Opacity" Value="0.58" />
+                                        </Trigger>
+                                    </Style.Triggers>
+                                </Style>
                             </Grid.Resources>
 
                             <StackPanel Grid.Row="0" Margin="7,12,10,0">
@@ -2343,31 +2365,55 @@
                                         <ItemsControl x:Name="CommunityModpacksItems">
                                             <ItemsControl.ItemTemplate>
                                                 <DataTemplate>
-                                                    <Border Background="#191919" BorderBrush="#3D3D3D"
-                                                            BorderThickness="1" CornerRadius="14"
-                                                            Padding="13" Margin="0,0,0,9">
-                                                        <StackPanel>
-                                                            <TextBlock Text="{Binding Name}" FontSize="15"
-                                                                       FontWeight="SemiBold" Foreground="#F4F4F4" />
-                                                            <TextBlock Text="{Binding DisplayCreator}" FontSize="10.5"
-                                                                       Foreground="#B8B8B8" Margin="0,5,0,0" />
-                                                            <TextBlock Text="{Binding Description}" FontSize="11"
-                                                                       Foreground="#D0D0D0" Margin="0,8,0,0"
-                                                                       MaxHeight="46" TextTrimming="CharacterEllipsis" />
-                                                            <Grid Margin="0,11,0,0">
-                                                                <Grid.ColumnDefinitions>
-                                                                    <ColumnDefinition Width="*" />
-                                                                    <ColumnDefinition Width="Auto" />
-                                                                </Grid.ColumnDefinitions>
-                                                                <TextBlock Text="{Binding DisplayMeta}" FontSize="10"
-                                                                           Foreground="#929292" VerticalAlignment="Center" />
-                                                                <Button Grid.Column="1" Content="Подробнее"
-                                                                        Tag="{Binding}"
-                                                                        Style="{StaticResource DrawerPrimaryButtonStyle}"
-                                                                        MinHeight="36" Padding="12,4"
-                                                                        Click="ShowCommunityModpackDetails_Click" />
-                                                            </Grid>
-                                                        </StackPanel>
+                                                    <Border Style="{StaticResource BuildCardStyle}"
+                                                            Loaded="BuildCard_Loaded" Margin="0,0,0,10">
+                                                        <Grid>
+                                                            <Grid.ColumnDefinitions>
+                                                                <ColumnDefinition Width="3" />
+                                                                <ColumnDefinition Width="*" />
+                                                            </Grid.ColumnDefinitions>
+                                                            <Border Background="#858585" CornerRadius="15,0,0,15" />
+                                                            <StackPanel Grid.Column="1" Margin="14,12,12,12">
+                                                                <Grid>
+                                                                    <Grid.ColumnDefinitions>
+                                                                        <ColumnDefinition Width="*" />
+                                                                        <ColumnDefinition Width="Auto" />
+                                                                    </Grid.ColumnDefinitions>
+                                                                    <TextBlock Text="{Binding Name}" FontSize="15"
+                                                                               FontWeight="SemiBold" Foreground="#F4F4F4" />
+                                                                    <Border Grid.Column="1" Background="#292929"
+                                                                            BorderBrush="#484848" BorderThickness="1"
+                                                                            CornerRadius="7" Padding="7,3"
+                                                                            VerticalAlignment="Top">
+                                                                        <TextBlock Text="СООБЩЕСТВО" FontSize="8"
+                                                                                   FontWeight="SemiBold"
+                                                                                   Foreground="#BDBDBD" />
+                                                                    </Border>
+                                                                </Grid>
+                                                                <TextBlock Text="{Binding DisplayCreator}" FontSize="10.5"
+                                                                           Foreground="#C3C3C3" Margin="0,7,0,0" />
+                                                                <TextBlock Text="{Binding Description}" FontSize="11.5"
+                                                                           Foreground="#D5D5D5" Margin="0,9,0,0"
+                                                                           MaxHeight="54" TextTrimming="CharacterEllipsis" />
+                                                                <Grid Margin="0,12,0,0">
+                                                                    <Grid.ColumnDefinitions>
+                                                                        <ColumnDefinition Width="*" />
+                                                                        <ColumnDefinition Width="Auto" />
+                                                                    </Grid.ColumnDefinitions>
+                                                                    <StackPanel VerticalAlignment="Center">
+                                                                        <TextBlock Text="{Binding DisplayMeta}" FontSize="10"
+                                                                                   Foreground="#B0B0B0" />
+                                                                        <TextBlock Text="{Binding DisplayCreatedAt}" FontSize="9"
+                                                                                   Foreground="#777777" Margin="0,4,0,0" />
+                                                                    </StackPanel>
+                                                                    <Button Grid.Column="1" Content="Подробнее  →"
+                                                                            Tag="{Binding}"
+                                                                            Style="{StaticResource DrawerPrimaryButtonStyle}"
+                                                                            MinHeight="37" Padding="13,4"
+                                                                            Click="ShowCommunityModpackDetails_Click" />
+                                                                </Grid>
+                                                            </StackPanel>
+                                                        </Grid>
                                                     </Border>
                                                 </DataTemplate>
                                             </ItemsControl.ItemTemplate>
@@ -2380,8 +2426,8 @@
                                     </StackPanel>
 
                                     <Border x:Name="CommunityModpackDetailPanel" Background="#1B1B1B"
-                                            BorderBrush="#4A4A4A" BorderThickness="1"
-                                            CornerRadius="15" Padding="14" Visibility="Collapsed">
+                                            BorderBrush="#555555" BorderThickness="1"
+                                            CornerRadius="17" Padding="16" Visibility="Collapsed">
                                         <StackPanel>
                                             <Button Content="← Назад к каталогу" Tag="NoMagnetic"
                                                     Style="{StaticResource DrawerSecondaryButtonStyle}"
@@ -2433,8 +2479,8 @@
                                 </StackPanel>
 
                                 <StackPanel x:Name="BuildEditorPanel" Visibility="Collapsed">
-                                    <Border Background="#202020" BorderBrush="#555555"
-                                            BorderThickness="1" CornerRadius="15" Padding="15">
+                                    <Border Background="#1E1E1E" BorderBrush="#555555"
+                                            BorderThickness="1" CornerRadius="17" Padding="17">
                                         <StackPanel>
                                             <Button Content="← Назад" Tag="NoMagnetic"
                                                     Style="{StaticResource DrawerSecondaryButtonStyle}"
@@ -2550,52 +2596,68 @@
                                     <ItemsControl x:Name="ModpacksItems">
                                         <ItemsControl.ItemTemplate>
                                             <DataTemplate>
-                                                <Border Background="#191919" BorderBrush="#3D3D3D"
-                                                        BorderThickness="1" CornerRadius="14"
-                                                        Padding="13" Margin="0,0,0,9">
-                                                    <StackPanel>
-                                                        <TextBlock Text="{Binding Name}" FontSize="14"
-                                                                   FontWeight="SemiBold" Foreground="#F4F4F4" />
-                                                        <TextBlock Text="{Binding DisplayCreator}" FontSize="10"
-                                                                   Foreground="#AFAFAF" Margin="0,5,0,0" />
-                                                        <TextBlock Text="{Binding Description}" FontSize="11"
-                                                                   Foreground="#D0D0D0" Margin="0,7,0,0"
-                                                                   MaxHeight="42" TextTrimming="CharacterEllipsis" />
-                                                        <WrapPanel Margin="0,11,0,0">
-                                                            <Button Content="Папка" Tag="{Binding}"
-                                                                    Style="{StaticResource DrawerSecondaryButtonStyle}"
-                                                                    MinHeight="34" Padding="10,4" Margin="0,0,5,5"
-                                                                    IsEnabled="{Binding HasWorkspace}"
-                                                                    Click="OpenModpackWorkspace_Click" />
-                                                            <Button Content="Обновить ZIP" Tag="{Binding}"
-                                                                    Style="{StaticResource DrawerSecondaryButtonStyle}"
-                                                                    MinHeight="34" Padding="10,4" Margin="0,0,5,5"
-                                                                    IsEnabled="{Binding HasWorkspace}"
-                                                                    Click="RebuildModpackArchive_Click" />
-                                                            <Button Content="Изменить" Tag="{Binding}"
-                                                                    Style="{StaticResource DrawerSecondaryButtonStyle}"
-                                                                    MinHeight="34" Padding="10,4" Margin="0,0,5,5"
-                                                                    Click="EditModpack_Click" />
-                                                            <Button Content="Опубликовать / изменить" Tag="{Binding}"
-                                                                    Style="{StaticResource DrawerPrimaryButtonStyle}"
-                                                                    MinHeight="34" Padding="10,4" Margin="0,0,5,5"
-                                                                    Click="PublishModpack_Click" />
-                                                        </WrapPanel>
-                                                        <Grid Margin="0,6,0,0">
-                                                            <Grid.ColumnDefinitions>
-                                                                <ColumnDefinition Width="*" />
-                                                                <ColumnDefinition Width="Auto" />
-                                                            </Grid.ColumnDefinitions>
-                                                            <TextBlock Text="{Binding DisplayCreatedAt}" FontSize="9"
-                                                                       Foreground="#858585" VerticalAlignment="Center" />
-                                                            <TextBlock Grid.Column="1" Text="{Binding DisplaySize}"
-                                                                       FontSize="9" Foreground="#AFAFAF"
-                                                                       VerticalAlignment="Center" />
-                                                        </Grid>
-                                                        <TextBlock Text="{Binding DisplayCommunityStatus}"
-                                                                   FontSize="9" Foreground="#9CAFA3"
-                                                                   Margin="0,6,0,0" />
-                                                    </StackPanel>
+                                                <Border Style="{StaticResource BuildCardStyle}"
+                                                        Loaded="BuildCard_Loaded" Margin="0,0,0,10">
+                                                    <Grid>
+                                                        <Grid.ColumnDefinitions>
+                                                            <ColumnDefinition Width="3" />
+                                                            <ColumnDefinition Width="*" />
+                                                        </Grid.ColumnDefinitions>
+                                                        <Border Background="#6F9B82" CornerRadius="15,0,0,15" />
+                                                        <StackPanel Grid.Column="1" Margin="14,12,12,12">
+                                                            <Grid>
+                                                                <Grid.ColumnDefinitions>
+                                                                    <ColumnDefinition Width="*" />
+                                                                    <ColumnDefinition Width="Auto" />
+                                                                </Grid.ColumnDefinitions>
+                                                                <TextBlock Text="{Binding Name}" FontSize="14"
+                                                                           FontWeight="SemiBold" Foreground="#F4F4F4" />
+                                                                <Border Grid.Column="1" Background="#292929"
+                                                                        BorderBrush="#484848" BorderThickness="1"
+                                                                        CornerRadius="7" Padding="7,3"
+                                                                        VerticalAlignment="Top">
+                                                                    <TextBlock Text="{Binding DisplayCommunityStatus}" FontSize="8"
+                                                                               FontWeight="SemiBold" Foreground="#C5C5C5" />
+                                                                </Border>
+                                                            </Grid>
+                                                            <TextBlock Text="{Binding DisplayCreator}" FontSize="10"
+                                                                       Foreground="#BDBDBD" Margin="0,6,0,0" />
+                                                            <TextBlock Text="{Binding Description}" FontSize="11.5"
+                                                                       Foreground="#D3D3D3" Margin="0,8,0,0"
+                                                                       MaxHeight="48" TextTrimming="CharacterEllipsis" />
+                                                            <WrapPanel Margin="0,12,0,0">
+                                                                <Button Content="Папка" Tag="{Binding}"
+                                                                        Style="{StaticResource DrawerSecondaryButtonStyle}"
+                                                                        MinHeight="34" Padding="10,4" Margin="0,0,6,6"
+                                                                        IsEnabled="{Binding HasWorkspace}"
+                                                                        Click="OpenModpackWorkspace_Click" />
+                                                                <Button Content="Обновить ZIP" Tag="{Binding}"
+                                                                        Style="{StaticResource DrawerSecondaryButtonStyle}"
+                                                                        MinHeight="34" Padding="10,4" Margin="0,0,6,6"
+                                                                        IsEnabled="{Binding HasWorkspace}"
+                                                                        Click="RebuildModpackArchive_Click" />
+                                                                <Button Content="Изменить" Tag="{Binding}"
+                                                                        Style="{StaticResource DrawerSecondaryButtonStyle}"
+                                                                        MinHeight="34" Padding="10,4" Margin="0,0,6,6"
+                                                                        Click="EditModpack_Click" />
+                                                                <Button Content="Опубликовать / изменить" Tag="{Binding}"
+                                                                        Style="{StaticResource DrawerPrimaryButtonStyle}"
+                                                                        MinHeight="34" Padding="10,4" Margin="0,0,6,6"
+                                                                        Click="PublishModpack_Click" />
+                                                            </WrapPanel>
+                                                            <Grid Margin="0,5,0,0">
+                                                                <Grid.ColumnDefinitions>
+                                                                    <ColumnDefinition Width="*" />
+                                                                    <ColumnDefinition Width="Auto" />
+                                                                </Grid.ColumnDefinitions>
+                                                                <TextBlock Text="{Binding DisplayCreatedAt}" FontSize="9"
+                                                                           Foreground="#858585" VerticalAlignment="Center" />
+                                                                <TextBlock Grid.Column="1" Text="{Binding DisplaySize}"
+                                                                           FontSize="9" Foreground="#AFAFAF"
+                                                                           VerticalAlignment="Center" />
+                                                            </Grid>
+                                                        </StackPanel>
+                                                    </Grid>
                                                 </Border>
                                             </DataTemplate>
                                         </ItemsControl.ItemTemplate>
