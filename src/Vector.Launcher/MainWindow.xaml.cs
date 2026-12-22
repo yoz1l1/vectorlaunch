@@ -652,6 +652,15 @@ public partial class MainWindow : Window
     private async void RefreshCommunityCatalog_Click(object sender, RoutedEventArgs e)
         => await RefreshCommunityCatalogAsync();
 
+    private async void CommunityCatalogSearchBox_KeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Key != Key.Enter)
+            return;
+
+        e.Handled = true;
+        await RefreshCommunityCatalogAsync();
+    }
+
     private async void DownloadCommunityModpack_Click(object sender, RoutedEventArgs e)
     {
         if (sender is not Button button || button.Tag is not PublicModpack pack)
@@ -4611,6 +4620,8 @@ public partial class MainWindow : Window
             await _modpackService.UpdateMetadataAsync(pack);
             RefreshVisibleModpacks();
             UpdateQuickModpackSelectionDisplay();
+            if (pack.IsPublic)
+                await RefreshCommunityCatalogAsync();
             SetStatus($"Сборка «{pack.Name}» обновлена.");
         }
         catch (Exception ex)
