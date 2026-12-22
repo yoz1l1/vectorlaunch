@@ -25,6 +25,23 @@ public sealed class LocalModpack
     [JsonPropertyName("workspacePath")]
     public string WorkspacePath { get; set; } = string.Empty;
 
+    [JsonPropertyName("minecraftVersion")]
+    public string MinecraftVersion { get; set; } = "1.20.1";
+
+    [JsonPropertyName("loader")]
+    public string Loader { get; set; } = "Forge";
+
+    // Public catalogue identifiers are paired with a per-publication DPAPI-protected owner key.
+    [JsonPropertyName("communityPublicationId")]
+    public string CommunityPublicationId { get; set; } = string.Empty;
+
+    [JsonPropertyName("communityEditTokenProtected")]
+    public string CommunityEditTokenProtected { get; set; } = string.Empty;
+
+    [JsonIgnore]
+    public bool IsPublishedToCommunity => !string.IsNullOrWhiteSpace(CommunityPublicationId)
+        && !string.IsNullOrWhiteSpace(CommunityEditTokenProtected);
+
     [JsonPropertyName("createdAtUtc")]
     public DateTimeOffset CreatedAtUtc { get; set; } = DateTimeOffset.UtcNow;
 
