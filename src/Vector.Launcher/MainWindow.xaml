@@ -2314,6 +2314,9 @@
 
                                     <TextBlock Text="ЛИЧНАЯ КОЛЛЕКЦИЯ" FontSize="9" FontWeight="Bold"
                                                Foreground="#A4A4A4" Margin="1,8,0,7" />
+                                    <TextBlock Text="Новая сборка создаёт отдельную папку mods. Закинь туда файлы модов и нажми «Обновить ZIP»."
+                                               FontSize="7" Foreground="#929292" Margin="1,0,0,8"
+                                               LineHeight="12.5" LineStackingStrategy="BlockLineHeight" />
                                     <TextBlock Text="Поиск по названию, автору или описанию" FontSize="7"
                                                Foreground="#929292" Margin="1,0,0,5" />
                                     <TextBox x:Name="ModpackSearchBox"
@@ -2330,19 +2333,24 @@
                                                 <Border Background="#191919" BorderBrush="#3B3B3B" BorderThickness="1"
                                                         CornerRadius="12" Padding="12" Margin="0,0,0,9">
                                                     <StackPanel>
-                                                        <Grid>
-                                                            <Grid.ColumnDefinitions>
-                                                                <ColumnDefinition Width="*" />
-                                                                <ColumnDefinition Width="Auto" />
-                                                            </Grid.ColumnDefinitions>
-                                                            <TextBlock Text="{Binding Name}" FontSize="9"
-                                                                       FontWeight="SemiBold" Foreground="#F3F3F3"
-                                                                       VerticalAlignment="Center" />
-                                                            <Button Grid.Column="1" Content="Изменить" Tag="{Binding}"
+                                                        <TextBlock Text="{Binding Name}" FontSize="9"
+                                                                   FontWeight="SemiBold" Foreground="#F3F3F3" />
+                                                        <WrapPanel Margin="0,8,0,0">
+                                                            <Button Content="Открыть папку" Tag="{Binding}"
                                                                     Style="{StaticResource DrawerSecondaryButtonStyle}"
-                                                                    MinHeight="30" Padding="9,4"
+                                                                    MinHeight="30" Padding="9,4" Margin="0,0,5,5"
+                                                                    IsEnabled="{Binding HasWorkspace}"
+                                                                    Click="OpenModpackWorkspace_Click" />
+                                                            <Button Content="Обновить ZIP" Tag="{Binding}"
+                                                                    Style="{StaticResource DrawerSecondaryButtonStyle}"
+                                                                    MinHeight="30" Padding="9,4" Margin="0,0,5,5"
+                                                                    IsEnabled="{Binding HasWorkspace}"
+                                                                    Click="RebuildModpackArchive_Click" />
+                                                            <Button Content="Изменить" Tag="{Binding}"
+                                                                    Style="{StaticResource DrawerSecondaryButtonStyle}"
+                                                                    MinHeight="30" Padding="9,4" Margin="0,0,0,5"
                                                                     Click="EditModpack_Click" />
-                                                        </Grid>
+                                                        </WrapPanel>
                                                         <TextBlock Text="{Binding DisplayCreator}"
                                                                    FontSize="7" Foreground="#AFAFAF"
                                                                    Margin="0,7,0,0" />
