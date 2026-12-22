@@ -855,9 +855,32 @@ public partial class MainWindow : Window
 
         var active = Color.FromRgb(64, 64, 64);
         var idle = Color.FromRgb(31, 31, 31);
-        ModpackCatalogTabButton.Background = new SolidColorBrush(showCatalog ? active : idle);
-        MyModpacksTabButton.Background = new SolidColorBrush(showCatalog ? idle : active);
-        CreateModpackTabButton.Background = new SolidColorBrush(idle);
+        AnimateBuildTabButton(ModpackCatalogTabButton, showCatalog ? active : idle);
+        AnimateBuildTabButton(MyModpacksTabButton, showCatalog ? idle : active);
+        AnimateBuildTabButton(CreateModpackTabButton, idle);
+    }
+
+    private static void AnimateBuildTabButton(Button button, Color targetColor)
+    {
+        var brush = button.Background is SolidColorBrush current
+            ? current.CloneCurrentValue()
+            : new SolidColorBrush(targetColor);
+        button.Background = brush;
+        brush.BeginAnimation(SolidColorBrush.ColorProperty, null);
+
+        var animation = new ColorAnimation(
+            brush.Color,
+            targetColor,
+            TimeSpan.FromMilliseconds(170d))
+        {
+            EasingFunction = new QuadraticEase { EasingMode = EasingMode.EaseOut },
+            FillBehavior = FillBehavior.Stop
+        };
+        animation.Completed += (_, _) => brush.Color = targetColor;
+        brush.BeginAnimation(
+            SolidColorBrush.ColorProperty,
+            animation,
+            HandoffBehavior.SnapshotAndReplace);
     }
 
     private async void ShowCommunityCatalog_Click(object sender, RoutedEventArgs e)
@@ -4627,9 +4650,9 @@ public partial class MainWindow : Window
 
         var active = Color.FromRgb(64, 64, 64);
         var idle = Color.FromRgb(31, 31, 31);
-        ModpackCatalogTabButton.Background = new SolidColorBrush(idle);
-        CreateModpackTabButton.Background = new SolidColorBrush(active);
-        MyModpacksTabButton.Background = new SolidColorBrush(idle);
+        AnimateBuildTabButton(ModpackCatalogTabButton, idle);
+        AnimateBuildTabButton(CreateModpackTabButton, active);
+        AnimateBuildTabButton(MyModpacksTabButton, idle);
 
         BuildsContentScrollViewer.UpdateLayout();
         QueueSmoothScrollTo(BuildsContentScrollViewer, 0d);
