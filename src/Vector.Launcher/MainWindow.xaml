@@ -2267,6 +2267,10 @@
                                             CornerRadius="14" Padding="13" Margin="0,0,0,11">
                                         <StackPanel>
                                             <Grid>
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="*" />
+                                                    <ColumnDefinition Width="Auto" />
+                                                </Grid.ColumnDefinitions>
                                                 <StackPanel>
                                                     <TextBlock Text="ПУБЛИЧНЫЙ КАТАЛОГ" FontSize="9"
                                                                Foreground="#EDEDED" />
@@ -2301,7 +2305,8 @@
                                                  BorderBrush="#4A4A4A" BorderThickness="1"
                                                  Padding="10,8" FontFamily="Segoe UI" FontSize="13"
                                                  CaretBrush="White"
-                                                 ToolTip="Название, описание или автор" />
+                                                 ToolTip="Название, описание или автор"
+                                                 KeyDown="CommunityCatalogSearchBox_KeyDown" />
                                         <Button Grid.Column="1" Content="Найти" Tag="NoMagnetic"
                                                 Style="{StaticResource DrawerSecondaryButtonStyle}"
                                                 MinHeight="38" Margin="7,0,0,0" Padding="11,4"
