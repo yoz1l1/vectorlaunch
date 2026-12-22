@@ -1,0 +1,7 @@
+# Supabase Edge Function settings for Vector community catalog
+
+[functions.modpack-publish]
+verify_jwt = true
+
+[functions.modpack-download]
+verify_jwt = false
