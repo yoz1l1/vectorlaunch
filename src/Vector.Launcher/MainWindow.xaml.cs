@@ -41,6 +41,7 @@ public partial class MainWindow : Window
     private readonly ObservableCollection<LocalModpack> _visibleModpacks = [];
     private readonly ObservableCollection<PublicModpack> _communityModpacks = [];
     private PublicModpack? _selectedCommunityModpack;
+    private double _communityCatalogScrollOffset;
     private LocalModpack? _editingBuild;
     private string _buildEditorMode = "Create";
     private bool _buildEditorReturnToCatalog;
@@ -304,16 +305,21 @@ public partial class MainWindow : Window
 
     private void DrawerScrollViewer_PreviewMouseWheel(object sender, MouseWheelEventArgs e)
     {
-        if (sender is not ScrollViewer scrollViewer || scrollViewer.ScrollableHeight <= 0d)
+        if (sender is not ScrollViewer parentViewer)
             return;
 
+        var targetViewer = parentViewer;
         if (e.OriginalSource is DependencyObject source)
         {
             var current = source;
-            while (current is not null && !ReferenceEquals(current, scrollViewer))
+            while (current is not null && !ReferenceEquals(current, parentViewer))
             {
-                if (current is ScrollViewer)
-                    return;
+                if (current is ScrollViewer nestedViewer &&
+                    CanScrollInWheelDirection(nestedViewer, e.Delta))
+                {
+                    targetViewer = nestedViewer;
+                    break;
+                }
 
                 current = current is Visual
                     ? VisualTreeHelper.GetParent(current)
@@ -321,16 +327,64 @@ public partial class MainWindow : Window
             }
         }
 
-        var currentTarget = _smoothScrollTargets.TryGetValue(scrollViewer, out var pending)
-            ? pending
-            : scrollViewer.VerticalOffset;
-        var target = Math.Clamp(currentTarget - e.Delta * 0.65d, 0d, scrollViewer.ScrollableHeight);
-        if (Math.Abs(target - currentTarget) < 0.1d)
+        if (!QueueSmoothScroll(targetViewer, e.Delta))
             return;
 
-        _smoothScrollTargets[scrollViewer] = target;
         e.Handled = true;
+    }
 
+    private bool CanScrollInWheelDirection(ScrollViewer viewer, int wheelDelta)
+    {
+        if (!viewer.IsLoaded || viewer.ScrollableHeight <= 0.5d)
+            return false;
+
+        var offset = _smoothScrollTargets.TryGetValue(viewer, out var pending)
+            ? pending
+            : viewer.VerticalOffset;
+
+        return wheelDelta > 0
+            ? offset > 0.5d
+            : offset < viewer.ScrollableHeight - 0.5d;
+    }
+
+    private bool QueueSmoothScroll(ScrollViewer viewer, int wheelDelta, double pixelsPerLine = 26d)
+    {
+        if (wheelDelta == 0 || !viewer.IsLoaded || viewer.ScrollableHeight <= 0.5d)
+            return false;
+
+        var lines = Math.Max(1, SystemParameters.WheelScrollLines);
+        var currentTarget = _smoothScrollTargets.TryGetValue(viewer, out var pending)
+            ? pending
+            : viewer.VerticalOffset;
+        var distance = wheelDelta / 120d * lines * pixelsPerLine;
+        var target = Math.Clamp(currentTarget - distance, 0d, viewer.ScrollableHeight);
+        if (Math.Abs(target - currentTarget) < 0.25d)
+            return false;
+
+        _smoothScrollTargets[viewer] = target;
+        StartSmoothScrollRendering();
+        return true;
+    }
+
+    private bool QueueSmoothScrollTo(ScrollViewer viewer, double target)
+    {
+        if (!viewer.IsLoaded || viewer.ScrollableHeight <= 0.5d)
+            return false;
+
+        target = Math.Clamp(target, 0d, viewer.ScrollableHeight);
+        var currentTarget = _smoothScrollTargets.TryGetValue(viewer, out var pending)
+            ? pending
+            : viewer.VerticalOffset;
+        if (Math.Abs(target - currentTarget) < 0.25d)
+            return false;
+
+        _smoothScrollTargets[viewer] = target;
+        StartSmoothScrollRendering();
+        return true;
+    }
+
+    private void StartSmoothScrollRendering()
+    {
         if (_smoothScrollSubscribed)
             return;
 
@@ -352,7 +406,9 @@ public partial class MainWindow : Window
                 1d / 30d);
         _smoothScrollLastRenderingTime = renderingTime;
 
-        var blend = 1d - Math.Exp(-deltaSeconds * 10.5d);
+        // Frame-rate independent ease-out: wheel input updates the destination,
+        // while the viewport glides toward it without abrupt per-notch jumps.
+        var blend = 1d - Math.Exp(-deltaSeconds * 12d);
         List<ScrollViewer>? completed = null;
 
         foreach (var pair in _smoothScrollTargets)
@@ -366,12 +422,12 @@ public partial class MainWindow : Window
 
             var target = Math.Clamp(pair.Value, 0d, viewer.ScrollableHeight);
             var distance = target - viewer.VerticalOffset;
-            var nextOffset = Math.Abs(distance) < 0.55d
+            var nextOffset = Math.Abs(distance) < 0.65d
                 ? target
                 : viewer.VerticalOffset + distance * blend;
 
             viewer.ScrollToVerticalOffset(nextOffset);
-            if (Math.Abs(target - nextOffset) < 0.55d)
+            if (Math.Abs(target - nextOffset) < 0.65d)
             {
                 viewer.ScrollToVerticalOffset(target);
                 (completed ??= []).Add(viewer);
@@ -390,6 +446,128 @@ public partial class MainWindow : Window
             _smoothScrollSubscribed = false;
             _smoothScrollLastRenderingTime = TimeSpan.Zero;
         }
+    }
+
+    private void BuildsContentScrollViewer_PreviewKeyDown(object sender, KeyEventArgs e)
+    {
+        if (sender is not ScrollViewer viewer ||
+            Keyboard.FocusedElement is TextBoxBase or ComboBox or PasswordBox)
+        {
+            return;
+        }
+
+        var currentTarget = _smoothScrollTargets.TryGetValue(viewer, out var pending)
+            ? pending
+            : viewer.VerticalOffset;
+        var page = Math.Max(120d, viewer.ViewportHeight * 0.82d);
+        var target = e.Key switch
+        {
+            Key.PageDown => currentTarget + page,
+            Key.PageUp => currentTarget - page,
+            Key.Home => 0d,
+            Key.End => viewer.ScrollableHeight,
+            Key.Down => currentTarget + 44d,
+            Key.Up => currentTarget - 44d,
+            _ => double.NaN
+        };
+
+        if (double.IsNaN(target) || !QueueSmoothScrollTo(viewer, target))
+            return;
+
+        e.Handled = true;
+    }
+
+    private void AnimateBuildSection(FrameworkElement element, double offset = 12d, int durationMs = 230)
+    {
+        element.BeginAnimation(UIElement.OpacityProperty, null);
+        element.Opacity = 0d;
+
+        var transform = element.RenderTransform as TranslateTransform ?? new TranslateTransform();
+        element.RenderTransform = transform;
+        transform.BeginAnimation(TranslateTransform.YProperty, null);
+        transform.Y = offset;
+
+        var fade = new DoubleAnimation(0d, 1d, TimeSpan.FromMilliseconds(durationMs))
+        {
+            EasingFunction = new QuadraticEase { EasingMode = EasingMode.EaseOut },
+            FillBehavior = FillBehavior.Stop
+        };
+        fade.Completed += (_, _) =>
+        {
+            if (element.IsLoaded)
+                element.Opacity = 1d;
+        };
+
+        var slide = new DoubleAnimation(offset, 0d, TimeSpan.FromMilliseconds(durationMs + 45))
+        {
+            EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut },
+            FillBehavior = FillBehavior.Stop
+        };
+        slide.Completed += (_, _) =>
+        {
+            if (element.IsLoaded)
+                transform.Y = 0d;
+        };
+
+        element.BeginAnimation(UIElement.OpacityProperty, fade, HandoffBehavior.SnapshotAndReplace);
+        transform.BeginAnimation(TranslateTransform.YProperty, slide, HandoffBehavior.SnapshotAndReplace);
+    }
+
+    private int _communityCardAnimationIndex;
+    private int _localCardAnimationIndex;
+
+    private void BuildCard_Loaded(object sender, RoutedEventArgs e)
+    {
+        if (sender is not FrameworkElement card || card.Tag is bool alreadyAnimated && alreadyAnimated)
+            return;
+
+        card.Tag = true;
+        var index = card.DataContext switch
+        {
+            PublicModpack => _communityCardAnimationIndex++,
+            LocalModpack => _localCardAnimationIndex++,
+            _ => 0
+        };
+        var transform = card.RenderTransform as TranslateTransform ?? new TranslateTransform();
+        card.RenderTransform = transform;
+        transform.BeginAnimation(TranslateTransform.YProperty, null);
+
+        if (index >= 12)
+        {
+            card.Opacity = 1d;
+            transform.Y = 0d;
+            return;
+        }
+
+        card.Opacity = 0d;
+        transform.Y = 10d;
+        var delay = TimeSpan.FromMilliseconds(index * 22d);
+        var fade = new DoubleAnimation(0d, 1d, TimeSpan.FromMilliseconds(190d))
+        {
+            BeginTime = delay,
+            EasingFunction = new QuadraticEase { EasingMode = EasingMode.EaseOut },
+            FillBehavior = FillBehavior.Stop
+        };
+        fade.Completed += (_, _) =>
+        {
+            if (card.IsLoaded)
+                card.Opacity = 1d;
+        };
+
+        var slide = new DoubleAnimation(10d, 0d, TimeSpan.FromMilliseconds(240d))
+        {
+            BeginTime = delay,
+            EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut },
+            FillBehavior = FillBehavior.Stop
+        };
+        slide.Completed += (_, _) =>
+        {
+            if (card.IsLoaded)
+                transform.Y = 0d;
+        };
+
+        card.BeginAnimation(UIElement.OpacityProperty, fade, HandoffBehavior.SnapshotAndReplace);
+        transform.BeginAnimation(TranslateTransform.YProperty, slide, HandoffBehavior.SnapshotAndReplace);
     }
 
     private async Task LoadSettingsAsync()
@@ -503,6 +681,7 @@ public partial class MainWindow : Window
         try
         {
             var packs = await _modpackService.GetAllAsync();
+            _localCardAnimationIndex = 0;
             _localModpacks.Clear();
 
             foreach (var pack in packs)
@@ -537,6 +716,7 @@ public partial class MainWindow : Window
         try
         {
             var packs = await _communityService.SearchPublicModpacksAsync(CommunityCatalogSearchBox.Text);
+            _communityCardAnimationIndex = 0;
             _communityModpacks.Clear();
             foreach (var pack in packs)
                 _communityModpacks.Add(pack);
@@ -589,6 +769,7 @@ public partial class MainWindow : Window
         if (sender is not Button button || button.Tag is not PublicModpack pack)
             return;
 
+        _communityCatalogScrollOffset = BuildsContentScrollViewer.VerticalOffset;
         _selectedCommunityModpack = pack;
         CommunityDetailNameText.Text = pack.Name;
         CommunityDetailCreatorText.Text = pack.DisplayCreator;
@@ -603,7 +784,9 @@ public partial class MainWindow : Window
 
         CommunityCatalogListPanel.Visibility = Visibility.Collapsed;
         CommunityModpackDetailPanel.Visibility = Visibility.Visible;
-        CommunityModpackDetailPanel.BringIntoView();
+        BuildsContentScrollViewer.UpdateLayout();
+        QueueSmoothScrollTo(BuildsContentScrollViewer, 0d);
+        AnimateBuildSection(CommunityModpackDetailPanel, offset: 10d, durationMs: 210);
     }
 
     private void BackFromCommunityModpackDetails_Click(object sender, RoutedEventArgs e)
@@ -611,6 +794,9 @@ public partial class MainWindow : Window
         _selectedCommunityModpack = null;
         CommunityModpackDetailPanel.Visibility = Visibility.Collapsed;
         CommunityCatalogListPanel.Visibility = Visibility.Visible;
+        BuildsContentScrollViewer.UpdateLayout();
+        QueueSmoothScrollTo(BuildsContentScrollViewer, _communityCatalogScrollOffset);
+        AnimateBuildSection(CommunityCatalogListPanel, offset: 8d, durationMs: 190);
     }
 
     private void OpenSelectedCommunityModpack_Click(object sender, RoutedEventArgs e)
@@ -662,11 +848,39 @@ public partial class MainWindow : Window
         CommunityModpackDetailPanel.Visibility = Visibility.Collapsed;
         CommunityCatalogListPanel.Visibility = Visibility.Visible;
 
+        BuildsContentScrollViewer.UpdateLayout();
+        QueueSmoothScrollTo(BuildsContentScrollViewer, 0d);
+        AnimateBuildSection(showCatalog ? CommunityCatalogPanel : MyModpacksPanel,
+            offset: 10d, durationMs: 220);
+
         var active = Color.FromRgb(64, 64, 64);
         var idle = Color.FromRgb(31, 31, 31);
-        ModpackCatalogTabButton.Background = new SolidColorBrush(showCatalog ? active : idle);
-        MyModpacksTabButton.Background = new SolidColorBrush(showCatalog ? idle : active);
-        CreateModpackTabButton.Background = new SolidColorBrush(idle);
+        AnimateBuildTabButton(ModpackCatalogTabButton, showCatalog ? active : idle);
+        AnimateBuildTabButton(MyModpacksTabButton, showCatalog ? idle : active);
+        AnimateBuildTabButton(CreateModpackTabButton, idle);
+    }
+
+    private static void AnimateBuildTabButton(Button button, Color targetColor)
+    {
+        var brush = button.Background is SolidColorBrush current
+            ? current.CloneCurrentValue()
+            : new SolidColorBrush(targetColor);
+        button.Background = brush;
+        brush.BeginAnimation(SolidColorBrush.ColorProperty, null);
+
+        var animation = new ColorAnimation(
+            brush.Color,
+            targetColor,
+            TimeSpan.FromMilliseconds(170d))
+        {
+            EasingFunction = new QuadraticEase { EasingMode = EasingMode.EaseOut },
+            FillBehavior = FillBehavior.Stop
+        };
+        animation.Completed += (_, _) => brush.Color = targetColor;
+        brush.BeginAnimation(
+            SolidColorBrush.ColorProperty,
+            animation,
+            HandoffBehavior.SnapshotAndReplace);
     }
 
     private async void ShowCommunityCatalog_Click(object sender, RoutedEventArgs e)
@@ -4282,12 +4496,9 @@ public partial class MainWindow : Window
     private void QuickModpackList_PreviewMouseWheel(object sender, MouseWheelEventArgs e)
     {
         var viewer = FindVisualChild<ScrollViewer>(QuickModpackList);
-        if (viewer is null)
+        if (viewer is null || !QueueSmoothScroll(viewer, e.Delta, pixelsPerLine: 30d))
             return;
 
-        var lines = Math.Max(1, SystemParameters.WheelScrollLines);
-        var delta = (e.Delta / 120d) * lines * 42d;
-        viewer.ScrollToVerticalOffset(viewer.VerticalOffset - delta);
         e.Handled = true;
     }
 
@@ -4439,11 +4650,13 @@ public partial class MainWindow : Window
 
         var active = Color.FromRgb(64, 64, 64);
         var idle = Color.FromRgb(31, 31, 31);
-        ModpackCatalogTabButton.Background = new SolidColorBrush(idle);
-        CreateModpackTabButton.Background = new SolidColorBrush(active);
-        MyModpacksTabButton.Background = new SolidColorBrush(idle);
+        AnimateBuildTabButton(ModpackCatalogTabButton, idle);
+        AnimateBuildTabButton(CreateModpackTabButton, active);
+        AnimateBuildTabButton(MyModpacksTabButton, idle);
 
-        BuildEditorPanel.BringIntoView();
+        BuildsContentScrollViewer.UpdateLayout();
+        QueueSmoothScrollTo(BuildsContentScrollViewer, 0d);
+        AnimateBuildSection(BuildEditorPanel, offset: 12d, durationMs: 240);
         BuildEditorNameBox.Focus();
     }
 
