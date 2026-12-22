@@ -39,7 +39,14 @@ public sealed class SupabaseCommunityService : IDisposable
     private VectorIdSession? _session;
     private string _currentNickname = string.Empty;
 
-    public bool IsConfigured => _configuration.IsValid;
+    public bool IsConfigured
+    {
+        get
+        {
+            _configuration = LoadConfiguration();
+            return _configuration.IsValid;
+        }
+    }
     public bool IsSignedIn => _session is not null;
     public string CurrentNickname => _currentNickname;
     public string CurrentEmail => _session?.Email ?? string.Empty;
@@ -66,6 +73,9 @@ public sealed class SupabaseCommunityService : IDisposable
 
         try
         {
+            if (await LoadSessionAsync(cancellationToken) is null)
+                return false;
+
             await GetValidSessionAsync(cancellationToken);
             _currentNickname = await EnsureProfileAsync(fallbackNickname, cancellationToken);
             return true;
@@ -262,6 +272,35 @@ public sealed class SupabaseCommunityService : IDisposable
             // No client-side code can promote it to public; that transition is server-controlled.
             throw;
         }
+    }
+
+
+    public async Task UpdatePublishedMetadataAsync(
+        LocalModpack localPack,
+        CancellationToken cancellationToken = default)
+    {
+        EnsureConfigured();
+        ArgumentNullException.ThrowIfNull(localPack);
+        if (!localPack.IsPublic || !Guid.TryParse(localPack.RemoteId, out var remoteId))
+            throw new InvalidOperationException("У сборки нет опубликованной записи в каталоге.");
+
+        var session = await GetValidSessionAsync(cancellationToken);
+        var uri = new Uri(
+            RestUri("modpacks") +
+            $"?id=eq.{remoteId:D}&owner_id=eq.{session.UserId:D}");
+
+        using var request = new HttpRequestMessage(HttpMethod.Patch, uri)
+        {
+            Content = JsonContent.Create(new
+            {
+                name = localPack.Name,
+                description = localPack.Description,
+                updated_at = DateTimeOffset.UtcNow
+            })
+        };
+        AddAuthenticatedHeaders(request, session.AccessToken);
+        request.Headers.TryAddWithoutValidation("Prefer", "return=minimal");
+        await SendWithoutResponseAsync(request, cancellationToken);
     }
 
     public async Task<string> DownloadPublicArchiveAsync(
@@ -472,7 +511,7 @@ public sealed class SupabaseCommunityService : IDisposable
             response.AccessToken,
             response.RefreshToken,
             expiresAt,
-            response.User!.Id,
+            response.User!.Id!.Value,
             response.User.Email ?? string.Empty);
     }
 
