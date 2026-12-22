@@ -4362,43 +4362,208 @@ public partial class MainWindow : Window
         return nickname.Length > 25 ? nickname[..25] : nickname;
     }
 
-    private async void CreateModpack_Click(object sender, RoutedEventArgs e)
+    private void CreateModpack_Click(object sender, RoutedEventArgs e)
     {
-        var editor = new ModpackEditorDialog("Создать сборку", string.Empty, string.Empty)
+        OpenBuildEditor("Create", null);
+    }
+
+    private void OpenBuildEditor(string mode, LocalModpack? pack)
+    {
+        _buildEditorMode = mode;
+        _editingBuild = pack;
+        _buildEditorReturnToCatalog = false;
+
+        CommunityCatalogPanel.Visibility = Visibility.Collapsed;
+        MyModpacksPanel.Visibility = Visibility.Collapsed;
+        BuildEditorPanel.Visibility = Visibility.Visible;
+
+        var title = mode switch
         {
-            Owner = this
+            "Create" => "Создать сборку",
+            "Publish" => "Опубликовать сборку",
+            _ => pack?.IsPublishedToCommunity == true ? "Изменить публикацию" : "Изменить сборку"
         };
-        if (editor.ShowDialog() != true)
+
+        BuildEditorTitleText.Text = title;
+        BuildEditorAuthorText.Text = "Автор каталога: " + GetModpackCreatorNicknameSnapshot();
+        BuildEditorNameBox.Text = pack?.Name ?? string.Empty;
+        BuildEditorDescriptionBox.Text = pack?.Description ?? string.Empty;
+        BuildEditorMinecraftVersionBox.Text = pack?.MinecraftVersion ?? "1.20.1";
+        BuildEditorLoaderComboBox.SelectedValue = pack?.Loader ?? "Forge";
+        BuildEditorDriveUrlBox.Text = pack?.CommunityDriveUrl ?? string.Empty;
+        BuildEditorStatusText.Text = string.Empty;
+        BuildEditorStatusText.Visibility = Visibility.Collapsed;
+        BuildEditorSaveButton.Content = mode == "Create"
+            ? "Создать сборку"
+            : pack?.IsPublishedToCommunity == true
+                ? "Сохранить публикацию"
+                : "Сохранить сборку";
+
+        var active = Color.FromRgb(64, 64, 64);
+        var idle = Color.FromRgb(31, 31, 31);
+        ModpackCatalogTabButton.Background = new SolidColorBrush(idle);
+        CreateModpackTabButton.Background = new SolidColorBrush(active);
+        MyModpacksTabButton.Background = new SolidColorBrush(idle);
+
+        BuildEditorPanel.BringIntoView();
+        BuildEditorNameBox.Focus();
+    }
+
+    private void CancelBuildEditor_Click(object sender, RoutedEventArgs e)
+    {
+        SetModpackLibraryTab(_buildEditorReturnToCatalog);
+    }
+
+    private async void SaveBuildEditor_Click(object sender, RoutedEventArgs e)
+    {
+        var name = BuildEditorNameBox.Text.Trim();
+        var description = BuildEditorDescriptionBox.Text.Trim();
+        var minecraftVersion = BuildEditorMinecraftVersionBox.Text.Trim();
+        var loader = BuildEditorLoaderComboBox.SelectedValue?.ToString() ?? string.Empty;
+        var driveUrl = BuildEditorDriveUrlBox.Text.Trim();
+
+        if (name.Length is < 3 or > 48 || description.Length > 1200 ||
+            minecraftVersion.Length is < 2 or > 32)
+        {
+            BuildEditorStatusText.Text = "Проверь название, описание и версию Minecraft.";
+            BuildEditorStatusText.Visibility = Visibility.Visible;
             return;
+        }
+
+        if (loader is not ("Vanilla" or "Forge" or "Fabric" or "NeoForge" or "Quilt" or "Other"))
+        {
+            BuildEditorStatusText.Text = "Выбери поддерживаемый загрузчик.";
+            BuildEditorStatusText.Visibility = Visibility.Visible;
+            return;
+        }
+
+        string normalizedDriveUrl = string.Empty;
+        if (!string.IsNullOrWhiteSpace(driveUrl) &&
+            !SupabaseCommunityService.TryNormalizeGoogleDriveUrl(
+                driveUrl, out normalizedDriveUrl, out var linkError))
+        {
+            BuildEditorStatusText.Text = linkError;
+            BuildEditorStatusText.Visibility = Visibility.Visible;
+            return;
+        }
+
+        BuildEditorSaveButton.IsEnabled = false;
+        BuildEditorStatusText.Text = "Сохраняю сборку…";
+        BuildEditorStatusText.Visibility = Visibility.Visible;
+        var createdNewPack = false;
 
         try
         {
-            var pack = await _modpackService.CreateWorkspaceAsync(
-                editor.PackName,
-                editor.PackDescription,
-                GetModpackCreatorNicknameSnapshot());
-
-            _localModpacks.Insert(0, pack);
-            RefreshVisibleModpacks();
-            QuickModpackEmptyText.Visibility = Visibility.Collapsed;
-            UpdateQuickModpackSelectionDisplay();
-            SetModpackLibraryTab(showCatalog: false);
-
-            var workspace = _modpackService.GetWorkspaceDirectory(pack);
-            if (workspace is not null)
+            var pack = _editingBuild;
+            if (_buildEditorMode == "Create")
             {
-                Process.Start(new ProcessStartInfo
-                {
-                    FileName = workspace,
-                    UseShellExecute = true
-                });
+                pack = await _modpackService.CreateWorkspaceAsync(
+                    name,
+                    description,
+                    GetModpackCreatorNicknameSnapshot());
+
+                _localModpacks.Insert(0, pack);
+                createdNewPack = true;
             }
 
-            SetStatus($"Папка сборки «{pack.Name}» создана. Добавь моды и нажми «Обновить ZIP».");
+            if (pack is null)
+                throw new InvalidOperationException("Не удалось определить локальную сборку.");
+
+            pack.Name = name;
+            pack.Description = description;
+            pack.MinecraftVersion = minecraftVersion;
+            pack.Loader = loader;
+
+            if (!string.IsNullOrWhiteSpace(normalizedDriveUrl))
+            {
+                var creator = GetModpackCreatorNicknameSnapshot();
+                var modsList = _modpackService.GetModList(pack);
+                if (pack.IsPublishedToCommunity)
+                {
+                    if (string.IsNullOrWhiteSpace(pack.CommunityEditTokenProtected))
+                        throw new InvalidOperationException(
+                            "Ключ владельца этой публикации не найден. Изменять её с этого компьютера нельзя.");
+
+                    var ownerToken = SupabaseCommunityService.UnprotectOwnerToken(
+                        pack.CommunityEditTokenProtected);
+
+                    await _communityService.UpdateCommunityModpackAsync(
+                        pack.CommunityPublicationId,
+                        name,
+                        creator,
+                        description,
+                        minecraftVersion,
+                        loader,
+                        normalizedDriveUrl,
+                        modsList,
+                        ownerToken);
+                }
+                else
+                {
+                    var ownerToken = SupabaseCommunityService.CreateOwnerToken();
+                    var publicationId = await _communityService.SubmitCommunityModpackAsync(
+                        name,
+                        creator,
+                        description,
+                        minecraftVersion,
+                        loader,
+                        normalizedDriveUrl,
+                        modsList,
+                        ownerToken);
+
+                    pack.CommunityPublicationId = publicationId;
+                    pack.CommunityEditTokenProtected =
+                        SupabaseCommunityService.ProtectOwnerToken(ownerToken);
+                }
+
+                pack.CommunityDriveUrl = normalizedDriveUrl;
+                pack.CreatedByNicknameSnapshot = creator;
+            }
+            else if (pack.IsPublishedToCommunity)
+            {
+                throw new InvalidDataException(
+                    "Для опубликованной сборки нужна действующая ссылка Google Drive.");
+            }
+
+            await _modpackService.UpdateMetadataAsync(pack);
+            _editingBuild = pack;
+
+            RefreshVisibleModpacks();
+            UpdateQuickModpackSelectionDisplay();
+            SetModpackLibraryTab(showCatalog: false);
+            CommunityCatalogSearchBox.Text = string.Empty;
+
+            if (pack.IsPublishedToCommunity)
+            {
+                await RefreshCommunityCatalogAsync();
+                SetStatus($"Сборка «{pack.Name}» опубликована и сохранена в каталоге.");
+            }
+            else
+            {
+                SetStatus($"Сборка «{pack.Name}» сохранена локально.");
+            }
+
+            if (createdNewPack)
+            {
+                var workspace = _modpackService.GetWorkspaceDirectory(pack);
+                if (workspace is not null)
+                {
+                    Process.Start(new ProcessStartInfo
+                    {
+                        FileName = workspace,
+                        UseShellExecute = true
+                    });
+                }
+            }
         }
         catch (Exception ex)
         {
-            ShowError("Не удалось создать папку сборки", ex);
+            BuildEditorStatusText.Text = ex.Message;
+            BuildEditorStatusText.Visibility = Visibility.Visible;
+        }
+        finally
+        {
+            BuildEditorSaveButton.IsEnabled = true;
         }
     }
 
@@ -4415,30 +4580,20 @@ public partial class MainWindow : Window
         if (fileDialog.ShowDialog(this) != true)
             return;
 
-        var editor = new ModpackEditorDialog(
-            "Импорт сборки",
-            Path.GetFileNameWithoutExtension(fileDialog.FileName),
-            string.Empty)
-        {
-            Owner = this
-        };
-        if (editor.ShowDialog() != true)
-            return;
-
         try
         {
             var pack = await _modpackService.ImportArchiveAsync(
                 fileDialog.FileName,
-                editor.PackName,
-                editor.PackDescription,
-                "Не указан");
+                Path.GetFileNameWithoutExtension(fileDialog.FileName),
+                string.Empty,
+                GetModpackCreatorNicknameSnapshot());
 
             _localModpacks.Insert(0, pack);
             RefreshVisibleModpacks();
             QuickModpackEmptyText.Visibility = Visibility.Collapsed;
             UpdateQuickModpackSelectionDisplay();
             SetModpackLibraryTab(showCatalog: false);
-            SetStatus($"Личная сборка «{pack.Name}» импортирована.");
+            SetStatus($"Сборка «{pack.Name}» импортирована в твою коллекцию.");
         }
         catch (Exception ex)
         {
