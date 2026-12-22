@@ -2264,39 +2264,100 @@
 
                                 <StackPanel x:Name="CommunityCatalogPanel">
                                     <Border Background="#1B1B1B" BorderBrush="#454545" BorderThickness="1"
-                                            CornerRadius="14" Padding="14">
+                                            CornerRadius="14" Padding="13" Margin="0,0,0,11">
                                         <StackPanel>
-                                            <Grid Margin="0,0,0,10">
+                                            <Grid>
                                                 <StackPanel>
                                                     <TextBlock Text="ПУБЛИЧНЫЙ КАТАЛОГ" FontSize="9"
                                                                Foreground="#EDEDED" />
                                                     <TextBlock Text="Сборки других игроков" FontSize="7.5"
                                                                Foreground="#A5A5A5" Margin="0,5,0,0" />
                                                 </StackPanel>
-                                                <Border HorizontalAlignment="Right" VerticalAlignment="Top"
-                                                        Background="#3A2C1B" BorderBrush="#80643B"
-                                                        BorderThickness="1" CornerRadius="8" Padding="7,4">
-                                                    <TextBlock Text="НЕ ПОДКЛЮЧЁН" FontSize="6.5"
-                                                               Foreground="#E8BE81" />
-                                                </Border>
+                                                <StackPanel Grid.Column="1" HorizontalAlignment="Right">
+                                                    <Button x:Name="VectorIdButton" Content="Войти / Vector ID"
+                                                            Tag="NoMagnetic" Style="{StaticResource DrawerSecondaryButtonStyle}"
+                                                            MinHeight="34" Padding="9,4"
+                                                            Click="VectorId_Click" />
+                                                    <Button x:Name="VectorIdSignOutButton" Content="Выйти"
+                                                            Tag="NoMagnetic" Style="{StaticResource DrawerSecondaryButtonStyle}"
+                                                            MinHeight="30" Padding="8,3" Margin="0,5,0,0"
+                                                            Visibility="Collapsed" Click="VectorIdSignOut_Click" />
+                                                </StackPanel>
                                             </Grid>
-                                            <TextBlock Text="Онлайн-каталог пока не подключён"
-                                                       FontSize="8.5" Foreground="#F1F1F1"
-                                                       Margin="0,4,0,5" />
-                                            <TextBlock Text="Здесь появятся публичные сборки игроков: название, описание автора, никнейм создателя, версия Minecraft и загрузчик. Поиск будет работать по названию и автору."
-                                                       FontSize="7.2" Foreground="#B8B8B8"
-                                                       LineHeight="13" LineStackingStrategy="BlockLineHeight" />
-                                            <Border Background="#242424" CornerRadius="9" Padding="10"
-                                                    Margin="0,13,0,0">
-                                                <TextBlock Text="Личные сборки не отправляются в сеть автоматически. Для публикации потребуется Vector ID и подтверждение действия владельцем."
-                                                           FontSize="7" Foreground="#D0D0D0"
-                                                           LineHeight="12.5" LineStackingStrategy="BlockLineHeight" />
-                                            </Border>
-                                            <Button Content="Открыть мои сборки" Tag="NoMagnetic"
-                                                    Style="{StaticResource DrawerPrimaryButtonStyle}"
-                                                    MinHeight="42" Margin="0,14,0,0"
-                                                    Click="ShowMyModpacks_Click" />
+                                            <TextBlock x:Name="VectorIdStatusText" Text="Проверка Vector ID…"
+                                                       FontSize="7" Foreground="#B9B9B9" Margin="0,9,0,0" />
                                         </StackPanel>
+                                    </Border>
+
+                                    <TextBlock Text="ПОИСК СБОРКИ" FontSize="8" Foreground="#A5A5A5"
+                                               Margin="1,3,0,6" />
+                                    <Grid Margin="0,0,0,10">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+                                        <TextBox x:Name="CommunityCatalogSearchBox"
+                                                 Background="#202020" Foreground="#F0F0F0"
+                                                 BorderBrush="#4A4A4A" BorderThickness="1"
+                                                 Padding="10,8" FontFamily="Segoe UI" FontSize="13"
+                                                 CaretBrush="White"
+                                                 ToolTip="Название, описание или автор" />
+                                        <Button Grid.Column="1" Content="Найти" Tag="NoMagnetic"
+                                                Style="{StaticResource DrawerSecondaryButtonStyle}"
+                                                MinHeight="38" Margin="7,0,0,0" Padding="11,4"
+                                                Click="RefreshCommunityCatalog_Click" />
+                                    </Grid>
+
+                                    <TextBlock x:Name="CommunityCatalogStatusText"
+                                               Text="Онлайн-каталог пока не настроен."
+                                               FontSize="7.2" Foreground="#D8B77F"
+                                               TextWrapping="Wrap" LineHeight="12.5"
+                                               LineStackingStrategy="BlockLineHeight"
+                                               Margin="2,4,2,8" Visibility="Collapsed" />
+
+                                    <ItemsControl x:Name="CommunityModpacksItems">
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate>
+                                                <Border Background="#191919" BorderBrush="#3B3B3B" BorderThickness="1"
+                                                        CornerRadius="12" Padding="12" Margin="0,0,0,9">
+                                                    <StackPanel>
+                                                        <TextBlock Text="{Binding Name}" FontSize="9"
+                                                                   FontWeight="SemiBold" Foreground="#F3F3F3" />
+                                                        <TextBlock Text="{Binding CreatorNickname, StringFormat=Автор: {0}}"
+                                                                   FontSize="7" Foreground="#B8B8B8"
+                                                                   Margin="0,7,0,0" />
+                                                        <TextBlock Text="{Binding Description}" FontSize="7.2"
+                                                                   Foreground="#D1D1D1" Margin="0,7,0,0"
+                                                                   LineHeight="13" LineStackingStrategy="BlockLineHeight" />
+                                                        <Grid Margin="0,9,0,0">
+                                                            <Grid.ColumnDefinitions>
+                                                                <ColumnDefinition Width="*" />
+                                                                <ColumnDefinition Width="Auto" />
+                                                            </Grid.ColumnDefinitions>
+                                                            <TextBlock Text="{Binding DisplayMeta}" FontSize="6.5"
+                                                                       Foreground="#929292" VerticalAlignment="Center" />
+                                                            <Button Grid.Column="1" Content="Скачать" Tag="{Binding}"
+                                                                    Style="{StaticResource DrawerPrimaryButtonStyle}"
+                                                                    MinHeight="34" Padding="10,4"
+                                                                    Click="DownloadCommunityModpack_Click" />
+                                                        </Grid>
+                                                    </StackPanel>
+                                                </Border>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+
+                                    <TextBlock x:Name="CommunityCatalogEmptyText"
+                                               Text="Публичных сборок пока нет. Попробуй изменить запрос."
+                                               FontSize="7.2" Foreground="#9B9B9B"
+                                               Margin="2,7,2,0" Visibility="Collapsed"
+                                               LineHeight="12.5" LineStackingStrategy="BlockLineHeight" />
+
+                                    <Border Background="#1B1B1B" BorderBrush="#3C3C3C" BorderThickness="1"
+                                            CornerRadius="10" Padding="10" Margin="0,12,0,0">
+                                        <TextBlock Text="Личные сборки не отправляются автоматически. Публикация выполняется только после отдельного подтверждения владельца."
+                                                   FontSize="7" Foreground="#BDBDBD"
+                                                   LineHeight="12.5" LineStackingStrategy="BlockLineHeight" />
                                     </Border>
                                 </StackPanel>
 
@@ -2348,8 +2409,12 @@
                                                                     Click="RebuildModpackArchive_Click" />
                                                             <Button Content="Изменить" Tag="{Binding}"
                                                                     Style="{StaticResource DrawerSecondaryButtonStyle}"
-                                                                    MinHeight="30" Padding="9,4" Margin="0,0,0,5"
+                                                                    MinHeight="30" Padding="9,4" Margin="0,0,5,5"
                                                                     Click="EditModpack_Click" />
+                                                            <Button Content="Опубликовать" Tag="{Binding}"
+                                                                    Style="{StaticResource DrawerPrimaryButtonStyle}"
+                                                                    MinHeight="30" Padding="9,4" Margin="0,0,0,5"
+                                                                    Click="PublishModpack_Click" />
                                                         </WrapPanel>
                                                         <TextBlock Text="{Binding DisplayCreator}"
                                                                    FontSize="7" Foreground="#AFAFAF"
