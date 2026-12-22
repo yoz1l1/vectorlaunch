@@ -42,6 +42,9 @@ public sealed class PublicModpack
             .Where(value => !string.IsNullOrWhiteSpace(value)));
 
     [JsonIgnore]
+    public string DisplayCreator => $"Автор: {CreatorNickname}";
+
+    [JsonIgnore]
     public string DisplayPublishedAt => PublishedAt?.ToLocalTime().ToString("dd.MM.yyyy")
         ?? "Дата не указана";
 }
