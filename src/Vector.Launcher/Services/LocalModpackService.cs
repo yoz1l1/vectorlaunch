@@ -36,8 +36,8 @@ public sealed class LocalModpackService
                 var pack = await JsonSerializer.DeserializeAsync<LocalModpack>(stream, JsonOptions, cancellationToken);
                 if (pack is not null && File.Exists(pack.ArchivePath))
                 {
-                    if (string.IsNullOrWhiteSpace(pack.CreatorNicknameSnapshot))
-                        pack.CreatorNicknameSnapshot = "Не указан";
+                    if (string.IsNullOrWhiteSpace(pack.CreatedByNicknameSnapshot))
+                        pack.CreatedByNicknameSnapshot = "Не указан";
                     if (pack.UpdatedAtUtc == default)
                         pack.UpdatedAtUtc = pack.CreatedAtUtc;
                     packs.Add(pack);
@@ -93,7 +93,7 @@ public sealed class LocalModpackService
                 Id = id,
                 Name = packName,
                 Description = packDescription,
-                CreatorNicknameSnapshot = creator,
+                CreatedByNicknameSnapshot = creator,
                 ArchivePath = archive,
                 CreatedAtUtc = now,
                 UpdatedAtUtc = now,
@@ -151,7 +151,7 @@ public sealed class LocalModpackService
                 Id = id,
                 Name = packName,
                 Description = packDescription,
-                CreatorNicknameSnapshot = creator,
+                CreatedByNicknameSnapshot = creator,
                 ArchivePath = destination,
                 CreatedAtUtc = now,
                 UpdatedAtUtc = now,
@@ -187,7 +187,7 @@ public sealed class LocalModpackService
 
         pack.Name = NormalizeName(pack.Name, pack.Name);
         pack.Description = NormalizeDescription(pack.Description);
-        pack.CreatorNicknameSnapshot = NormalizeNickname(pack.CreatorNicknameSnapshot);
+        pack.CreatedByNicknameSnapshot = NormalizeNickname(pack.CreatedByNicknameSnapshot);
         pack.UpdatedAtUtc = DateTimeOffset.UtcNow;
 
         var temporaryPath = metadataPath + ".tmp";
