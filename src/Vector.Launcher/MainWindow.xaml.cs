@@ -20,6 +20,7 @@ using System.Windows.Threading;
 using Microsoft.Win32;
 using Vector.Launcher.Models;
 using Vector.Launcher.Services;
+using Vector.Launcher.Dialogs;
 
 namespace Vector.Launcher;
 
@@ -37,6 +38,7 @@ public partial class MainWindow : Window
 
     private readonly ObservableCollection<MinecraftVersion> _releaseVersions = [];
     private readonly ObservableCollection<LocalModpack> _localModpacks = [];
+    private readonly ObservableCollection<LocalModpack> _visibleModpacks = [];
     private readonly Dictionary<FrameworkElement, MagneticButtonState> _magneticStates = [];
     private readonly HashSet<Button> _buttonAudioAttached = [];
     private readonly HashSet<MagneticButtonState> _movingMagneticStates = [];
@@ -231,8 +233,9 @@ public partial class MainWindow : Window
         }
 
         MainVersionCombo.ItemsSource = _releaseVersions;
-        ModpacksItems.ItemsSource = _localModpacks;
+        ModpacksItems.ItemsSource = _visibleModpacks;
         QuickModpackList.ItemsSource = _localModpacks;
+        SetModpackLibraryTab(showCatalog: true);
 
         Closed += (_, _) =>
         {
@@ -496,19 +499,60 @@ public partial class MainWindow : Window
             foreach (var pack in packs)
                 _localModpacks.Add(pack);
 
-            ModpacksEmptyText.Visibility = _localModpacks.Count == 0
-                ? Visibility.Visible
-                : Visibility.Collapsed;
+            RefreshVisibleModpacks();
             QuickModpackEmptyText.Visibility = _localModpacks.Count == 0
                 ? Visibility.Visible
                 : Visibility.Collapsed;
             UpdateQuickModpackSelectionDisplay();
-            }
+        }
         catch (Exception ex)
         {
             SetStatus("Не удалось обновить библиотеку сборок: " + ex.Message);
             StartupLog.Write("Не удалось обновить библиотеку сборок.", ex);
-            }
+        }
+    }
+
+    private void SetModpackLibraryTab(bool showCatalog)
+    {
+        CommunityCatalogPanel.Visibility = showCatalog ? Visibility.Visible : Visibility.Collapsed;
+        MyModpacksPanel.Visibility = showCatalog ? Visibility.Collapsed : Visibility.Visible;
+
+        ModpackCatalogTabButton.Background = new SolidColorBrush(
+            showCatalog ? Color.FromRgb(64, 64, 64) : Color.FromRgb(31, 31, 31));
+        MyModpacksTabButton.Background = new SolidColorBrush(
+            showCatalog ? Color.FromRgb(31, 31, 31) : Color.FromRgb(64, 64, 64));
+    }
+
+    private void ShowCommunityCatalog_Click(object sender, RoutedEventArgs e)
+        => SetModpackLibraryTab(showCatalog: true);
+
+    private void ShowMyModpacks_Click(object sender, RoutedEventArgs e)
+        => SetModpackLibraryTab(showCatalog: false);
+
+    private void ModpackSearchBox_TextChanged(object sender, TextChangedEventArgs e)
+        => RefreshVisibleModpacks();
+
+    private void RefreshVisibleModpacks()
+    {
+        var query = ModpackSearchBox?.Text?.Trim() ?? string.Empty;
+        var filtered = string.IsNullOrWhiteSpace(query)
+            ? _localModpacks.ToArray()
+            : _localModpacks.Where(pack =>
+                    pack.Name.Contains(query, StringComparison.OrdinalIgnoreCase) ||
+                    pack.Description.Contains(query, StringComparison.OrdinalIgnoreCase) ||
+                    pack.DisplayCreatorNickname.Contains(query, StringComparison.OrdinalIgnoreCase))
+                .ToArray();
+
+        _visibleModpacks.Clear();
+        foreach (var pack in filtered)
+            _visibleModpacks.Add(pack);
+
+        ModpacksEmptyText.Visibility = _localModpacks.Count == 0
+            ? Visibility.Visible
+            : Visibility.Collapsed;
+        ModpacksSearchEmptyText.Visibility = _localModpacks.Count > 0 && filtered.Length == 0
+            ? Visibility.Visible
+            : Visibility.Collapsed;
     }
 
     // Top navigation opens one focused panel at a time.
@@ -4161,25 +4205,51 @@ public partial class MainWindow : Window
         return Task.CompletedTask;
     }
 
+    private string GetModpackCreatorNicknameSnapshot()
+    {
+        var nickname = QuickNicknameBox.Text?.Trim();
+        if (string.IsNullOrWhiteSpace(nickname))
+            nickname = _draftPlayerNickname;
+        if (string.IsNullOrWhiteSpace(nickname))
+            nickname = _settings.PlayerNickname;
+        if (string.IsNullOrWhiteSpace(nickname))
+            return "Не указан";
+        return nickname.Length > 25 ? nickname[..25] : nickname;
+    }
+
     private async void CreateModpack_Click(object sender, RoutedEventArgs e)
     {
-        var dialog = new OpenFolderDialog
+        var folderDialog = new OpenFolderDialog
         {
-            Title = "Выбери папку с файлами сборки",
+            Title = "Выбери папку с модами и файлами сборки",
             Multiselect = false
         };
 
-        if (dialog.ShowDialog(this) != true)
+        if (folderDialog.ShowDialog(this) != true)
+            return;
+
+        var folderName = Path.GetFileName(Path.TrimEndingDirectorySeparator(folderDialog.FolderName));
+        var editor = new ModpackEditorDialog("Создать сборку", folderName, string.Empty)
+        {
+            Owner = this
+        };
+        if (editor.ShowDialog() != true)
             return;
 
         try
         {
-            var pack = await _modpackService.CreateFromFolderAsync(dialog.FolderName);
+            var pack = await _modpackService.CreateFromFolderAsync(
+                folderDialog.FolderName,
+                editor.PackName,
+                editor.PackDescription,
+                GetModpackCreatorNicknameSnapshot());
+
             _localModpacks.Insert(0, pack);
-            ModpacksEmptyText.Visibility = Visibility.Collapsed;
+            RefreshVisibleModpacks();
             QuickModpackEmptyText.Visibility = Visibility.Collapsed;
             UpdateQuickModpackSelectionDisplay();
-            SetStatus($"Архив сборки «{pack.Name}» создан.");
+            SetModpackLibraryTab(showCatalog: false);
+            SetStatus($"Личная сборка «{pack.Name}» сохранена.");
         }
         catch (Exception ex)
         {
@@ -4189,7 +4259,7 @@ public partial class MainWindow : Window
 
     private async void ImportModpack_Click(object sender, RoutedEventArgs e)
     {
-        var dialog = new OpenFileDialog
+        var fileDialog = new OpenFileDialog
         {
             Title = "Импортировать архив сборки",
             Filter = "ZIP-архивы (*.zip)|*.zip",
@@ -4197,21 +4267,64 @@ public partial class MainWindow : Window
             Multiselect = false
         };
 
-        if (dialog.ShowDialog(this) != true)
+        if (fileDialog.ShowDialog(this) != true)
+            return;
+
+        var editor = new ModpackEditorDialog(
+            "Импорт сборки",
+            Path.GetFileNameWithoutExtension(fileDialog.FileName),
+            string.Empty)
+        {
+            Owner = this
+        };
+        if (editor.ShowDialog() != true)
             return;
 
         try
         {
-            var pack = await _modpackService.ImportArchiveAsync(dialog.FileName);
+            var pack = await _modpackService.ImportArchiveAsync(
+                fileDialog.FileName,
+                editor.PackName,
+                editor.PackDescription,
+                GetModpackCreatorNicknameSnapshot());
+
             _localModpacks.Insert(0, pack);
-            ModpacksEmptyText.Visibility = Visibility.Collapsed;
+            RefreshVisibleModpacks();
             QuickModpackEmptyText.Visibility = Visibility.Collapsed;
             UpdateQuickModpackSelectionDisplay();
-            SetStatus($"Архив «{pack.Name}» импортирован.");
+            SetModpackLibraryTab(showCatalog: false);
+            SetStatus($"Личная сборка «{pack.Name}» импортирована.");
         }
         catch (Exception ex)
         {
             ShowError("Не удалось импортировать ZIP", ex);
+        }
+    }
+
+    private async void EditModpack_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is not Button button || button.Tag is not LocalModpack pack)
+            return;
+
+        var editor = new ModpackEditorDialog("Изменить сборку", pack.Name, pack.Description)
+        {
+            Owner = this
+        };
+        if (editor.ShowDialog() != true)
+            return;
+
+        try
+        {
+            pack.Name = editor.PackName;
+            pack.Description = editor.PackDescription;
+            await _modpackService.UpdateMetadataAsync(pack);
+            RefreshVisibleModpacks();
+            UpdateQuickModpackSelectionDisplay();
+            SetStatus($"Сборка «{pack.Name}» обновлена.");
+        }
+        catch (Exception ex)
+        {
+            ShowError("Не удалось сохранить изменения сборки", ex);
         }
     }
 
