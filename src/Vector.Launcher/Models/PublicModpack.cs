@@ -25,12 +25,22 @@ public sealed class PublicModpack
     [JsonPropertyName("drive_url")]
     public string DriveUrl { get; set; } = string.Empty;
 
+    [JsonPropertyName("mods_list")]
+    public string ModsList { get; set; } = string.Empty;
+
     [JsonPropertyName("created_at")]
     public DateTimeOffset? CreatedAt { get; set; }
 
     [JsonIgnore]
+    public IReadOnlyList<string> ModNames => (ModsList ?? string.Empty)
+        .Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+        .Where(value => !string.IsNullOrWhiteSpace(value))
+        .Take(100)
+        .ToArray();
+
+    [JsonIgnore]
     public string DisplayMeta => string.Join(" · ",
-        new[] { MinecraftVersion, Loader, "Google Drive" }
+        new[] { MinecraftVersion, Loader }
             .Where(value => !string.IsNullOrWhiteSpace(value)));
 
     [JsonIgnore]
