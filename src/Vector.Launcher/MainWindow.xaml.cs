@@ -763,8 +763,11 @@ public partial class MainWindow : Window
             showCatalog ? Color.FromRgb(31, 31, 31) : Color.FromRgb(64, 64, 64));
     }
 
-    private void ShowCommunityCatalog_Click(object sender, RoutedEventArgs e)
-        => SetModpackLibraryTab(showCatalog: true);
+    private async void ShowCommunityCatalog_Click(object sender, RoutedEventArgs e)
+    {
+        SetModpackLibraryTab(showCatalog: true);
+        await RefreshCommunityCatalogAsync();
+    }
 
     private void ShowMyModpacks_Click(object sender, RoutedEventArgs e)
         => SetModpackLibraryTab(showCatalog: false);
