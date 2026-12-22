@@ -4013,18 +4013,29 @@ public partial class MainWindow : Window
         QuickModpackPickerPanel.Opacity = 0d;
         QuickModpackPickerTransform.Y = 12d;
 
-        QuickModpackPickerPanel.BeginAnimation(
-            UIElement.OpacityProperty,
-            new DoubleAnimation(0d, 1d, TimeSpan.FromMilliseconds(340d))
-            {
-                EasingFunction = new QuinticEase { EasingMode = EasingMode.EaseOut }
-            });
-        QuickModpackPickerTransform.BeginAnimation(
-            TranslateTransform.YProperty,
-            new DoubleAnimation(12d, 0d, TimeSpan.FromMilliseconds(400d))
-            {
-                EasingFunction = new QuinticEase { EasingMode = EasingMode.EaseOut }
-            });
+        var fadeIn = new DoubleAnimation(0d, 1d, TimeSpan.FromMilliseconds(340d))
+        {
+            FillBehavior = FillBehavior.Stop,
+            EasingFunction = new QuinticEase { EasingMode = EasingMode.EaseOut }
+        };
+        fadeIn.Completed += (_, _) =>
+        {
+            if (!_quickModpackPickerClosing && QuickModpackPickerPanel.Visibility == Visibility.Visible)
+                QuickModpackPickerPanel.Opacity = 1d;
+        };
+        QuickModpackPickerPanel.BeginAnimation(UIElement.OpacityProperty, fadeIn);
+
+        var slideIn = new DoubleAnimation(12d, 0d, TimeSpan.FromMilliseconds(400d))
+        {
+            FillBehavior = FillBehavior.Stop,
+            EasingFunction = new QuinticEase { EasingMode = EasingMode.EaseOut }
+        };
+        slideIn.Completed += (_, _) =>
+        {
+            if (!_quickModpackPickerClosing && QuickModpackPickerPanel.Visibility == Visibility.Visible)
+                QuickModpackPickerTransform.Y = 0d;
+        };
+        QuickModpackPickerTransform.BeginAnimation(TranslateTransform.YProperty, slideIn);
     }
 
     private void CloseQuickModpackPicker()
@@ -4035,10 +4046,12 @@ public partial class MainWindow : Window
         _quickModpackPickerClosing = true;
         QuickModpackPickerPanel.IsHitTestVisible = false;
 
-        var fadeOut = new DoubleAnimation
+        var fadeOut = new DoubleAnimation(
+            QuickModpackPickerPanel.Opacity,
+            0d,
+            TimeSpan.FromMilliseconds(210d))
         {
-            To = 0d,
-            Duration = TimeSpan.FromMilliseconds(210d),
+            FillBehavior = FillBehavior.Stop,
             EasingFunction = new CubicEase { EasingMode = EasingMode.EaseIn }
         };
         fadeOut.Completed += (_, _) =>
