@@ -2580,7 +2580,7 @@
                                                                        FontSize="9" Foreground="#AFAFAF"
                                                                        VerticalAlignment="Center" />
                                                         </Grid>
-                                                        <TextBlock Text="{Binding IsPublishedToCommunity, StringFormat=Каталог: {0}}"
+                                                        <TextBlock Text="{Binding DisplayCommunityStatus}"
                                                                    FontSize="9" Foreground="#9CAFA3"
                                                                    Margin="0,6,0,0" />
                                                     </StackPanel>
