@@ -556,7 +556,15 @@ public partial class MainWindow : Window
     }
 
     private async void RefreshCommunityCatalog_Click(object sender, RoutedEventArgs e)
-        => await RefreshCommunityCatalogAsync();
+    {
+        if (MyModpacksPanel.Visibility == Visibility.Visible)
+        {
+            RefreshVisibleModpacks();
+            return;
+        }
+
+        await RefreshCommunityCatalogAsync();
+    }
 
     private async void CommunityCatalogSearchBox_KeyDown(object sender, KeyEventArgs e)
     {
