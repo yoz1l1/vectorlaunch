@@ -22,6 +22,9 @@ public sealed class LocalModpack
     [JsonPropertyName("archivePath")]
     public string ArchivePath { get; set; } = string.Empty;
 
+    [JsonPropertyName("workspacePath")]
+    public string WorkspacePath { get; set; } = string.Empty;
+
     [JsonPropertyName("createdAtUtc")]
     public DateTimeOffset CreatedAtUtc { get; set; } = DateTimeOffset.UtcNow;
 
@@ -43,6 +46,9 @@ public sealed class LocalModpack
 
     [JsonPropertyName("remoteId")]
     public string RemoteId { get; set; } = string.Empty;
+
+    [JsonIgnore]
+    public bool HasWorkspace => !string.IsNullOrWhiteSpace(WorkspacePath);
 
     [JsonIgnore]
     public string DisplayFileName => Path.GetFileName(ArchivePath);
