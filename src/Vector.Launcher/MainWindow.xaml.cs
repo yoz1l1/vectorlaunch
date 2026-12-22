@@ -4286,7 +4286,7 @@ public partial class MainWindow : Window
                 fileDialog.FileName,
                 editor.PackName,
                 editor.PackDescription,
-                GetModpackCreatorNicknameSnapshot());
+                "Не указан");
 
             _localModpacks.Insert(0, pack);
             RefreshVisibleModpacks();
