@@ -1,6 +1,10 @@
 # Vector community catalog (Supabase)
 
-This folder contains the hosted backend schema and Edge Function source. The desktop client is configured with only the project's public publishable key. Never put a Supabase secret or service-role key in Vector Launcher or this repository.
+This folder contains the hosted backend schema and Edge Function source. The desktop client bundles only the project's public publishable key and URL. Never put a Supabase secret or service-role key in Vector Launcher or this repository.
+
+## Current deployment status
+
+The schema and both catalog Edge Functions are deployed to the existing `boevaya-arena` Supabase project in `eu-central-1`, repurposed for Vector Catalog. The former game tables (`arena_profiles`, `arena_brawler_progress`, `arena_match_results`) and `arena_record_match` routine were removed after confirming the tables contained no rows. The old `arena-api` endpoint is retained as a retired stub returning HTTP 410; the available deployment integration does not expose a function-delete operation. Supabase-managed `auth`, `storage`, and `vault` schemas remain intact.
 
 ## Backend components
 
@@ -13,13 +17,13 @@ This folder contains the hosted backend schema and Edge Function source. The des
 
 ## Deployment checklist
 
-1. Use a dedicated Supabase project for Vector. Do not reuse an unrelated project without confirming it is the intended target.
+1. Choose the intended Supabase project and inventory existing app-specific objects before removing or repurposing them.
 2. Apply schema.sql to that project.
 3. Deploy modpack-publish with JWT verification enabled.
 4. Deploy modpack-download with JWT verification disabled. The function itself checks is_public = true before creating a signed URL.
 5. Run Supabase security checks and verify RLS on public tables and Storage.
 6. Keep email confirmation enabled. Configure a production SMTP provider before inviting users.
-7. Configure the desktop client at %AppData%\VectorLauncher\community-catalog.json with:
+7. The official launcher build bundles this deployment's public URL and publishable key. For another project, override them in `%AppData%\\VectorLauncher\\community-catalog.json` with:
 
     {
       "projectUrl": "https://YOUR_PROJECT_REF.supabase.co",

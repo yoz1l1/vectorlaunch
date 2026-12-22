@@ -17,6 +17,11 @@ namespace Vector.Launcher.Services;
 
 public sealed class SupabaseCommunityService : IDisposable
 {
+    // Public client configuration for the live Vector Catalog project.
+    // This is a publishable key, not a service-role or secret key.
+    private const string BundledProjectUrl = "https://feyxldpkwomajbykwysz.supabase.co";
+    private const string BundledPublishableKey = "sb_publishable_KFdxr5NbE9wHff_uITsv5w_Esa5X0jb";
+
     private static readonly JsonSerializerOptions JsonOptions = new()
     {
         PropertyNameCaseInsensitive = true,
@@ -744,14 +749,14 @@ public sealed class SupabaseCommunityService : IDisposable
             {
                 var json = File.ReadAllText(_configPath);
                 var config = JsonSerializer.Deserialize<CommunityCatalogConfiguration>(json, JsonOptions);
-                if (config is not null)
+                if (config?.IsValid == true)
                     return config;
             }
         }
         catch (IOException) { }
         catch (JsonException) { }
 
-        return new CommunityCatalogConfiguration(string.Empty, string.Empty);
+        return new CommunityCatalogConfiguration(BundledProjectUrl, BundledPublishableKey);
     }
 
     public void SaveConfiguration(string projectUrl, string publishableKey)
