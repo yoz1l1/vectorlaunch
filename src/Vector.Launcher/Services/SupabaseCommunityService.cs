@@ -740,6 +740,32 @@ public sealed class SupabaseCommunityService : IDisposable
         return new CommunityCatalogConfiguration(string.Empty, string.Empty);
     }
 
+    public void SaveConfiguration(string projectUrl, string publishableKey)
+    {
+        var normalizedUrl = (projectUrl ?? string.Empty).Trim().TrimEnd('/');
+        var normalizedKey = (publishableKey ?? string.Empty).Trim();
+        var configuration = new CommunityCatalogConfiguration(normalizedUrl, normalizedKey);
+        if (!configuration.IsValid)
+            throw new ArgumentException("Укажи HTTPS URL и публичный publishable key Supabase.");
+
+        var temporaryPath = _configPath + ".tmp";
+        try
+        {
+            var json = JsonSerializer.Serialize(configuration, new JsonSerializerOptions
+            {
+                WriteIndented = true
+            });
+            File.WriteAllText(temporaryPath, json, new UTF8Encoding(false));
+            File.Move(temporaryPath, _configPath, true);
+            _configuration = configuration;
+        }
+        finally
+        {
+            if (File.Exists(temporaryPath))
+                File.Delete(temporaryPath);
+        }
+    }
+
     private void EnsureConfigured()
     {
         _configuration = LoadConfiguration();
