@@ -295,7 +295,7 @@ public partial class MainWindow : Window
 
         _ = LoadVersionsAsync();
         _ = RefreshModpacksAsync();
-        _ = RefreshVectorIdStatusAsync();
+        _ = RefreshCommunityCatalogAsync();
     }
 
     private void DrawerScrollViewer_PreviewMouseWheel(object sender, MouseWheelEventArgs e)
@@ -517,137 +517,6 @@ public partial class MainWindow : Window
         }
     }
 
-    private async Task RefreshVectorIdStatusAsync()
-    {
-        if (!_communityService.IsConfigured)
-        {
-            VectorIdStatusText.Text = "Сервер каталога не настроен";
-            VectorIdButton.Content = "Настроить Vector ID";
-            VectorIdSignOutButton.Visibility = Visibility.Collapsed;
-            CommunityCatalogStatusText.Text =
-                $"Для подключения нужен проект Supabase. Конфигурация: {_communityService.ConfigurationPath}";
-            CommunityCatalogStatusText.Visibility = Visibility.Visible;
-            return;
-        }
-
-        try
-        {
-            var signedIn = await _communityService.TryRestoreSessionAsync(_settings.PlayerNickname);
-            if (signedIn)
-            {
-                VectorIdStatusText.Text = $"Vector ID: {_communityService.CurrentNickname}";
-                VectorIdButton.Content = "Аккаунт";
-                VectorIdSignOutButton.Visibility = Visibility.Visible;
-                CommunityCatalogStatusText.Visibility = Visibility.Collapsed;
-                await RefreshCommunityCatalogAsync();
-            }
-            else
-            {
-                VectorIdStatusText.Text = "Не выполнен вход";
-                VectorIdButton.Content = "Войти / Vector ID";
-                VectorIdSignOutButton.Visibility = Visibility.Collapsed;
-            }
-        }
-        catch (Exception ex)
-        {
-            VectorIdStatusText.Text = "Vector ID недоступен";
-            CommunityCatalogStatusText.Text = ex.Message;
-            CommunityCatalogStatusText.Visibility = Visibility.Visible;
-        }
-    }
-
-    private async void VectorId_Click(object sender, RoutedEventArgs e)
-    {
-        await EnsureVectorIdSignInAsync();
-    }
-
-    private async Task<bool> EnsureVectorIdSignInAsync()
-    {
-        if (_communityService.IsConfigured && !_communityService.IsSignedIn)
-            await RefreshVectorIdStatusAsync();
-
-        if (!_communityService.IsConfigured)
-        {
-            var configurationDialog = new SupabaseConfigurationDialog(string.Empty, string.Empty)
-            {
-                Owner = this
-            };
-            if (configurationDialog.ShowDialog() != true)
-                return false;
-
-            try
-            {
-                _communityService.SaveConfiguration(
-                    configurationDialog.ProjectUrl,
-                    configurationDialog.PublishableKey);
-            }
-            catch (Exception ex)
-            {
-                ShowError("Не удалось сохранить настройки каталога", ex);
-                return false;
-            }
-        }
-
-        if (_communityService.IsSignedIn)
-            return true;
-
-        var dialog = new VectorIdDialog(_settings.PlayerNickname) { Owner = this };
-        if (dialog.ShowDialog() != true)
-            return false;
-
-        try
-        {
-            if (dialog.IsRegistration)
-            {
-                var ready = await _communityService.SignUpAsync(
-                    dialog.Email,
-                    dialog.Password,
-                    dialog.Nickname);
-                if (!ready)
-                {
-                    MessageBox.Show(
-                        this,
-                        "Аккаунт создан. Подтверди адрес электронной почты по ссылке из письма, затем войди через Vector ID.",
-                        "Vector ID",
-                        MessageBoxButton.OK,
-                        MessageBoxImage.Information);
-                    return false;
-                }
-            }
-            else
-            {
-                await _communityService.SignInAsync(
-                    dialog.Email,
-                    dialog.Password,
-                    dialog.Nickname);
-            }
-
-            await RefreshVectorIdStatusAsync();
-            await RefreshCommunityCatalogAsync();
-            SetStatus($"Выполнен вход в Vector ID: {_communityService.CurrentNickname}.");
-            return _communityService.IsSignedIn;
-        }
-        catch (Exception ex)
-        {
-            ShowError("Не удалось выполнить вход в Vector ID", ex);
-            return false;
-        }
-    }
-
-    private async void VectorIdSignOut_Click(object sender, RoutedEventArgs e)
-    {
-        try
-        {
-            await _communityService.SignOutAsync();
-            await RefreshVectorIdStatusAsync();
-            SetStatus("Выход из Vector ID выполнен.");
-        }
-        catch (Exception ex)
-        {
-            ShowError("Не удалось выйти из Vector ID", ex);
-        }
-    }
-
     private async Task RefreshCommunityCatalogAsync()
     {
         if (!_communityService.IsConfigured)
@@ -718,55 +587,6 @@ public partial class MainWindow : Window
         catch (Exception ex)
         {
             ShowError("Не удалось скачать сборку", ex);
-        }
-        finally
-        {
-            button.IsEnabled = true;
-        }
-    }
-
-    private async void PublishModpack_Click(object sender, RoutedEventArgs e)
-    {
-        if (sender is not Button button || button.Tag is not LocalModpack pack)
-            return;
-
-        if (pack.IsPublic)
-        {
-            SetStatus($"Сборка «{pack.Name}» уже опубликована.");
-            return;
-        }
-
-        if (!_communityService.IsConfigured || !_communityService.IsSignedIn)
-        {
-            await RefreshVectorIdStatusAsync();
-            if (!_communityService.IsSignedIn && !await EnsureVectorIdSignInAsync())
-                return;
-        }
-
-        var consent = MessageBox.Show(
-            this,
-            $"Опубликовать «{pack.Name}»?\n\nВ общий каталог будут отправлены ZIP-архив, название, описание, версия Minecraft и твой публичный ник Vector ID. После публикации сборка станет доступна другим пользователям.",
-            "Подтверждение публикации",
-            MessageBoxButton.YesNo,
-            MessageBoxImage.Question);
-        if (consent != MessageBoxResult.Yes)
-            return;
-
-        button.IsEnabled = false;
-        try
-        {
-            await _communityService.PublishAsync(
-                pack,
-                _settings.SelectedVersionId,
-                _settings.SelectedLoader);
-            await _modpackService.UpdateMetadataAsync(pack);
-            RefreshVisibleModpacks();
-            await RefreshCommunityCatalogAsync();
-            SetStatus($"Сборка «{pack.Name}» опубликована. Автор: {pack.PublishedByNicknameSnapshot}.");
-        }
-        catch (Exception ex)
-        {
-            ShowError("Не удалось опубликовать сборку", ex);
         }
         finally
         {
@@ -4626,15 +4446,9 @@ public partial class MainWindow : Window
         {
             pack.Name = editor.PackName;
             pack.Description = editor.PackDescription;
-            if (pack.IsPublic && !string.IsNullOrWhiteSpace(pack.RemoteId))
-            {
-                await _communityService.UpdatePublishedMetadataAsync(pack);
-            }
             await _modpackService.UpdateMetadataAsync(pack);
             RefreshVisibleModpacks();
             UpdateQuickModpackSelectionDisplay();
-            if (pack.IsPublic)
-                await RefreshCommunityCatalogAsync();
             SetStatus($"Сборка «{pack.Name}» обновлена.");
         }
         catch (Exception ex)
