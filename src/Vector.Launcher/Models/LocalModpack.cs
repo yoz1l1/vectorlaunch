@@ -45,6 +45,9 @@ public sealed class LocalModpack
     public bool IsPublishedToCommunity => !string.IsNullOrWhiteSpace(CommunityPublicationId)
         && !string.IsNullOrWhiteSpace(CommunityEditTokenProtected);
 
+    [JsonIgnore]
+    public string DisplayCommunityStatus => IsPublishedToCommunity ? "В КАТАЛОГЕ" : "ЛИЧНАЯ";
+
     [JsonPropertyName("createdAtUtc")]
     public DateTimeOffset CreatedAtUtc { get; set; } = DateTimeOffset.UtcNow;
 
