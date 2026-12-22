@@ -733,18 +733,7 @@ public partial class MainWindow : Window
             return;
         }
 
-        if (!_communityService.IsConfigured)
-        {
-            MessageBox.Show(
-                this,
-                $"Сервер каталога ещё не настроен. Конфигурация: {_communityService.ConfigurationPath}",
-                "Публикация сборки",
-                MessageBoxButton.OK,
-                MessageBoxImage.Information);
-            return;
-        }
-
-        if (!_communityService.IsSignedIn)
+        if (!_communityService.IsConfigured || !_communityService.IsSignedIn)
         {
             await RefreshVectorIdStatusAsync();
             if (!_communityService.IsSignedIn && !await EnsureVectorIdSignInAsync())
