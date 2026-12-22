@@ -2242,7 +2242,7 @@
                             <StackPanel Margin="7,12,10,20">
                                 <TextBlock Text="СБОРКИ СООБЩЕСТВА" FontSize="10" FontWeight="Bold"
                                            Foreground="#9A9A9A" />
-                                <TextBlock Text="Каталог игроков и твоя личная коллекция" FontSize="8.5"
+                                <TextBlock Text="Публичный каталог и локальные сборки" FontSize="8.5"
                                            FontWeight="SemiBold" Margin="0,3,0,12" />
 
                                 <Grid Margin="0,0,0,14">
@@ -2266,30 +2266,11 @@
                                     <Border Background="#1B1B1B" BorderBrush="#454545" BorderThickness="1"
                                             CornerRadius="14" Padding="13" Margin="0,0,0,11">
                                         <StackPanel>
-                                            <Grid>
-                                                <Grid.ColumnDefinitions>
-                                                    <ColumnDefinition Width="*" />
-                                                    <ColumnDefinition Width="Auto" />
-                                                </Grid.ColumnDefinitions>
-                                                <StackPanel>
-                                                    <TextBlock Text="ПУБЛИЧНЫЙ КАТАЛОГ" FontSize="9"
-                                                               Foreground="#EDEDED" />
-                                                    <TextBlock Text="Сборки других игроков" FontSize="7.5"
-                                                               Foreground="#A5A5A5" Margin="0,5,0,0" />
-                                                </StackPanel>
-                                                <StackPanel Grid.Column="1" HorizontalAlignment="Right">
-                                                    <Button x:Name="VectorIdButton" Content="Войти / Vector ID"
-                                                            Tag="NoMagnetic" Style="{StaticResource DrawerSecondaryButtonStyle}"
-                                                            MinHeight="34" Padding="9,4"
-                                                            Click="VectorId_Click" />
-                                                    <Button x:Name="VectorIdSignOutButton" Content="Выйти"
-                                                            Tag="NoMagnetic" Style="{StaticResource DrawerSecondaryButtonStyle}"
-                                                            MinHeight="30" Padding="8,3" Margin="0,5,0,0"
-                                                            Visibility="Collapsed" Click="VectorIdSignOut_Click" />
-                                                </StackPanel>
-                                            </Grid>
-                                            <TextBlock x:Name="VectorIdStatusText" Text="Проверка Vector ID…"
-                                                       FontSize="7" Foreground="#B9B9B9" Margin="0,9,0,0" />
+                                            <TextBlock Text="ПУБЛИЧНЫЙ КАТАЛОГ" FontSize="9"
+                                                       Foreground="#EDEDED" />
+                                            <TextBlock Text="Скачивание сборок без регистрации и входа"
+                                                       FontSize="7.5" Foreground="#A5A5A5"
+                                                       Margin="0,5,0,0" />
                                         </StackPanel>
                                     </Border>
 
@@ -2360,7 +2341,7 @@
 
                                     <Border Background="#1B1B1B" BorderBrush="#3C3C3C" BorderThickness="1"
                                             CornerRadius="10" Padding="10" Margin="0,12,0,0">
-                                        <TextBlock Text="Личные сборки не отправляются автоматически. Публикация выполняется только после отдельного подтверждения владельца."
+                                        <TextBlock Text="Каталог открыт для просмотра и скачивания без аккаунта. Загруженные сборки автоматически добавляются в локальную коллекцию."
                                                    FontSize="7" Foreground="#BDBDBD"
                                                    LineHeight="12.5" LineStackingStrategy="BlockLineHeight" />
                                     </Border>
@@ -2416,10 +2397,6 @@
                                                                     Style="{StaticResource DrawerSecondaryButtonStyle}"
                                                                     MinHeight="30" Padding="9,4" Margin="0,0,5,5"
                                                                     Click="EditModpack_Click" />
-                                                            <Button Content="Опубликовать" Tag="{Binding}"
-                                                                    Style="{StaticResource DrawerPrimaryButtonStyle}"
-                                                                    MinHeight="30" Padding="9,4" Margin="0,0,0,5"
-                                                                    Click="PublishModpack_Click" />
                                                         </WrapPanel>
                                                         <TextBlock Text="{Binding DisplayCreator}"
                                                                    FontSize="7" Foreground="#AFAFAF"
@@ -2456,7 +2433,7 @@
                                                Visibility="Collapsed" />
                                     <Border Background="#1B1B1B" BorderBrush="#3C3C3C" BorderThickness="1"
                                             CornerRadius="10" Padding="10" Margin="0,13,0,0">
-                                        <TextBlock Text="Все сборки здесь пока личные и хранятся только на этом компьютере. Публикация появится после подключения защищённого каталога."
+                                        <TextBlock Text="Локальные сборки хранятся только на этом компьютере. Для скачивания общих сборок открой вкладку «Каталог»."
                                                    FontSize="7" Foreground="#BDBDBD"
                                                    LineHeight="12.5" LineStackingStrategy="BlockLineHeight" />
                                     </Border>
