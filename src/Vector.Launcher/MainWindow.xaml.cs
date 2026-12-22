@@ -41,6 +41,7 @@ public partial class MainWindow : Window
     private readonly ObservableCollection<LocalModpack> _visibleModpacks = [];
     private readonly ObservableCollection<PublicModpack> _communityModpacks = [];
     private PublicModpack? _selectedCommunityModpack;
+    private double _communityCatalogScrollOffset;
     private LocalModpack? _editingBuild;
     private string _buildEditorMode = "Create";
     private bool _buildEditorReturnToCatalog;
@@ -768,6 +769,7 @@ public partial class MainWindow : Window
         if (sender is not Button button || button.Tag is not PublicModpack pack)
             return;
 
+        _communityCatalogScrollOffset = BuildsContentScrollViewer.VerticalOffset;
         _selectedCommunityModpack = pack;
         CommunityDetailNameText.Text = pack.Name;
         CommunityDetailCreatorText.Text = pack.DisplayCreator;
@@ -782,7 +784,8 @@ public partial class MainWindow : Window
 
         CommunityCatalogListPanel.Visibility = Visibility.Collapsed;
         CommunityModpackDetailPanel.Visibility = Visibility.Visible;
-        CommunityModpackDetailPanel.BringIntoView();
+        BuildsContentScrollViewer.UpdateLayout();
+        QueueSmoothScrollTo(BuildsContentScrollViewer, 0d);
         AnimateBuildSection(CommunityModpackDetailPanel, offset: 10d, durationMs: 210);
     }
 
@@ -791,6 +794,8 @@ public partial class MainWindow : Window
         _selectedCommunityModpack = null;
         CommunityModpackDetailPanel.Visibility = Visibility.Collapsed;
         CommunityCatalogListPanel.Visibility = Visibility.Visible;
+        BuildsContentScrollViewer.UpdateLayout();
+        QueueSmoothScrollTo(BuildsContentScrollViewer, _communityCatalogScrollOffset);
         AnimateBuildSection(CommunityCatalogListPanel, offset: 8d, durationMs: 190);
     }
 
@@ -844,7 +849,7 @@ public partial class MainWindow : Window
         CommunityCatalogListPanel.Visibility = Visibility.Visible;
 
         BuildsContentScrollViewer.UpdateLayout();
-        BuildsContentScrollViewer.ScrollToTop();
+        QueueSmoothScrollTo(BuildsContentScrollViewer, 0d);
         AnimateBuildSection(showCatalog ? CommunityCatalogPanel : MyModpacksPanel,
             offset: 10d, durationMs: 220);
 
@@ -4626,7 +4631,8 @@ public partial class MainWindow : Window
         CreateModpackTabButton.Background = new SolidColorBrush(active);
         MyModpacksTabButton.Background = new SolidColorBrush(idle);
 
-        BuildEditorPanel.BringIntoView();
+        BuildsContentScrollViewer.UpdateLayout();
+        QueueSmoothScrollTo(BuildsContentScrollViewer, 0d);
         AnimateBuildSection(BuildEditorPanel, offset: 12d, durationMs: 240);
         BuildEditorNameBox.Focus();
     }
