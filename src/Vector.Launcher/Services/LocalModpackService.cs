@@ -119,6 +119,44 @@ public sealed class LocalModpackService
         return Directory.Exists(workspace) ? workspace : null;
     }
 
+    public string GetModList(LocalModpack pack)
+    {
+        ArgumentNullException.ThrowIfNull(pack);
+        var names = new SortedSet<string>(StringComparer.OrdinalIgnoreCase);
+        var workspace = GetWorkspaceDirectory(pack);
+
+        if (workspace is not null)
+        {
+            foreach (var file in Directory.EnumerateFiles(workspace, "*.jar", SearchOption.TopDirectoryOnly).Take(200))
+            {
+                var name = Path.GetFileNameWithoutExtension(file);
+                if (!string.IsNullOrWhiteSpace(name))
+                    names.Add(name);
+            }
+        }
+
+        // Imported packs may not have a writable workspace; inspect the local ZIP index instead.
+        if (names.Count == 0 && File.Exists(pack.ArchivePath))
+        {
+            try
+            {
+                using var archive = ZipFile.OpenRead(pack.ArchivePath);
+                foreach (var entry in archive.Entries
+                             .Where(item => item.FullName.EndsWith(".jar", StringComparison.OrdinalIgnoreCase))
+                             .Take(200))
+                {
+                    var name = Path.GetFileNameWithoutExtension(entry.Name);
+                    if (!string.IsNullOrWhiteSpace(name))
+                        names.Add(name);
+                }
+            }
+            catch (InvalidDataException) { }
+            catch (IOException) { }
+        }
+
+        return string.Join(Environment.NewLine, names.Take(100));
+    }
+
     public async Task RebuildArchiveAsync(LocalModpack pack, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(pack);
