@@ -304,16 +304,21 @@ public partial class MainWindow : Window
 
     private void DrawerScrollViewer_PreviewMouseWheel(object sender, MouseWheelEventArgs e)
     {
-        if (sender is not ScrollViewer scrollViewer || scrollViewer.ScrollableHeight <= 0d)
+        if (sender is not ScrollViewer parentViewer)
             return;
 
+        var targetViewer = parentViewer;
         if (e.OriginalSource is DependencyObject source)
         {
             var current = source;
-            while (current is not null && !ReferenceEquals(current, scrollViewer))
+            while (current is not null && !ReferenceEquals(current, parentViewer))
             {
-                if (current is ScrollViewer)
-                    return;
+                if (current is ScrollViewer nestedViewer &&
+                    CanScrollInWheelDirection(nestedViewer, e.Delta))
+                {
+                    targetViewer = nestedViewer;
+                    break;
+                }
 
                 current = current is Visual
                     ? VisualTreeHelper.GetParent(current)
@@ -321,16 +326,64 @@ public partial class MainWindow : Window
             }
         }
 
-        var currentTarget = _smoothScrollTargets.TryGetValue(scrollViewer, out var pending)
-            ? pending
-            : scrollViewer.VerticalOffset;
-        var target = Math.Clamp(currentTarget - e.Delta * 0.65d, 0d, scrollViewer.ScrollableHeight);
-        if (Math.Abs(target - currentTarget) < 0.1d)
+        if (!QueueSmoothScroll(targetViewer, e.Delta))
             return;
 
-        _smoothScrollTargets[scrollViewer] = target;
         e.Handled = true;
+    }
 
+    private bool CanScrollInWheelDirection(ScrollViewer viewer, int wheelDelta)
+    {
+        if (!viewer.IsLoaded || viewer.ScrollableHeight <= 0.5d)
+            return false;
+
+        var offset = _smoothScrollTargets.TryGetValue(viewer, out var pending)
+            ? pending
+            : viewer.VerticalOffset;
+
+        return wheelDelta > 0
+            ? offset > 0.5d
+            : offset < viewer.ScrollableHeight - 0.5d;
+    }
+
+    private bool QueueSmoothScroll(ScrollViewer viewer, int wheelDelta, double pixelsPerLine = 26d)
+    {
+        if (wheelDelta == 0 || !viewer.IsLoaded || viewer.ScrollableHeight <= 0.5d)
+            return false;
+
+        var lines = Math.Max(1, SystemParameters.WheelScrollLines);
+        var currentTarget = _smoothScrollTargets.TryGetValue(viewer, out var pending)
+            ? pending
+            : viewer.VerticalOffset;
+        var distance = wheelDelta / 120d * lines * pixelsPerLine;
+        var target = Math.Clamp(currentTarget - distance, 0d, viewer.ScrollableHeight);
+        if (Math.Abs(target - currentTarget) < 0.25d)
+            return false;
+
+        _smoothScrollTargets[viewer] = target;
+        StartSmoothScrollRendering();
+        return true;
+    }
+
+    private bool QueueSmoothScrollTo(ScrollViewer viewer, double target)
+    {
+        if (!viewer.IsLoaded || viewer.ScrollableHeight <= 0.5d)
+            return false;
+
+        target = Math.Clamp(target, 0d, viewer.ScrollableHeight);
+        var currentTarget = _smoothScrollTargets.TryGetValue(viewer, out var pending)
+            ? pending
+            : viewer.VerticalOffset;
+        if (Math.Abs(target - currentTarget) < 0.25d)
+            return false;
+
+        _smoothScrollTargets[viewer] = target;
+        StartSmoothScrollRendering();
+        return true;
+    }
+
+    private void StartSmoothScrollRendering()
+    {
         if (_smoothScrollSubscribed)
             return;
 
@@ -352,7 +405,9 @@ public partial class MainWindow : Window
                 1d / 30d);
         _smoothScrollLastRenderingTime = renderingTime;
 
-        var blend = 1d - Math.Exp(-deltaSeconds * 10.5d);
+        // Frame-rate independent ease-out: wheel input updates the destination,
+        // while the viewport glides toward it without abrupt per-notch jumps.
+        var blend = 1d - Math.Exp(-deltaSeconds * 12d);
         List<ScrollViewer>? completed = null;
 
         foreach (var pair in _smoothScrollTargets)
@@ -366,12 +421,12 @@ public partial class MainWindow : Window
 
             var target = Math.Clamp(pair.Value, 0d, viewer.ScrollableHeight);
             var distance = target - viewer.VerticalOffset;
-            var nextOffset = Math.Abs(distance) < 0.55d
+            var nextOffset = Math.Abs(distance) < 0.65d
                 ? target
                 : viewer.VerticalOffset + distance * blend;
 
             viewer.ScrollToVerticalOffset(nextOffset);
-            if (Math.Abs(target - nextOffset) < 0.55d)
+            if (Math.Abs(target - nextOffset) < 0.65d)
             {
                 viewer.ScrollToVerticalOffset(target);
                 (completed ??= []).Add(viewer);
@@ -390,6 +445,122 @@ public partial class MainWindow : Window
             _smoothScrollSubscribed = false;
             _smoothScrollLastRenderingTime = TimeSpan.Zero;
         }
+    }
+
+    private void BuildsContentScrollViewer_PreviewKeyDown(object sender, KeyEventArgs e)
+    {
+        if (sender is not ScrollViewer viewer ||
+            Keyboard.FocusedElement is TextBoxBase or ComboBox or PasswordBox)
+        {
+            return;
+        }
+
+        var currentTarget = _smoothScrollTargets.TryGetValue(viewer, out var pending)
+            ? pending
+            : viewer.VerticalOffset;
+        var page = Math.Max(120d, viewer.ViewportHeight * 0.82d);
+        var target = e.Key switch
+        {
+            Key.PageDown => currentTarget + page,
+            Key.PageUp => currentTarget - page,
+            Key.Home => 0d,
+            Key.End => viewer.ScrollableHeight,
+            Key.Down => currentTarget + 44d,
+            Key.Up => currentTarget - 44d,
+            _ => double.NaN
+        };
+
+        if (double.IsNaN(target) || !QueueSmoothScrollTo(viewer, target))
+            return;
+
+        e.Handled = true;
+    }
+
+    private void AnimateBuildSection(FrameworkElement element, double offset = 12d, int durationMs = 230)
+    {
+        element.BeginAnimation(UIElement.OpacityProperty, null);
+        element.Opacity = 0d;
+
+        var transform = element.RenderTransform as TranslateTransform ?? new TranslateTransform();
+        element.RenderTransform = transform;
+        transform.BeginAnimation(TranslateTransform.YProperty, null);
+        transform.Y = offset;
+
+        var fade = new DoubleAnimation(0d, 1d, TimeSpan.FromMilliseconds(durationMs))
+        {
+            EasingFunction = new QuadraticEase { EasingMode = EasingMode.EaseOut },
+            FillBehavior = FillBehavior.Stop
+        };
+        fade.Completed += (_, _) =>
+        {
+            if (element.IsLoaded)
+                element.Opacity = 1d;
+        };
+
+        var slide = new DoubleAnimation(offset, 0d, TimeSpan.FromMilliseconds(durationMs + 45))
+        {
+            EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut },
+            FillBehavior = FillBehavior.Stop
+        };
+        slide.Completed += (_, _) =>
+        {
+            if (element.IsLoaded)
+                transform.Y = 0d;
+        };
+
+        element.BeginAnimation(UIElement.OpacityProperty, fade, HandoffBehavior.SnapshotAndReplace);
+        transform.BeginAnimation(TranslateTransform.YProperty, slide, HandoffBehavior.SnapshotAndReplace);
+    }
+
+    private int _buildCardAnimationIndex;
+
+    private void BuildCard_Loaded(object sender, RoutedEventArgs e)
+    {
+        if (sender is not FrameworkElement card || card.Tag is bool alreadyAnimated && alreadyAnimated)
+            return;
+
+        card.Tag = true;
+        var index = _buildCardAnimationIndex++;
+        var transform = card.RenderTransform as TranslateTransform ?? new TranslateTransform();
+        card.RenderTransform = transform;
+        transform.BeginAnimation(TranslateTransform.YProperty, null);
+
+        if (index >= 12)
+        {
+            card.Opacity = 1d;
+            transform.Y = 0d;
+            return;
+        }
+
+        card.Opacity = 0d;
+        transform.Y = 10d;
+        var delay = TimeSpan.FromMilliseconds(index * 22d);
+        var fade = new DoubleAnimation(0d, 1d, TimeSpan.FromMilliseconds(190d))
+        {
+            BeginTime = delay,
+            EasingFunction = new QuadraticEase { EasingMode = EasingMode.EaseOut },
+            FillBehavior = FillBehavior.Stop
+        };
+        fade.Completed += (_, _) =>
+        {
+            if (card.IsLoaded)
+                card.Opacity = 1d;
+        };
+
+        var slide = new DoubleAnimation(10d, 0d, TimeSpan.FromMilliseconds(240d))
+        {
+            BeginTime = delay,
+            EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut },
+            FillBehavior = FillBehavior.Stop
+        };
+        slide.Completed += (_, _) =>
+        {
+            if (card.IsLoaded)
+                transform.Y = 0d;
+        };
+
+        card.BeginAnimation(UIElement.OpacityProperty, fade, HandoffBehavior.SnapshotAndReplace);
+        transform.BeginAnimation(TranslateTransform.YProperty, slide, HandoffBehavior.SnapshotAndReplace);
     }
 
     private async Task LoadSettingsAsync()
