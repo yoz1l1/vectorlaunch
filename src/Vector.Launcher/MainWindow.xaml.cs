@@ -563,6 +563,9 @@ public partial class MainWindow : Window
 
     private async Task<bool> EnsureVectorIdSignInAsync()
     {
+        if (_communityService.IsConfigured && !_communityService.IsSignedIn)
+            await RefreshVectorIdStatusAsync();
+
         if (!_communityService.IsConfigured)
         {
             var configurationDialog = new SupabaseConfigurationDialog(string.Empty, string.Empty)
