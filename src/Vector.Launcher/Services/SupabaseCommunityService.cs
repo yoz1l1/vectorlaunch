@@ -433,6 +433,19 @@ public sealed class SupabaseCommunityService : IDisposable
     {
         try
         {
+            // A publication response can be lost after the server commits the public row.
+            // Never delete its archive unless the row is confirmed to still be private.
+            var statusUri = new Uri(
+                RestUri("modpacks").AbsoluteUri +
+                "?select=is_public&id=eq." + Uri.EscapeDataString(remoteId));
+            using (var statusRequest = new HttpRequestMessage(HttpMethod.Get, statusUri))
+            {
+                AddAuthenticatedHeaders(statusRequest, accessToken);
+                var states = await SendJsonAsync<List<ModpackPublicationStatus>>(statusRequest, cancellationToken);
+                if (states?.Any(state => state.IsPublic) == true)
+                    return;
+            }
+
             using (var deleteObject = new HttpRequestMessage(
                 HttpMethod.Post,
                 new Uri(_configuration.ProjectUrl.TrimEnd('/') + "/storage/v1/object/modpacks")))
@@ -841,6 +854,12 @@ public sealed class SupabaseCommunityService : IDisposable
 
         [JsonPropertyName("nickname")]
         public string Nickname { get; set; } = string.Empty;
+    }
+
+    private sealed class ModpackPublicationStatus
+    {
+        [JsonPropertyName("is_public")]
+        public bool IsPublic { get; set; }
     }
 
     private sealed class PublishFunctionResponse
