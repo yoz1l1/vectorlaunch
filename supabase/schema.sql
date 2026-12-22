@@ -180,10 +180,157 @@ create table if not exists public.community_modpacks (
     description varchar(1000) not null default '',
     minecraft_version varchar(32) not null check (length(trim(minecraft_version)) between 2 and 32),
     loader varchar(24) not null check (loader in ('Vanilla', 'Forge', 'Fabric', 'NeoForge', 'Quilt', 'Other')),
-    drive_file_id varchar(200) not null unique check (drive_file_id ~ '^[A-Za-z0-9_-]{10,200}$'),
+    drive_file_id varchar(200) not null unique check (drive_file_id ~ '^[A-Za-z0-9_-]{10,200}
+
+create index if not exists community_modpacks_public_created_at_idx
+    on public.community_modpacks (created_at desc)
+    where is_public = true;
+
+create index if not exists community_modpacks_public_name_lower_idx
+    on public.community_modpacks (lower(name))
+    where is_public = true;
+
+create unique index if not exists community_modpacks_owner_token_hash_uq
+    on public.community_modpacks (owner_token_hash)
+    where owner_token_hash is not null;
+
+alter table public.community_modpacks enable row level security;
+
+drop policy if exists "Anyone can read public community modpacks" on public.community_modpacks;
+create policy "Anyone can read public community modpacks"
+    on public.community_modpacks for select
+    to anon, authenticated
+    using (is_public = true);
+
+revoke all privileges on table public.community_modpacks from public, anon, authenticated;
+grant select (
+    id,
+    name,
+    creator_nickname,
+    description,
+    minecraft_version,
+    loader,
+    drive_url,
+    mods_list,
+    is_public,
+    created_at
+) on public.community_modpacks to anon, authenticated;
+
+create table if not exists private.community_submission_limits (
+    ip_hash varchar(64) primary key check (ip_hash ~ '^[0-9a-f]{64}$'),
+    window_started_at timestamptz not null default now(),
+    submission_count integer not null default 0
+);
+
+revoke all privileges on table private.community_submission_limits from public, anon, authenticated;
+grant all privileges on table private.community_submission_limits to service_role;
+
+create or replace function public.consume_community_submission_quota(p_ip_hash text)
+returns boolean
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+    current_count integer;
+begin
+    if p_ip_hash is null or p_ip_hash !~ '^[0-9a-f]{64}$' then
+        return false;
+    end if;
+
+    insert into private.community_submission_limits as limits
+        (ip_hash, window_started_at, submission_count)
+    values
+        (p_ip_hash, now(), 1)
+    on conflict (ip_hash) do update
+        set window_started_at = case
+                when limits.window_started_at <= now() - interval '1 hour' then now()
+                else limits.window_started_at
+            end,
+            submission_count = case
+                when limits.window_started_at <= now() - interval '1 hour' then 1
+                else limits.submission_count + 1
+            end
+    returning submission_count into current_count;
+
+    return current_count <= 3;
+end;
+$$;
+
+revoke all on function public.consume_community_submission_quota(text) from public, anon, authenticated;
+grant execute on function public.consume_community_submission_quota(text) to service_role;
+),
     drive_url text not null,
+    mods_list text not null default '',
+    owner_token_hash varchar(64)
+        check (owner_token_hash is null or owner_token_hash ~ '^[0-9a-f]{64}
+
+create index if not exists community_modpacks_public_created_at_idx
+    on public.community_modpacks (created_at desc)
+    where is_public = true;
+
+create index if not exists community_modpacks_public_name_lower_idx
+    on public.community_modpacks (lower(name))
+    where is_public = true;
+
+alter table public.community_modpacks enable row level security;
+
+drop policy if exists "Anyone can read public community modpacks" on public.community_modpacks;
+create policy "Anyone can read public community modpacks"
+    on public.community_modpacks for select
+    to anon, authenticated
+    using (is_public = true);
+
+revoke all privileges on table public.community_modpacks from public, anon, authenticated;
+grant select on public.community_modpacks to anon, authenticated;
+
+create table if not exists private.community_submission_limits (
+    ip_hash varchar(64) primary key check (ip_hash ~ '^[0-9a-f]{64}$'),
+    window_started_at timestamptz not null default now(),
+    submission_count integer not null default 0
+);
+
+revoke all privileges on table private.community_submission_limits from public, anon, authenticated;
+grant all privileges on table private.community_submission_limits to service_role;
+
+create or replace function public.consume_community_submission_quota(p_ip_hash text)
+returns boolean
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+    current_count integer;
+begin
+    if p_ip_hash is null or p_ip_hash !~ '^[0-9a-f]{64}$' then
+        return false;
+    end if;
+
+    insert into private.community_submission_limits as limits
+        (ip_hash, window_started_at, submission_count)
+    values
+        (p_ip_hash, now(), 1)
+    on conflict (ip_hash) do update
+        set window_started_at = case
+                when limits.window_started_at <= now() - interval '1 hour' then now()
+                else limits.window_started_at
+            end,
+            submission_count = case
+                when limits.window_started_at <= now() - interval '1 hour' then 1
+                else limits.submission_count + 1
+            end
+    returning submission_count into current_count;
+
+    return current_count <= 3;
+end;
+$$;
+
+revoke all on function public.consume_community_submission_quota(text) from public, anon, authenticated;
+grant execute on function public.consume_community_submission_quota(text) to service_role;
+),
     is_public boolean not null default true,
-    created_at timestamptz not null default now()
+    created_at timestamptz not null default now(),
+    updated_at timestamptz not null default now()
 );
 
 create index if not exists community_modpacks_public_created_at_idx
