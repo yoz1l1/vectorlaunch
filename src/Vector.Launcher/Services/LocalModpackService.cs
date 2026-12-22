@@ -14,11 +14,13 @@ public sealed class LocalModpackService
     };
 
     private readonly string _rootDirectory;
+    private readonly string _workspaceRootDirectory;
 
     public LocalModpackService()
     {
         var appData = Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData);
         _rootDirectory = Path.Combine(appData, "VectorLauncher", "modpacks");
+        _workspaceRootDirectory = Path.Combine(appData, "VectorLauncher", "modpack-workspaces");
     }
 
     public async Task<IReadOnlyList<LocalModpack>> GetAllAsync(CancellationToken cancellationToken = default)
@@ -49,6 +51,104 @@ public sealed class LocalModpackService
         }
 
         return packs.OrderByDescending(pack => pack.CreatedAtUtc).ToArray();
+    }
+
+
+    public async Task<LocalModpack> CreateWorkspaceAsync(
+        string? name,
+        string? description,
+        string? creatorNicknameSnapshot,
+        CancellationToken cancellationToken = default)
+    {
+        var packName = NormalizeName(name, name);
+        var packDescription = NormalizeDescription(description);
+        var creator = NormalizeNickname(creatorNicknameSnapshot);
+        var id = Guid.NewGuid().ToString("N");
+        var workspaceDirectory = Path.Combine(_workspaceRootDirectory, id, "mods");
+        var packDirectory = Path.Combine(_rootDirectory, id);
+        Directory.CreateDirectory(workspaceDirectory);
+        Directory.CreateDirectory(packDirectory);
+
+        var archive = Path.Combine(packDirectory, "pack.zip");
+        try
+        {
+            await Task.Run(
+                () => ZipFile.CreateFromDirectory(workspaceDirectory, archive, CompressionLevel.Optimal, false),
+                cancellationToken);
+            cancellationToken.ThrowIfCancellationRequested();
+
+            var now = DateTimeOffset.UtcNow;
+            var pack = new LocalModpack
+            {
+                Id = id,
+                Name = packName,
+                Description = packDescription,
+                CreatedByNicknameSnapshot = creator,
+                ArchivePath = archive,
+                WorkspacePath = workspaceDirectory,
+                CreatedAtUtc = now,
+                UpdatedAtUtc = now,
+                SizeBytes = new FileInfo(archive).Length,
+                IsPublic = false
+            };
+
+            await SaveNewMetadataAsync(pack, packDirectory, cancellationToken);
+            return pack;
+        }
+        catch
+        {
+            if (Directory.Exists(packDirectory))
+                Directory.Delete(packDirectory, true);
+            var workspaceContainer = Path.GetDirectoryName(workspaceDirectory);
+            if (!string.IsNullOrWhiteSpace(workspaceContainer) && Directory.Exists(workspaceContainer))
+                Directory.Delete(workspaceContainer, true);
+            throw;
+        }
+    }
+
+    public string? GetWorkspaceDirectory(LocalModpack pack)
+    {
+        if (string.IsNullOrWhiteSpace(pack.WorkspacePath))
+            return null;
+
+        var workspace = Path.GetFullPath(pack.WorkspacePath);
+        var root = Path.GetFullPath(_workspaceRootDirectory).TrimEnd(Path.DirectorySeparatorChar)
+                   + Path.DirectorySeparatorChar;
+        if (!workspace.StartsWith(root, StringComparison.OrdinalIgnoreCase))
+            return null;
+
+        return Directory.Exists(workspace) ? workspace : null;
+    }
+
+    public async Task RebuildArchiveAsync(LocalModpack pack, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(pack);
+        var workspace = GetWorkspaceDirectory(pack)
+            ?? throw new DirectoryNotFoundException("Рабочая папка этой сборки не найдена.");
+
+        var archive = Path.GetFullPath(pack.ArchivePath);
+        var root = Path.GetFullPath(_rootDirectory).TrimEnd(Path.DirectorySeparatorChar)
+                   + Path.DirectorySeparatorChar;
+        if (!archive.StartsWith(root, StringComparison.OrdinalIgnoreCase))
+            throw new InvalidOperationException("Архив не принадлежит локальной библиотеке Vector.");
+
+        var temporaryArchive = archive + ".tmp";
+        try
+        {
+            await Task.Run(
+                () => ZipFile.CreateFromDirectory(workspace, temporaryArchive, CompressionLevel.Optimal, false),
+                cancellationToken);
+            cancellationToken.ThrowIfCancellationRequested();
+
+            File.Move(temporaryArchive, archive, true);
+            pack.SizeBytes = new FileInfo(archive).Length;
+            await UpdateMetadataAsync(pack, cancellationToken);
+        }
+        finally
+        {
+            if (File.Exists(temporaryArchive))
+                File.Delete(temporaryArchive);
+        }
     }
 
     public async Task<LocalModpack> CreateFromFolderAsync(
