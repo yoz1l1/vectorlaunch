@@ -5,3 +5,6 @@ verify_jwt = true
 
 [functions.modpack-download]
 verify_jwt = false
+
+[functions.modpack-submit]
+verify_jwt = false
