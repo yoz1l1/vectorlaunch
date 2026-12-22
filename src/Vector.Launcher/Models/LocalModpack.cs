@@ -32,6 +32,9 @@ public sealed class LocalModpack
     public string Loader { get; set; } = "Forge";
 
     // Public catalogue identifiers are paired with a per-publication DPAPI-protected owner key.
+    [JsonPropertyName("communityDriveUrl")]
+    public string CommunityDriveUrl { get; set; } = string.Empty;
+
     [JsonPropertyName("communityPublicationId")]
     public string CommunityPublicationId { get; set; } = string.Empty;
 
