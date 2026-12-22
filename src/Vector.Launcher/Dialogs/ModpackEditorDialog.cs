@@ -185,9 +185,5 @@ public sealed class ModpackEditorDialog : Window
     };
 
     private static SolidColorBrush Brush(string value)
-    {
-        var converter = new ColorConverter();
-        var color = (Color)converter.ConvertFromString(value)!;
-        return new SolidColorBrush(color);
-    }
+        => new((Color)ColorConverter.ConvertFromString(value));
 }
