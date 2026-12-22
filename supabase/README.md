@@ -16,11 +16,11 @@ The schema and both catalog Edge Functions are deployed to the existing `boevaya
 
 ## Deployment checklist
 
-1. Choose the intended Supabase project and inventory existing app-specific objects before removing or repurposing them.
-2. Apply schema.sql to that project.
-4. Deploy modpack-download with JWT verification disabled. The function itself checks is_public = true before creating a signed URL.
-5. Run Supabase security checks and verify RLS on public tables and Storage.
-6. SMTP is not required for the current launcher catalogue because players do not register or sign in.
+1. Confirm the intended Supabase project and review existing app-specific objects before changing them.
+2. Apply schema.sql to the project.
+3. Deploy modpack-download with JWT verification disabled. The function itself checks is_public = true before creating a signed URL.
+4. Run Supabase security checks and verify RLS on public tables and Storage.
+5. SMTP is not required for the current launcher catalogue because players do not register or sign in.
 7. The official launcher build bundles this deployment's public URL and publishable key. For another project, override them in `%AppData%\\VectorLauncher\\community-catalog.json` with:
 
     {
