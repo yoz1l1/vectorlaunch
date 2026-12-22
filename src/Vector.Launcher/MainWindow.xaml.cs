@@ -512,7 +512,8 @@ public partial class MainWindow : Window
         transform.BeginAnimation(TranslateTransform.YProperty, slide, HandoffBehavior.SnapshotAndReplace);
     }
 
-    private int _buildCardAnimationIndex;
+    private int _communityCardAnimationIndex;
+    private int _localCardAnimationIndex;
 
     private void BuildCard_Loaded(object sender, RoutedEventArgs e)
     {
@@ -520,7 +521,12 @@ public partial class MainWindow : Window
             return;
 
         card.Tag = true;
-        var index = _buildCardAnimationIndex++;
+        var index = card.DataContext switch
+        {
+            PublicModpack => _communityCardAnimationIndex++,
+            LocalModpack => _localCardAnimationIndex++,
+            _ => 0
+        };
         var transform = card.RenderTransform as TranslateTransform ?? new TranslateTransform();
         card.RenderTransform = transform;
         transform.BeginAnimation(TranslateTransform.YProperty, null);
@@ -674,6 +680,7 @@ public partial class MainWindow : Window
         try
         {
             var packs = await _modpackService.GetAllAsync();
+            _localCardAnimationIndex = 0;
             _localModpacks.Clear();
 
             foreach (var pack in packs)
@@ -708,6 +715,7 @@ public partial class MainWindow : Window
         try
         {
             var packs = await _communityService.SearchPublicModpacksAsync(CommunityCatalogSearchBox.Text);
+            _communityCardAnimationIndex = 0;
             _communityModpacks.Clear();
             foreach (var pack in packs)
                 _communityModpacks.Add(pack);
@@ -775,6 +783,7 @@ public partial class MainWindow : Window
         CommunityCatalogListPanel.Visibility = Visibility.Collapsed;
         CommunityModpackDetailPanel.Visibility = Visibility.Visible;
         CommunityModpackDetailPanel.BringIntoView();
+        AnimateBuildSection(CommunityModpackDetailPanel, offset: 10d, durationMs: 210);
     }
 
     private void BackFromCommunityModpackDetails_Click(object sender, RoutedEventArgs e)
@@ -782,6 +791,7 @@ public partial class MainWindow : Window
         _selectedCommunityModpack = null;
         CommunityModpackDetailPanel.Visibility = Visibility.Collapsed;
         CommunityCatalogListPanel.Visibility = Visibility.Visible;
+        AnimateBuildSection(CommunityCatalogListPanel, offset: 8d, durationMs: 190);
     }
 
     private void OpenSelectedCommunityModpack_Click(object sender, RoutedEventArgs e)
@@ -832,6 +842,11 @@ public partial class MainWindow : Window
         BuildEditorPanel.Visibility = Visibility.Collapsed;
         CommunityModpackDetailPanel.Visibility = Visibility.Collapsed;
         CommunityCatalogListPanel.Visibility = Visibility.Visible;
+
+        BuildsContentScrollViewer.UpdateLayout();
+        BuildsContentScrollViewer.ScrollToTop();
+        AnimateBuildSection(showCatalog ? CommunityCatalogPanel : MyModpacksPanel,
+            offset: 10d, durationMs: 220);
 
         var active = Color.FromRgb(64, 64, 64);
         var idle = Color.FromRgb(31, 31, 31);
@@ -4453,12 +4468,9 @@ public partial class MainWindow : Window
     private void QuickModpackList_PreviewMouseWheel(object sender, MouseWheelEventArgs e)
     {
         var viewer = FindVisualChild<ScrollViewer>(QuickModpackList);
-        if (viewer is null)
+        if (viewer is null || !QueueSmoothScroll(viewer, e.Delta, pixelsPerLine: 30d))
             return;
 
-        var lines = Math.Max(1, SystemParameters.WheelScrollLines);
-        var delta = (e.Delta / 120d) * lines * 42d;
-        viewer.ScrollToVerticalOffset(viewer.VerticalOffset - delta);
         e.Handled = true;
     }
 
@@ -4615,6 +4627,7 @@ public partial class MainWindow : Window
         MyModpacksTabButton.Background = new SolidColorBrush(idle);
 
         BuildEditorPanel.BringIntoView();
+        AnimateBuildSection(BuildEditorPanel, offset: 12d, durationMs: 240);
         BuildEditorNameBox.Focus();
     }
 
