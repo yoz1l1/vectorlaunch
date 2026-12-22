@@ -4271,6 +4271,35 @@ public partial class MainWindow : Window
         CloseQuickModpackPicker();
     }
 
+    private void QuickModpackList_PreviewMouseWheel(object sender, MouseWheelEventArgs e)
+    {
+        var viewer = FindVisualChild<ScrollViewer>(QuickModpackList);
+        if (viewer is null)
+            return;
+
+        var lines = Math.Max(1, SystemParameters.WheelScrollLines);
+        var delta = (e.Delta / 120d) * lines * 42d;
+        viewer.ScrollToVerticalOffset(viewer.VerticalOffset - delta);
+        e.Handled = true;
+    }
+
+    private static T? FindVisualChild<T>(DependencyObject parent) where T : DependencyObject
+    {
+        var children = VisualTreeHelper.GetChildrenCount(parent);
+        for (var index = 0; index < children; index++)
+        {
+            var child = VisualTreeHelper.GetChild(parent, index);
+            if (child is T match)
+                return match;
+
+            var nested = FindVisualChild<T>(child);
+            if (nested is not null)
+                return nested;
+        }
+
+        return null;
+    }
+
     private void QuickModpackList_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
         if (_isSyncingQuickModpackSelection ||
@@ -4645,31 +4674,20 @@ public partial class MainWindow : Window
         }
     }
 
-    private async void EditModpack_Click(object sender, RoutedEventArgs e)
+    private void EditModpack_Click(object sender, RoutedEventArgs e)
     {
         if (sender is not Button button || button.Tag is not LocalModpack pack)
             return;
 
-        var editor = new ModpackEditorDialog("Изменить сборку", pack.Name, pack.Description)
-        {
-            Owner = this
-        };
-        if (editor.ShowDialog() != true)
+        OpenBuildEditor("Edit", pack);
+    }
+
+    private void PublishModpack_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is not Button button || button.Tag is not LocalModpack pack)
             return;
 
-        try
-        {
-            pack.Name = editor.PackName;
-            pack.Description = editor.PackDescription;
-            await _modpackService.UpdateMetadataAsync(pack);
-            RefreshVisibleModpacks();
-            UpdateQuickModpackSelectionDisplay();
-            SetStatus($"Сборка «{pack.Name}» обновлена.");
-        }
-        catch (Exception ex)
-        {
-            ShowError("Не удалось сохранить изменения сборки", ex);
-        }
+        OpenBuildEditor(pack.IsPublishedToCommunity ? "Edit" : "Publish", pack);
     }
 
     private bool _isAiBusy;
