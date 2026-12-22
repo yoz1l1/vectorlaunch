@@ -40,6 +40,10 @@ public partial class MainWindow : Window
     private readonly ObservableCollection<LocalModpack> _localModpacks = [];
     private readonly ObservableCollection<LocalModpack> _visibleModpacks = [];
     private readonly ObservableCollection<PublicModpack> _communityModpacks = [];
+    private PublicModpack? _selectedCommunityModpack;
+    private LocalModpack? _editingBuild;
+    private string _buildEditorMode = "Create";
+    private bool _buildEditorReturnToCatalog;
     private readonly Dictionary<FrameworkElement, MagneticButtonState> _magneticStates = [];
     private readonly HashSet<Button> _buttonAudioAttached = [];
     private readonly HashSet<MagneticButtonState> _movingMagneticStates = [];
@@ -519,9 +523,12 @@ public partial class MainWindow : Window
 
     private async Task RefreshCommunityCatalogAsync()
     {
+        CommunityModpackDetailPanel.Visibility = Visibility.Collapsed;
+        CommunityCatalogListPanel.Visibility = Visibility.Visible;
+
         if (!_communityService.IsConfigured)
         {
-            CommunityCatalogStatusText.Text = "Публичный каталог сейчас недоступен: проверь настройки подключения.";
+            CommunityCatalogStatusText.Text = "Каталог сейчас недоступен. Проверь подключение.";
             CommunityCatalogStatusText.Visibility = Visibility.Visible;
             CommunityCatalogEmptyText.Visibility = Visibility.Collapsed;
             return;
@@ -535,7 +542,7 @@ public partial class MainWindow : Window
                 _communityModpacks.Add(pack);
 
             CommunityCatalogStatusText.Visibility = Visibility.Collapsed;
-            CommunityCatalogCountText.Text = $"{packs.Count} сборок";
+            CommunityCatalogCountText.Text = $"Всего {packs.Count} сборок";
             CommunityCatalogEmptyText.Visibility = packs.Count == 0
                 ? Visibility.Visible
                 : Visibility.Collapsed;
@@ -560,100 +567,54 @@ public partial class MainWindow : Window
         await RefreshCommunityCatalogAsync();
     }
 
-    private void ToggleCommunitySubmit_Click(object sender, RoutedEventArgs e)
+    private void CommunityCatalogSearchBox_TextChanged(object sender, TextChangedEventArgs e)
     {
-        var shouldOpen = CommunitySubmitPanel.Visibility != Visibility.Visible;
-        CommunitySubmitPanel.Visibility = shouldOpen ? Visibility.Visible : Visibility.Collapsed;
-        CommunitySubmitStatusText.Visibility = Visibility.Collapsed;
-
-        if (shouldOpen)
+        if (ModpackSearchBox is not null &&
+            !string.Equals(ModpackSearchBox.Text, CommunityCatalogSearchBox.Text, StringComparison.Ordinal))
         {
-            CommunitySubmitNameBox.Focus();
-            CommunitySubmitPanel.BringIntoView();
+            ModpackSearchBox.Text = CommunityCatalogSearchBox.Text;
         }
     }
 
-    private async void SubmitCommunityModpack_Click(object sender, RoutedEventArgs e)
-    {
-        var name = CommunitySubmitNameBox.Text.Trim();
-        var creator = CommunitySubmitCreatorBox.Text.Trim();
-        var description = CommunitySubmitDescriptionBox.Text.Trim();
-        var minecraftVersion = CommunitySubmitMinecraftVersionBox.Text.Trim();
-        var loader = CommunitySubmitLoaderBox.Text.Trim();
-        var driveUrl = CommunitySubmitDriveUrlBox.Text.Trim();
-
-        if (name.Length is < 3 or > 64 ||
-            creator.Length is < 2 or > 32 ||
-            minecraftVersion.Length is < 2 or > 32 ||
-            description.Length > 1000)
-        {
-            CommunitySubmitStatusText.Text =
-                "Проверь поля: название 3–64 символа, автор 2–32, версия 2–32, описание до 1000.";
-            CommunitySubmitStatusText.Visibility = Visibility.Visible;
-            return;
-        }
-
-        var supportedLoaders = new[] { "Vanilla", "Forge", "Fabric", "NeoForge", "Quilt", "Other" };
-        var canonicalLoader = supportedLoaders.FirstOrDefault(
-            value => value.Equals(loader, StringComparison.OrdinalIgnoreCase));
-        if (canonicalLoader is null)
-        {
-            CommunitySubmitStatusText.Text =
-                "Загрузчик должен быть одним из: Vanilla, Forge, Fabric, NeoForge, Quilt или Other.";
-            CommunitySubmitStatusText.Visibility = Visibility.Visible;
-            return;
-        }
-
-        if (!SupabaseCommunityService.TryNormalizeGoogleDriveUrl(
-                driveUrl, out var normalizedDriveUrl, out var linkError))
-        {
-            CommunitySubmitStatusText.Text = linkError;
-            CommunitySubmitStatusText.Visibility = Visibility.Visible;
-            return;
-        }
-
-        CommunitySubmitButton.IsEnabled = false;
-        CommunitySubmitStatusText.Text = "Проверяем ссылку и отправляем запись в каталог…";
-        CommunitySubmitStatusText.Visibility = Visibility.Visible;
-
-        try
-        {
-            await _communityService.SubmitCommunityModpackAsync(
-                name,
-                creator,
-                description,
-                minecraftVersion,
-                canonicalLoader,
-                normalizedDriveUrl);
-
-            CommunitySubmitPanel.Visibility = Visibility.Collapsed;
-            CommunitySubmitNameBox.Clear();
-            CommunitySubmitCreatorBox.Clear();
-            CommunitySubmitDescriptionBox.Clear();
-            CommunitySubmitDriveUrlBox.Clear();
-
-            await RefreshCommunityCatalogAsync();
-            CommunityCatalogStatusText.Text = $"Сборка «{name}» опубликована в каталоге.";
-            CommunityCatalogStatusText.Foreground = new SolidColorBrush(Color.FromRgb(151, 205, 164));
-            CommunityCatalogStatusText.Visibility = Visibility.Visible;
-            SetStatus($"Сборка «{name}» добавлена в каталог сообщества.");
-        }
-        catch (Exception ex)
-        {
-            CommunitySubmitStatusText.Text = ex.Message;
-            CommunitySubmitStatusText.Visibility = Visibility.Visible;
-        }
-        finally
-        {
-            CommunitySubmitButton.IsEnabled = true;
-        }
-    }
-
-    private void OpenCommunityModpack_Click(object sender, RoutedEventArgs e)
+    private void ShowCommunityModpackDetails_Click(object sender, RoutedEventArgs e)
     {
         if (sender is not Button button || button.Tag is not PublicModpack pack)
             return;
 
+        _selectedCommunityModpack = pack;
+        CommunityDetailNameText.Text = pack.Name;
+        CommunityDetailCreatorText.Text = pack.DisplayCreator;
+        CommunityDetailMetaText.Text = pack.DisplayMeta + " · " + pack.DisplayCreatedAt;
+        CommunityDetailDescriptionText.Text = string.IsNullOrWhiteSpace(pack.Description)
+            ? "Автор не добавил описание."
+            : pack.Description;
+        CommunityDetailModsItems.ItemsSource = pack.ModNames;
+        CommunityDetailModsEmptyText.Visibility = pack.ModNames.Count == 0
+            ? Visibility.Visible
+            : Visibility.Collapsed;
+
+        CommunityCatalogListPanel.Visibility = Visibility.Collapsed;
+        CommunityModpackDetailPanel.Visibility = Visibility.Visible;
+        CommunityModpackDetailPanel.BringIntoView();
+    }
+
+    private void BackFromCommunityModpackDetails_Click(object sender, RoutedEventArgs e)
+    {
+        _selectedCommunityModpack = null;
+        CommunityModpackDetailPanel.Visibility = Visibility.Collapsed;
+        CommunityCatalogListPanel.Visibility = Visibility.Visible;
+    }
+
+    private void OpenSelectedCommunityModpack_Click(object sender, RoutedEventArgs e)
+    {
+        if (_selectedCommunityModpack is not { } pack)
+            return;
+
+        OpenCommunityDriveLink(pack);
+    }
+
+    private void OpenCommunityDriveLink(PublicModpack pack)
+    {
         if (!SupabaseCommunityService.TryNormalizeGoogleDriveUrl(
                 pack.DriveUrl, out var safeUrl, out _))
         {
@@ -666,7 +627,7 @@ public partial class MainWindow : Window
         }
 
         var confirmation = MessageBox.Show(
-            "Сейчас откроется Google Drive автора. Vector Launcher проверяет только HTTPS, домен Google Drive и формат ссылки. Он не анализирует содержимое файла на вирусы и не может подтвердить, что архив безопасен.\n\nОткрывай и скачивай файлы только от авторов, которым доверяешь.\n\nПродолжить?",
+            "Откроется Google Drive автора. Vector проверяет только адрес ссылки и не сканирует архив на вирусы. Перед запуском скачанного ZIP проверь его антивирусом.\n\nПродолжить?",
             "Внешняя ссылка Google Drive",
             MessageBoxButton.YesNo,
             MessageBoxImage.Warning);
@@ -677,7 +638,7 @@ public partial class MainWindow : Window
         try
         {
             Process.Start(new ProcessStartInfo(safeUrl) { UseShellExecute = true });
-            SetStatus($"Открыта страница Google Drive для сборки «{pack.Name}».");
+            SetStatus($"Открыта сборка «{pack.Name}» в Google Drive.");
         }
         catch (Exception ex)
         {
@@ -689,11 +650,15 @@ public partial class MainWindow : Window
     {
         CommunityCatalogPanel.Visibility = showCatalog ? Visibility.Visible : Visibility.Collapsed;
         MyModpacksPanel.Visibility = showCatalog ? Visibility.Collapsed : Visibility.Visible;
+        BuildEditorPanel.Visibility = Visibility.Collapsed;
+        CommunityModpackDetailPanel.Visibility = Visibility.Collapsed;
+        CommunityCatalogListPanel.Visibility = Visibility.Visible;
 
-        ModpackCatalogTabButton.Background = new SolidColorBrush(
-            showCatalog ? Color.FromRgb(64, 64, 64) : Color.FromRgb(31, 31, 31));
-        MyModpacksTabButton.Background = new SolidColorBrush(
-            showCatalog ? Color.FromRgb(31, 31, 31) : Color.FromRgb(64, 64, 64));
+        var active = Color.FromRgb(64, 64, 64);
+        var idle = Color.FromRgb(31, 31, 31);
+        ModpackCatalogTabButton.Background = new SolidColorBrush(showCatalog ? active : idle);
+        MyModpacksTabButton.Background = new SolidColorBrush(showCatalog ? idle : active);
+        CreateModpackTabButton.Background = new SolidColorBrush(idle);
     }
 
     private async void ShowCommunityCatalog_Click(object sender, RoutedEventArgs e)
@@ -703,7 +668,11 @@ public partial class MainWindow : Window
     }
 
     private void ShowMyModpacks_Click(object sender, RoutedEventArgs e)
-        => SetModpackLibraryTab(showCatalog: false);
+    {
+        SetModpackLibraryTab(showCatalog: false);
+        CommunityCatalogSearchBox.Text = string.Empty;
+        RefreshVisibleModpacks();
+    }
 
     private void ModpackSearchBox_TextChanged(object sender, TextChangedEventArgs e)
         => RefreshVisibleModpacks();
@@ -4302,6 +4271,35 @@ public partial class MainWindow : Window
         CloseQuickModpackPicker();
     }
 
+    private void QuickModpackList_PreviewMouseWheel(object sender, MouseWheelEventArgs e)
+    {
+        var viewer = FindVisualChild<ScrollViewer>(QuickModpackList);
+        if (viewer is null)
+            return;
+
+        var lines = Math.Max(1, SystemParameters.WheelScrollLines);
+        var delta = (e.Delta / 120d) * lines * 42d;
+        viewer.ScrollToVerticalOffset(viewer.VerticalOffset - delta);
+        e.Handled = true;
+    }
+
+    private static T? FindVisualChild<T>(DependencyObject parent) where T : DependencyObject
+    {
+        var children = VisualTreeHelper.GetChildrenCount(parent);
+        for (var index = 0; index < children; index++)
+        {
+            var child = VisualTreeHelper.GetChild(parent, index);
+            if (child is T match)
+                return match;
+
+            var nested = FindVisualChild<T>(child);
+            if (nested is not null)
+                return nested;
+        }
+
+        return null;
+    }
+
     private void QuickModpackList_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
         if (_isSyncingQuickModpackSelection ||
@@ -4393,43 +4391,216 @@ public partial class MainWindow : Window
         return nickname.Length > 25 ? nickname[..25] : nickname;
     }
 
-    private async void CreateModpack_Click(object sender, RoutedEventArgs e)
+    private void CreateModpack_Click(object sender, RoutedEventArgs e)
     {
-        var editor = new ModpackEditorDialog("Создать сборку", string.Empty, string.Empty)
+        OpenBuildEditor("Create", null);
+    }
+
+    private void OpenBuildEditor(string mode, LocalModpack? pack)
+    {
+        _buildEditorMode = mode;
+        _editingBuild = pack;
+        _buildEditorReturnToCatalog = false;
+
+        CommunityCatalogPanel.Visibility = Visibility.Collapsed;
+        MyModpacksPanel.Visibility = Visibility.Collapsed;
+        BuildEditorPanel.Visibility = Visibility.Visible;
+
+        var title = mode switch
         {
-            Owner = this
+            "Create" => "Создать сборку",
+            "Publish" => "Опубликовать сборку",
+            _ => pack?.IsPublishedToCommunity == true ? "Изменить публикацию" : "Изменить сборку"
         };
-        if (editor.ShowDialog() != true)
+
+        BuildEditorTitleText.Text = title;
+        BuildEditorAuthorText.Text = "Автор каталога: " + GetModpackCreatorNicknameSnapshot();
+        BuildEditorNameBox.Text = pack?.Name ?? string.Empty;
+        BuildEditorDescriptionBox.Text = pack?.Description ?? string.Empty;
+        BuildEditorMinecraftVersionBox.Text = pack?.MinecraftVersion ?? "1.20.1";
+        BuildEditorLoaderComboBox.SelectedValue = pack?.Loader ?? "Forge";
+        BuildEditorDriveUrlBox.Text = pack?.CommunityDriveUrl ?? string.Empty;
+        BuildEditorStatusText.Text = string.Empty;
+        BuildEditorStatusText.Visibility = Visibility.Collapsed;
+        BuildEditorSaveButton.Content = mode switch
+        {
+            "Create" => "Создать сборку",
+            "Publish" => "Опубликовать в каталог",
+            _ => pack?.IsPublishedToCommunity == true ? "Сохранить публикацию" : "Сохранить сборку"
+        };
+
+        var active = Color.FromRgb(64, 64, 64);
+        var idle = Color.FromRgb(31, 31, 31);
+        ModpackCatalogTabButton.Background = new SolidColorBrush(idle);
+        CreateModpackTabButton.Background = new SolidColorBrush(active);
+        MyModpacksTabButton.Background = new SolidColorBrush(idle);
+
+        BuildEditorPanel.BringIntoView();
+        BuildEditorNameBox.Focus();
+    }
+
+    private void CancelBuildEditor_Click(object sender, RoutedEventArgs e)
+    {
+        SetModpackLibraryTab(_buildEditorReturnToCatalog);
+    }
+
+    private async void SaveBuildEditor_Click(object sender, RoutedEventArgs e)
+    {
+        var name = BuildEditorNameBox.Text.Trim();
+        var description = BuildEditorDescriptionBox.Text.Trim();
+        var minecraftVersion = BuildEditorMinecraftVersionBox.Text.Trim();
+        var loader = BuildEditorLoaderComboBox.SelectedValue?.ToString() ?? string.Empty;
+        var driveUrl = BuildEditorDriveUrlBox.Text.Trim();
+
+        if (name.Length is < 3 or > 48 || description.Length > 1200 ||
+            minecraftVersion.Length is < 2 or > 32)
+        {
+            BuildEditorStatusText.Text = "Проверь название, описание и версию Minecraft.";
+            BuildEditorStatusText.Visibility = Visibility.Visible;
             return;
+        }
+
+        if (loader is not ("Vanilla" or "Forge" or "Fabric" or "NeoForge" or "Quilt" or "Other"))
+        {
+            BuildEditorStatusText.Text = "Выбери поддерживаемый загрузчик.";
+            BuildEditorStatusText.Visibility = Visibility.Visible;
+            return;
+        }
+
+        string normalizedDriveUrl = string.Empty;
+        if (!string.IsNullOrWhiteSpace(driveUrl) &&
+            !SupabaseCommunityService.TryNormalizeGoogleDriveUrl(
+                driveUrl, out normalizedDriveUrl, out var linkError))
+        {
+            BuildEditorStatusText.Text = linkError;
+            BuildEditorStatusText.Visibility = Visibility.Visible;
+            return;
+        }
+
+        if (_buildEditorMode == "Publish" && string.IsNullOrWhiteSpace(normalizedDriveUrl))
+        {
+            BuildEditorStatusText.Text = "Вставь ссылку на ZIP в Google Drive, чтобы опубликовать сборку.";
+            BuildEditorStatusText.Visibility = Visibility.Visible;
+            return;
+        }
+
+        BuildEditorSaveButton.IsEnabled = false;
+        BuildEditorStatusText.Text = "Сохраняю сборку…";
+        BuildEditorStatusText.Visibility = Visibility.Visible;
+        var createdNewPack = false;
 
         try
         {
-            var pack = await _modpackService.CreateWorkspaceAsync(
-                editor.PackName,
-                editor.PackDescription,
-                GetModpackCreatorNicknameSnapshot());
-
-            _localModpacks.Insert(0, pack);
-            RefreshVisibleModpacks();
-            QuickModpackEmptyText.Visibility = Visibility.Collapsed;
-            UpdateQuickModpackSelectionDisplay();
-            SetModpackLibraryTab(showCatalog: false);
-
-            var workspace = _modpackService.GetWorkspaceDirectory(pack);
-            if (workspace is not null)
+            var pack = _editingBuild;
+            if (_buildEditorMode == "Create")
             {
-                Process.Start(new ProcessStartInfo
-                {
-                    FileName = workspace,
-                    UseShellExecute = true
-                });
+                pack = await _modpackService.CreateWorkspaceAsync(
+                    name,
+                    description,
+                    GetModpackCreatorNicknameSnapshot());
+
+                _localModpacks.Insert(0, pack);
+                createdNewPack = true;
             }
 
-            SetStatus($"Папка сборки «{pack.Name}» создана. Добавь моды и нажми «Обновить ZIP».");
+            if (pack is null)
+                throw new InvalidOperationException("Не удалось определить локальную сборку.");
+
+            pack.Name = name;
+            pack.Description = description;
+            pack.MinecraftVersion = minecraftVersion;
+            pack.Loader = loader;
+
+            if (!string.IsNullOrWhiteSpace(normalizedDriveUrl))
+            {
+                var creator = GetModpackCreatorNicknameSnapshot();
+                var modsList = _modpackService.GetModList(pack);
+                if (pack.IsPublishedToCommunity)
+                {
+                    if (string.IsNullOrWhiteSpace(pack.CommunityEditTokenProtected))
+                        throw new InvalidOperationException(
+                            "Ключ владельца этой публикации не найден. Изменять её с этого компьютера нельзя.");
+
+                    var ownerToken = SupabaseCommunityService.UnprotectOwnerToken(
+                        pack.CommunityEditTokenProtected);
+
+                    await _communityService.UpdateCommunityModpackAsync(
+                        pack.CommunityPublicationId,
+                        name,
+                        creator,
+                        description,
+                        minecraftVersion,
+                        loader,
+                        normalizedDriveUrl,
+                        modsList,
+                        ownerToken);
+                }
+                else
+                {
+                    var ownerToken = SupabaseCommunityService.CreateOwnerToken();
+                    var publicationId = await _communityService.SubmitCommunityModpackAsync(
+                        name,
+                        creator,
+                        description,
+                        minecraftVersion,
+                        loader,
+                        normalizedDriveUrl,
+                        modsList,
+                        ownerToken);
+
+                    pack.CommunityPublicationId = publicationId;
+                    pack.CommunityEditTokenProtected =
+                        SupabaseCommunityService.ProtectOwnerToken(ownerToken);
+                }
+
+                pack.CommunityDriveUrl = normalizedDriveUrl;
+                pack.CreatedByNicknameSnapshot = creator;
+            }
+            else if (pack.IsPublishedToCommunity)
+            {
+                throw new InvalidDataException(
+                    "Для опубликованной сборки нужна действующая ссылка Google Drive.");
+            }
+
+            await _modpackService.UpdateMetadataAsync(pack);
+            _editingBuild = pack;
+
+            RefreshVisibleModpacks();
+            UpdateQuickModpackSelectionDisplay();
+            SetModpackLibraryTab(showCatalog: false);
+            CommunityCatalogSearchBox.Text = string.Empty;
+
+            if (pack.IsPublishedToCommunity)
+            {
+                await RefreshCommunityCatalogAsync();
+                SetStatus($"Сборка «{pack.Name}» опубликована и сохранена в каталоге.");
+            }
+            else
+            {
+                SetStatus($"Сборка «{pack.Name}» сохранена локально.");
+            }
+
+            if (createdNewPack)
+            {
+                var workspace = _modpackService.GetWorkspaceDirectory(pack);
+                if (workspace is not null)
+                {
+                    Process.Start(new ProcessStartInfo
+                    {
+                        FileName = workspace,
+                        UseShellExecute = true
+                    });
+                }
+            }
         }
         catch (Exception ex)
         {
-            ShowError("Не удалось создать папку сборки", ex);
+            BuildEditorStatusText.Text = ex.Message;
+            BuildEditorStatusText.Visibility = Visibility.Visible;
+        }
+        finally
+        {
+            BuildEditorSaveButton.IsEnabled = true;
         }
     }
 
@@ -4446,30 +4617,20 @@ public partial class MainWindow : Window
         if (fileDialog.ShowDialog(this) != true)
             return;
 
-        var editor = new ModpackEditorDialog(
-            "Импорт сборки",
-            Path.GetFileNameWithoutExtension(fileDialog.FileName),
-            string.Empty)
-        {
-            Owner = this
-        };
-        if (editor.ShowDialog() != true)
-            return;
-
         try
         {
             var pack = await _modpackService.ImportArchiveAsync(
                 fileDialog.FileName,
-                editor.PackName,
-                editor.PackDescription,
-                "Не указан");
+                Path.GetFileNameWithoutExtension(fileDialog.FileName),
+                string.Empty,
+                GetModpackCreatorNicknameSnapshot());
 
             _localModpacks.Insert(0, pack);
             RefreshVisibleModpacks();
             QuickModpackEmptyText.Visibility = Visibility.Collapsed;
             UpdateQuickModpackSelectionDisplay();
             SetModpackLibraryTab(showCatalog: false);
-            SetStatus($"Личная сборка «{pack.Name}» импортирована.");
+            SetStatus($"Сборка «{pack.Name}» импортирована в твою коллекцию.");
         }
         catch (Exception ex)
         {
@@ -4521,31 +4682,20 @@ public partial class MainWindow : Window
         }
     }
 
-    private async void EditModpack_Click(object sender, RoutedEventArgs e)
+    private void EditModpack_Click(object sender, RoutedEventArgs e)
     {
         if (sender is not Button button || button.Tag is not LocalModpack pack)
             return;
 
-        var editor = new ModpackEditorDialog("Изменить сборку", pack.Name, pack.Description)
-        {
-            Owner = this
-        };
-        if (editor.ShowDialog() != true)
+        OpenBuildEditor("Edit", pack);
+    }
+
+    private void PublishModpack_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is not Button button || button.Tag is not LocalModpack pack)
             return;
 
-        try
-        {
-            pack.Name = editor.PackName;
-            pack.Description = editor.PackDescription;
-            await _modpackService.UpdateMetadataAsync(pack);
-            RefreshVisibleModpacks();
-            UpdateQuickModpackSelectionDisplay();
-            SetStatus($"Сборка «{pack.Name}» обновлена.");
-        }
-        catch (Exception ex)
-        {
-            ShowError("Не удалось сохранить изменения сборки", ex);
-        }
+        OpenBuildEditor(pack.IsPublishedToCommunity ? "Edit" : "Publish", pack);
     }
 
     private bool _isAiBusy;

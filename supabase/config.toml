@@ -8,3 +8,6 @@ verify_jwt = false
 
 [functions.modpack-submit]
 verify_jwt = false
+
+[functions.modpack-manage]
+verify_jwt = false
