@@ -47,6 +47,9 @@ public sealed class LocalModpack
     [JsonPropertyName("remoteId")]
     public string RemoteId { get; set; } = string.Empty;
 
+    [JsonPropertyName("remoteStoragePath")]
+    public string RemoteStoragePath { get; set; } = string.Empty;
+
     [JsonIgnore]
     public bool HasWorkspace => !string.IsNullOrWhiteSpace(WorkspacePath);
 
