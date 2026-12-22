@@ -17,7 +17,7 @@ public sealed class LocalModpack
     // Immutable display-name snapshot captured when the pack is first created/imported.
     // The online publication flow will capture the authenticated Vector ID nickname again at upload time.
     [JsonPropertyName("creatorNicknameSnapshot")]
-    public string CreatorNicknameSnapshot { get; set; } = "Не указан";
+    public string CreatedByNicknameSnapshot { get; set; } = "Не указан";
 
     [JsonPropertyName("archivePath")]
     public string ArchivePath { get; set; } = string.Empty;
@@ -56,9 +56,21 @@ public sealed class LocalModpack
     public string DisplayCreatedAt => CreatedAtUtc.ToLocalTime().ToString("dd.MM.yyyy HH:mm");
 
     [JsonIgnore]
-    public string DisplayCreatorNickname => string.IsNullOrWhiteSpace(CreatorNicknameSnapshot)
-        ? "Автор не указан"
-        : CreatorNicknameSnapshot;
+    public string DisplayCreatorNickname
+    {
+        get
+        {
+            var publishedAuthor = IsPublic ? PublishedByNicknameSnapshot : string.Empty;
+            if (!string.IsNullOrWhiteSpace(publishedAuthor))
+                return publishedAuthor;
+            return string.IsNullOrWhiteSpace(CreatedByNicknameSnapshot)
+                ? "Автор не указан"
+                : CreatedByNicknameSnapshot;
+        }
+    }
+
+    [JsonIgnore]
+    public string DisplayCreator => $"Создатель: {DisplayCreatorNickname}";
 
     [JsonIgnore]
     public string DisplayVisibility => IsPublic ? "ОПУБЛИКОВАНА" : "ЛИЧНАЯ";
