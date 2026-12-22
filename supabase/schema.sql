@@ -34,6 +34,9 @@ create policy "Vector ID owners can update their profile"
     using ((select auth.uid()) = id)
     with check ((select auth.uid()) = id);
 
+-- Supabase projects may have permissive default grants on new public tables.
+-- Revoke PUBLIC as well as the API roles, then grant only what this table needs.
+revoke all privileges on table public.vector_profiles from public, anon, authenticated;
 grant select, insert, update on public.vector_profiles to authenticated;
 
 create table if not exists public.modpacks (
@@ -106,9 +109,10 @@ create policy "Owners can delete their modpacks"
     to authenticated
     using ((select auth.uid()) = owner_id);
 
+-- Remove permissive default grants, including inherited PUBLIC privileges.
+revoke all privileges on table public.modpacks from public, anon, authenticated;
 grant select on public.modpacks to anon, authenticated;
 grant insert, delete on public.modpacks to authenticated;
-revoke update on public.modpacks from anon, authenticated;
 grant update (name, description, minecraft_version, loader, updated_at)
     on public.modpacks to authenticated;
 
