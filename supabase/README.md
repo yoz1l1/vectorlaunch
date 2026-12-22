@@ -1,6 +1,10 @@
 # Vector community catalog (Supabase)
 
-This folder contains the hosted backend schema and Edge Function source. The desktop client is configured with only the project's public publishable key. Never put a Supabase secret or service-role key in Vector Launcher or this repository.
+This folder contains the hosted backend schema and Edge Function source. The desktop client bundles only the project's public publishable key and URL. Never put a Supabase secret or service-role key in Vector Launcher or this repository.
+
+## Current deployment status
+
+The schema and both catalog Edge Functions are deployed to the existing `boevaya-arena` Supabase project in `eu-central-1`, repurposed for Vector Catalog. The former game tables (`arena_profiles`, `arena_brawler_progress`, `arena_match_results`) and `arena_record_match` routine were removed after confirming the tables contained no rows. The old `arena-api` endpoint is retained as a retired stub returning HTTP 410; the available deployment integration does not expose a function-delete operation. Supabase-managed `auth`, `storage`, and `vault` schemas remain intact.
 
 ## Backend components
 
