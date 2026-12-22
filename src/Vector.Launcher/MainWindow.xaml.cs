@@ -520,7 +520,12 @@ public partial class MainWindow : Window
     private async Task RefreshCommunityCatalogAsync()
     {
         if (!_communityService.IsConfigured)
+        {
+            CommunityCatalogStatusText.Text = "Публичный каталог сейчас недоступен: проверь настройки подключения.";
+            CommunityCatalogStatusText.Visibility = Visibility.Visible;
+            CommunityCatalogEmptyText.Visibility = Visibility.Collapsed;
             return;
+        }
 
         try
         {
