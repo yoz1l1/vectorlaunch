@@ -39,6 +39,7 @@ public partial class MainWindow : Window
     private readonly ObservableCollection<MinecraftVersion> _releaseVersions = [];
     private readonly ObservableCollection<LocalModpack> _localModpacks = [];
     private readonly ObservableCollection<LocalModpack> _visibleModpacks = [];
+    private readonly ObservableCollection<PublicModpack> _communityModpacks = [];
     private readonly Dictionary<FrameworkElement, MagneticButtonState> _magneticStates = [];
     private readonly HashSet<Button> _buttonAudioAttached = [];
     private readonly HashSet<MagneticButtonState> _movingMagneticStates = [];
@@ -51,6 +52,7 @@ public partial class MainWindow : Window
     private readonly MinecraftGameService _gameService = new();
     private readonly SettingsService _settingsService = new();
     private readonly LocalModpackService _modpackService = new();
+    private readonly SupabaseCommunityService _communityService = new();
     private readonly VectorAssistantService _assistantService = new();
     private readonly QwenAgentService _qwenAgent = new();
     private ButtonSoundService? _buttonSoundService;
@@ -235,6 +237,7 @@ public partial class MainWindow : Window
         MainVersionCombo.ItemsSource = _releaseVersions;
         ModpacksItems.ItemsSource = _visibleModpacks;
         QuickModpackList.ItemsSource = _localModpacks;
+        CommunityModpacksItems.ItemsSource = _communityModpacks;
         SetModpackLibraryTab(showCatalog: true);
 
         Closed += (_, _) =>
@@ -257,6 +260,7 @@ public partial class MainWindow : Window
             SaveDrawingCanvas();
 
             _buttonSoundService?.Dispose();
+            _communityService.Dispose();
             _shutdownSoundPlayer?.Stop();
             _shutdownSoundPlayer?.Dispose();
             _shutdownSoundStream?.Dispose();
@@ -291,6 +295,7 @@ public partial class MainWindow : Window
 
         _ = LoadVersionsAsync();
         _ = RefreshModpacksAsync();
+        _ = RefreshVectorIdStatusAsync();
     }
 
     private void DrawerScrollViewer_PreviewMouseWheel(object sender, MouseWheelEventArgs e)
@@ -509,6 +514,241 @@ public partial class MainWindow : Window
         {
             SetStatus("Не удалось обновить библиотеку сборок: " + ex.Message);
             StartupLog.Write("Не удалось обновить библиотеку сборок.", ex);
+        }
+    }
+
+    private async Task RefreshVectorIdStatusAsync()
+    {
+        if (!_communityService.IsConfigured)
+        {
+            VectorIdStatusText.Text = "Сервер каталога не настроен";
+            VectorIdButton.Content = "Настроить Vector ID";
+            VectorIdSignOutButton.Visibility = Visibility.Collapsed;
+            CommunityCatalogStatusText.Text =
+                $"Для подключения нужен проект Supabase. Конфигурация: {_communityService.ConfigurationPath}";
+            CommunityCatalogStatusText.Visibility = Visibility.Visible;
+            return;
+        }
+
+        try
+        {
+            var signedIn = await _communityService.TryRestoreSessionAsync(_settings.PlayerNickname);
+            if (signedIn)
+            {
+                VectorIdStatusText.Text = $"Vector ID: {_communityService.CurrentNickname}";
+                VectorIdButton.Content = "Аккаунт";
+                VectorIdSignOutButton.Visibility = Visibility.Visible;
+                CommunityCatalogStatusText.Visibility = Visibility.Collapsed;
+                await RefreshCommunityCatalogAsync();
+            }
+            else
+            {
+                VectorIdStatusText.Text = "Не выполнен вход";
+                VectorIdButton.Content = "Войти / Vector ID";
+                VectorIdSignOutButton.Visibility = Visibility.Collapsed;
+            }
+        }
+        catch (Exception ex)
+        {
+            VectorIdStatusText.Text = "Vector ID недоступен";
+            CommunityCatalogStatusText.Text = ex.Message;
+            CommunityCatalogStatusText.Visibility = Visibility.Visible;
+        }
+    }
+
+    private async void VectorId_Click(object sender, RoutedEventArgs e)
+    {
+        if (!_communityService.IsConfigured)
+        {
+            MessageBox.Show(
+                this,
+                $"Сначала подключи сервер Supabase и сохрани его URL и publishable key в файле:\n{_communityService.ConfigurationPath}",
+                "Vector ID",
+                MessageBoxButton.OK,
+                MessageBoxImage.Information);
+            return;
+        }
+
+        var dialog = new VectorIdDialog(_settings.PlayerNickname) { Owner = this };
+        if (dialog.ShowDialog() != true)
+            return;
+
+        try
+        {
+            if (dialog.IsRegistration)
+            {
+                var ready = await _communityService.SignUpAsync(
+                    dialog.Email,
+                    dialog.Password,
+                    dialog.Nickname);
+                if (!ready)
+                {
+                    MessageBox.Show(
+                        this,
+                        "Аккаунт создан. Подтверди адрес электронной почты по ссылке из письма, затем войди через Vector ID.",
+                        "Vector ID",
+                        MessageBoxButton.OK,
+                        MessageBoxImage.Information);
+                    return;
+                }
+            }
+            else
+            {
+                await _communityService.SignInAsync(
+                    dialog.Email,
+                    dialog.Password,
+                    dialog.Nickname);
+            }
+
+            await RefreshVectorIdStatusAsync();
+            await RefreshCommunityCatalogAsync();
+            SetStatus($"Выполнен вход в Vector ID: {_communityService.CurrentNickname}.");
+        }
+        catch (Exception ex)
+        {
+            ShowError("Не удалось выполнить вход в Vector ID", ex);
+        }
+    }
+
+    private async void VectorIdSignOut_Click(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            await _communityService.SignOutAsync();
+            await RefreshVectorIdStatusAsync();
+            SetStatus("Выход из Vector ID выполнен.");
+        }
+        catch (Exception ex)
+        {
+            ShowError("Не удалось выйти из Vector ID", ex);
+        }
+    }
+
+    private async Task RefreshCommunityCatalogAsync()
+    {
+        if (!_communityService.IsConfigured)
+            return;
+
+        try
+        {
+            var packs = await _communityService.SearchPublicModpacksAsync(CommunityCatalogSearchBox.Text);
+            _communityModpacks.Clear();
+            foreach (var pack in packs)
+                _communityModpacks.Add(pack);
+
+            CommunityCatalogStatusText.Visibility = Visibility.Collapsed;
+            CommunityCatalogEmptyText.Visibility = packs.Count == 0
+                ? Visibility.Visible
+                : Visibility.Collapsed;
+        }
+        catch (Exception ex)
+        {
+            CommunityCatalogStatusText.Text = ex.Message;
+            CommunityCatalogStatusText.Visibility = Visibility.Visible;
+            CommunityCatalogEmptyText.Visibility = Visibility.Collapsed;
+        }
+    }
+
+    private async void RefreshCommunityCatalog_Click(object sender, RoutedEventArgs e)
+        => await RefreshCommunityCatalogAsync();
+
+    private async void DownloadCommunityModpack_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is not Button button || button.Tag is not PublicModpack pack)
+            return;
+
+        button.IsEnabled = false;
+        try
+        {
+            var temporaryArchive = await _communityService.DownloadPublicArchiveAsync(pack);
+            LocalModpack localPack;
+            try
+            {
+                localPack = await _modpackService.ImportArchiveAsync(
+                    temporaryArchive,
+                    pack.Name,
+                    pack.Description,
+                    pack.CreatorNickname);
+            }
+            finally
+            {
+                if (File.Exists(temporaryArchive))
+                    File.Delete(temporaryArchive);
+            }
+
+            _localModpacks.Insert(0, localPack);
+            RefreshVisibleModpacks();
+            QuickModpackEmptyText.Visibility = Visibility.Collapsed;
+            UpdateQuickModpackSelectionDisplay();
+            SetStatus($"Сборка «{pack.Name}» добавлена в твою коллекцию.");
+        }
+        catch (Exception ex)
+        {
+            ShowError("Не удалось скачать сборку", ex);
+        }
+        finally
+        {
+            button.IsEnabled = true;
+        }
+    }
+
+    private async void PublishModpack_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is not Button button || button.Tag is not LocalModpack pack)
+            return;
+
+        if (pack.IsPublic)
+        {
+            SetStatus($"Сборка «{pack.Name}» уже опубликована.");
+            return;
+        }
+
+        if (!_communityService.IsConfigured)
+        {
+            MessageBox.Show(
+                this,
+                $"Сервер каталога ещё не настроен. Конфигурация: {_communityService.ConfigurationPath}",
+                "Публикация сборки",
+                MessageBoxButton.OK,
+                MessageBoxImage.Information);
+            return;
+        }
+
+        if (!_communityService.IsSignedIn)
+        {
+            VectorId_Click(sender, e);
+            if (!_communityService.IsSignedIn)
+                return;
+        }
+
+        var consent = MessageBox.Show(
+            this,
+            $"Опубликовать «{pack.Name}»?\n\nВ общий каталог будут отправлены ZIP-архив, название, описание, версия Minecraft и твой публичный ник Vector ID. После публикации сборка станет доступна другим пользователям.",
+            "Подтверждение публикации",
+            MessageBoxButton.YesNo,
+            MessageBoxImage.Question);
+        if (consent != MessageBoxResult.Yes)
+            return;
+
+        button.IsEnabled = false;
+        try
+        {
+            await _communityService.PublishAsync(
+                pack,
+                _settings.SelectedVersionId,
+                _settings.SelectedLoader);
+            await _modpackService.UpdateMetadataAsync(pack);
+            RefreshVisibleModpacks();
+            await RefreshCommunityCatalogAsync();
+            SetStatus($"Сборка «{pack.Name}» опубликована. Автор: {pack.PublishedByNicknameSnapshot}.");
+        }
+        catch (Exception ex)
+        {
+            ShowError("Не удалось опубликовать сборку", ex);
+        }
+        finally
+        {
+            button.IsEnabled = true;
         }
     }
 
@@ -4361,6 +4601,10 @@ public partial class MainWindow : Window
         {
             pack.Name = editor.PackName;
             pack.Description = editor.PackDescription;
+            if (pack.IsPublic && !string.IsNullOrWhiteSpace(pack.RemoteId))
+            {
+                await _communityService.UpdatePublishedMetadataAsync(pack);
+            }
             await _modpackService.UpdateMetadataAsync(pack);
             RefreshVisibleModpacks();
             UpdateQuickModpackSelectionDisplay();
