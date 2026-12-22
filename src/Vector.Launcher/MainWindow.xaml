@@ -2341,7 +2341,16 @@
                                           PanningMode="VerticalOnly"
                                           FontFamily="Segoe UI"
                                           FontSize="13"
-                                          PreviewMouseWheel="DrawerScrollViewer_PreviewMouseWheel">
+                                          PreviewMouseWheel="DrawerScrollViewer_PreviewMouseWheel"
+                                          PreviewKeyDown="BuildsContentScrollViewer_PreviewKeyDown"
+                                          IsDeferredScrollingEnabled="False">
+                                <ScrollViewer.Resources>
+                                    <Style TargetType="{x:Type ScrollBar}">
+                                        <Setter Property="Width" Value="7" />
+                                        <Setter Property="Background" Value="Transparent" />
+                                        <Setter Property="Margin" Value="2,0,0,0" />
+                                    </Style>
+                                </ScrollViewer.Resources>
                                 <StackPanel Margin="7,0,10,22">
                                 <StackPanel x:Name="CommunityCatalogPanel">
                                     <Grid Margin="1,0,1,8">
@@ -2443,8 +2452,12 @@
                                             <TextBlock Text="ОПИСАНИЕ" FontSize="10"
                                                        FontWeight="SemiBold" Foreground="#BDBDBD"
                                                        Margin="0,17,0,5" />
-                                            <TextBlock x:Name="CommunityDetailDescriptionText" FontSize="12"
-                                                       Foreground="#E0E0E0" TextWrapping="Wrap" />
+                                            <Border Background="#151515" BorderBrush="#343434"
+                                                    BorderThickness="1" CornerRadius="10"
+                                                    Padding="11">
+                                                <TextBlock x:Name="CommunityDetailDescriptionText" FontSize="12"
+                                                           Foreground="#E0E0E0" TextWrapping="Wrap" />
+                                            </Border>
                                             <TextBlock Text="МОДЫ В СБОРКЕ" FontSize="10"
                                                        FontWeight="SemiBold" Foreground="#BDBDBD"
                                                        Margin="0,17,0,6" />
@@ -2455,9 +2468,20 @@
                                                     <ItemsControl x:Name="CommunityDetailModsItems">
                                                         <ItemsControl.ItemTemplate>
                                                             <DataTemplate>
-                                                                <TextBlock Text="{Binding}" FontSize="11"
-                                                                           Foreground="#D5D5D5"
-                                                                           Margin="0,2,0,4" />
+                                                                <Border Background="#202020" CornerRadius="7"
+                                                                        Padding="8,5" Margin="0,0,0,5">
+                                                                    <Grid>
+                                                                        <Grid.ColumnDefinitions>
+                                                                            <ColumnDefinition Width="7" />
+                                                                            <ColumnDefinition Width="*" />
+                                                                        </Grid.ColumnDefinitions>
+                                                                        <Ellipse Width="4" Height="4" Fill="#A9A9A9"
+                                                                                 VerticalAlignment="Center"
+                                                                                 HorizontalAlignment="Center" />
+                                                                        <TextBlock Grid.Column="1" Text="{Binding}" FontSize="10.5"
+                                                                                   Foreground="#D5D5D5" />
+                                                                    </Grid>
+                                                                </Border>
                                                             </DataTemplate>
                                                         </ItemsControl.ItemTemplate>
                                                     </ItemsControl>
