@@ -2263,6 +2263,11 @@
                                 </Grid>
 
                                 <StackPanel x:Name="CommunityCatalogPanel" FontFamily="Segoe UI">
+                                    <StackPanel.Resources>
+                                        <Style TargetType="{x:Type TextBlock}">
+                                            <Setter Property="FontFamily" Value="Segoe UI" />
+                                        </Style>
+                                    </StackPanel.Resources>
                                     <Border Background="#202020" BorderBrush="#454545" BorderThickness="1"
                                             CornerRadius="16" Padding="16" Margin="0,0,0,12">
                                         <Grid>
