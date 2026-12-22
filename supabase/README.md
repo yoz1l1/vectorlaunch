@@ -17,13 +17,13 @@ The schema and both catalog Edge Functions are deployed to the existing `boevaya
 
 ## Deployment checklist
 
-1. Use a dedicated Supabase project for Vector. Do not reuse an unrelated project without confirming it is the intended target.
+1. Choose the intended Supabase project and inventory existing app-specific objects before removing or repurposing them.
 2. Apply schema.sql to that project.
 3. Deploy modpack-publish with JWT verification enabled.
 4. Deploy modpack-download with JWT verification disabled. The function itself checks is_public = true before creating a signed URL.
 5. Run Supabase security checks and verify RLS on public tables and Storage.
 6. Keep email confirmation enabled. Configure a production SMTP provider before inviting users.
-7. Configure the desktop client at %AppData%\VectorLauncher\community-catalog.json with:
+7. The official launcher build bundles this deployment's public URL and publishable key. For another project, override them in `%AppData%\\VectorLauncher\\community-catalog.json` with:
 
     {
       "projectUrl": "https://YOUR_PROJECT_REF.supabase.co",
