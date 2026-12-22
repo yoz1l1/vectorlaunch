@@ -2,7 +2,7 @@ using System.IO;
 using System.Net;
 using System.Net.Http;
 using System.Net.Http.Json;
-using System.Net.Http.Json;
+using System.Security.Cryptography;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Text.RegularExpressions;
@@ -55,13 +55,33 @@ public sealed class SupabaseCommunityService : IDisposable
         _configuration = LoadConfiguration();
     }
 
+    public static string CreateOwnerToken()
+    {
+        var bytes = RandomNumberGenerator.GetBytes(32);
+        try
+        {
+            return Convert.ToBase64String(bytes)
+                .TrimEnd('=')
+                .Replace('+', '-')
+                .Replace('/', '_');
+        }
+        finally
+        {
+            CryptographicOperations.ZeroMemory(bytes);
+        }
+    }
+
+    public static string ProtectOwnerToken(string token) => WindowsSecretProtection.Protect(token);
+
+    public static string UnprotectOwnerToken(string protectedToken) => WindowsSecretProtection.Unprotect(protectedToken);
+
     public async Task<IReadOnlyList<PublicModpack>> SearchPublicModpacksAsync(
         string? query,
         CancellationToken cancellationToken = default)
     {
         EnsureConfigured();
 
-        var url = $"{RestUri("community_modpacks")}?select=id,name,description,creator_nickname,minecraft_version,loader,drive_url,created_at&is_public=eq.true&order=created_at.desc&limit=80";
+        var url = $"{RestUri("community_modpacks")}?select=id,name,description,creator_nickname,minecraft_version,loader,drive_url,mods_list,created_at&is_public=eq.true&order=created_at.desc&limit=80";
 
         if (!string.IsNullOrWhiteSpace(query))
         {
@@ -84,19 +104,23 @@ public sealed class SupabaseCommunityService : IDisposable
         return packs ?? [];
     }
 
-    public async Task SubmitCommunityModpackAsync(
+    public async Task<string> SubmitCommunityModpackAsync(
         string name,
         string creatorNickname,
         string description,
         string minecraftVersion,
         string loader,
         string driveUrl,
+        string modsList,
+        string ownerToken,
         CancellationToken cancellationToken = default)
     {
         EnsureConfigured();
 
         if (!TryNormalizeGoogleDriveUrl(driveUrl, out var normalizedUrl, out var validationError))
             throw new InvalidDataException(validationError);
+        if (string.IsNullOrWhiteSpace(ownerToken) || ownerToken.Length is < 43 or > 64)
+            throw new InvalidDataException("Не удалось создать защищённый ключ владельца публикации.");
 
         using var request = new HttpRequestMessage(
             HttpMethod.Post,
@@ -109,7 +133,9 @@ public sealed class SupabaseCommunityService : IDisposable
                 description,
                 minecraft_version = minecraftVersion,
                 loader,
-                drive_url = normalizedUrl
+                drive_url = normalizedUrl,
+                mods_list = modsList,
+                owner_token = ownerToken
             })
         };
         AddPublicHeaders(request);
@@ -117,6 +143,53 @@ public sealed class SupabaseCommunityService : IDisposable
         var result = await SendJsonAsync<SubmissionResponse>(request, cancellationToken);
         if (string.IsNullOrWhiteSpace(result?.Id))
             throw new InvalidDataException("Сервер не подтвердил публикацию сборки.");
+
+        return result.Id;
+    }
+
+    public async Task UpdateCommunityModpackAsync(
+        string id,
+        string name,
+        string creatorNickname,
+        string description,
+        string minecraftVersion,
+        string loader,
+        string driveUrl,
+        string modsList,
+        string ownerToken,
+        CancellationToken cancellationToken = default)
+    {
+        EnsureConfigured();
+
+        if (string.IsNullOrWhiteSpace(id))
+            throw new ArgumentException("Не указан ID публикации.", nameof(id));
+        if (!TryNormalizeGoogleDriveUrl(driveUrl, out var normalizedUrl, out var validationError))
+            throw new InvalidDataException(validationError);
+        if (string.IsNullOrWhiteSpace(ownerToken) || ownerToken.Length is < 43 or > 64)
+            throw new InvalidDataException("Не найден защищённый ключ владельца публикации.");
+
+        using var request = new HttpRequestMessage(
+            HttpMethod.Post,
+            FunctionUri("modpack-manage"))
+        {
+            Content = JsonContent.Create(new
+            {
+                id,
+                owner_token = ownerToken,
+                name,
+                creator_nickname = creatorNickname,
+                description,
+                minecraft_version = minecraftVersion,
+                loader,
+                drive_url = normalizedUrl,
+                mods_list = modsList
+            })
+        };
+        AddPublicHeaders(request);
+
+        var result = await SendJsonAsync<SubmissionResponse>(request, cancellationToken);
+        if (!string.Equals(result?.Id, id, StringComparison.OrdinalIgnoreCase))
+            throw new InvalidDataException("Сервер не подтвердил обновление публикации.");
     }
 
     public static bool TryNormalizeGoogleDriveUrl(
