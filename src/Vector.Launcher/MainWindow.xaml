@@ -2323,7 +2323,7 @@
                                                     <StackPanel>
                                                         <TextBlock Text="{Binding Name}" FontSize="9"
                                                                    FontWeight="SemiBold" Foreground="#F3F3F3" />
-                                                        <TextBlock Text="{Binding CreatorNickname, StringFormat=Автор: {0}}"
+                                                        <TextBlock Text="{Binding DisplayCreator}"
                                                                    FontSize="7" Foreground="#B8B8B8"
                                                                    Margin="0,7,0,0" />
                                                         <TextBlock Text="{Binding Description}" FontSize="7.2"
