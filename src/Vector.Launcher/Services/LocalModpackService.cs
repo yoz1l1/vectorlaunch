@@ -89,7 +89,6 @@ public sealed class LocalModpackService
                 CreatedAtUtc = now,
                 UpdatedAtUtc = now,
                 SizeBytes = new FileInfo(archive).Length,
-                IsPublic = false
             };
 
             await SaveNewMetadataAsync(pack, packDirectory, cancellationToken);
@@ -198,7 +197,6 @@ public sealed class LocalModpackService
                 CreatedAtUtc = now,
                 UpdatedAtUtc = now,
                 SizeBytes = new FileInfo(archive).Length,
-                IsPublic = false
             };
 
             await SaveNewMetadataAsync(pack, directory, cancellationToken);
@@ -256,7 +254,6 @@ public sealed class LocalModpackService
                 CreatedAtUtc = now,
                 UpdatedAtUtc = now,
                 SizeBytes = new FileInfo(destination).Length,
-                IsPublic = false
             };
 
             await SaveNewMetadataAsync(pack, directory, cancellationToken);
