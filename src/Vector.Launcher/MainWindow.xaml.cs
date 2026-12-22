@@ -84,6 +84,7 @@ public partial class MainWindow : Window
     private Color _accentColor = Color.FromRgb(228, 228, 228);
     private FrameworkElement? _activeDrawerPanel;
     private bool _isDrawerAnimating;
+    private bool _quickModpackPickerClosing;
     private Button? _drawerSourceButton;
     private ContentPresenter? _drawerSourcePresenter;
     private double _drawerSourceButtonOpacity = 1;
@@ -97,8 +98,8 @@ public partial class MainWindow : Window
     private Point _drawerTargetCenter;
     private Size _drawerSourceSize;
     private Size _drawerLiquidDropSize;
-    private const double DrawerOpenSpeedFactor = 1.9008d;
-    private const double DrawerCloseSpeedFactor = 1.2d;
+    private const double DrawerOpenSpeedFactor = 1.08d;
+    private const double DrawerCloseSpeedFactor = 1.0d;
 
     private Size _drawerTargetSize;
     private Point _drawerMorphFromCenter;
@@ -556,7 +557,7 @@ public partial class MainWindow : Window
         _activeDrawerPanel = GetDrawerPanel(page);
         _activeDrawerPanel.Visibility = Visibility.Visible;
         _activeDrawerPanel.Opacity = 0;
-        SetPanelOffset(_activeDrawerPanel, 8);
+        SetPanelOffset(_activeDrawerPanel, 14);
 
         sourceButton.ApplyTemplate();
         sourceButton.BeginAnimation(UIElement.OpacityProperty, null);
@@ -680,7 +681,7 @@ public partial class MainWindow : Window
 
         _mainScreenBlur.BeginAnimation(
             BlurEffect.RadiusProperty,
-            new DoubleAnimation(0d, 17d, GetDrawerOpenDuration(520d))
+            new DoubleAnimation(0d, 17d, GetDrawerOpenDuration(560d))
             {
                 EasingFunction = new QuinticEase { EasingMode = EasingMode.EaseInOut }
             });
@@ -714,9 +715,9 @@ public partial class MainWindow : Window
 
         DrawerPanelContent.BeginAnimation(
             OpacityProperty,
-            new DoubleAnimation(0d, 1d, GetDrawerOpenDuration(250d))
+            new DoubleAnimation(0d, 1d, GetDrawerOpenDuration(390d))
             {
-                BeginTime = GetDrawerOpenDuration(135d),
+                BeginTime = GetDrawerOpenDuration(110d),
                 EasingFunction = new QuinticEase { EasingMode = EasingMode.EaseInOut }
             });
 
@@ -724,7 +725,7 @@ public partial class MainWindow : Window
         {
             _activeDrawerPanel.BeginAnimation(OpacityProperty, null);
             _activeDrawerPanel.Opacity = 0d;
-            SetPanelOffset(_activeDrawerPanel, 10d);
+            SetPanelOffset(_activeDrawerPanel, 14d);
             if (_activeDrawerPanel is ScrollViewer scrollViewer)
                 scrollViewer.ScrollToTop();
 
@@ -790,7 +791,7 @@ public partial class MainWindow : Window
         next.BeginAnimation(OpacityProperty, null);
         next.Visibility = Visibility.Visible;
         next.Opacity = 0;
-        SetPanelOffset(next, 8);
+        SetPanelOffset(next, 14);
         if (next is ScrollViewer scrollViewer)
             scrollViewer.ScrollToTop();
         AnimatePanelIn(next);
@@ -1613,18 +1614,18 @@ public partial class MainWindow : Window
     {
         panel.BeginAnimation(
             OpacityProperty,
-            new DoubleAnimation(1d, GetDrawerOpenDuration(285d))
+            new DoubleAnimation(1d, GetDrawerOpenDuration(380d))
             {
                 BeginTime = beginTime,
-                EasingFunction = new QuinticEase { EasingMode = EasingMode.EaseInOut }
+                EasingFunction = new QuinticEase { EasingMode = EasingMode.EaseOut }
             });
 
         GetPanelTransform(panel).BeginAnimation(
             TranslateTransform.YProperty,
-            new DoubleAnimation(0d, GetDrawerOpenDuration(345d))
+            new DoubleAnimation(0d, GetDrawerOpenDuration(460d))
             {
                 BeginTime = beginTime,
-                EasingFunction = new QuinticEase { EasingMode = EasingMode.EaseInOut }
+                EasingFunction = new QuinticEase { EasingMode = EasingMode.EaseOut }
             });
     }
 
@@ -1996,7 +1997,7 @@ public partial class MainWindow : Window
             {
                 _activeDrawerPanel.BeginAnimation(OpacityProperty, null);
                 _activeDrawerPanel.Opacity = 0;
-                SetPanelOffset(_activeDrawerPanel, 8);
+                SetPanelOffset(_activeDrawerPanel, 14);
                 if (_activeDrawerPanel is ScrollViewer scrollViewer)
                     scrollViewer.ScrollToTop();
                 AnimatePanelIn(_activeDrawerPanel);
@@ -2034,12 +2035,12 @@ public partial class MainWindow : Window
         DrawerBackdrop.IsHitTestVisible = false;
         DrawerMotionHost.IsHitTestVisible = false;
 
-        var collapseDuration = GetDrawerCloseDuration(500d);
-        var collapseEase = new CubicEase { EasingMode = EasingMode.EaseIn };
+        var collapseDuration = GetDrawerCloseDuration(560d);
+        var collapseEase = new QuinticEase { EasingMode = EasingMode.EaseIn };
 
         DrawerPanelContent.BeginAnimation(
             OpacityProperty,
-            new DoubleAnimation(DrawerPanelContent.Opacity, 0d, GetDrawerCloseDuration(155d))
+            new DoubleAnimation(DrawerPanelContent.Opacity, 0d, GetDrawerCloseDuration(210d))
             {
                 EasingFunction = new CubicEase { EasingMode = EasingMode.EaseIn }
             });
@@ -2048,7 +2049,7 @@ public partial class MainWindow : Window
         {
             _activeDrawerPanel.BeginAnimation(
                 OpacityProperty,
-                new DoubleAnimation(_activeDrawerPanel.Opacity, 0d, GetDrawerCloseDuration(125d))
+                new DoubleAnimation(_activeDrawerPanel.Opacity, 0d, GetDrawerCloseDuration(180d))
                 {
                     EasingFunction = new CubicEase { EasingMode = EasingMode.EaseIn }
                 });
@@ -2056,21 +2057,21 @@ public partial class MainWindow : Window
 
         DrawerMotionHost.BeginAnimation(
             UIElement.OpacityProperty,
-            new DoubleAnimation(1d, 0.12d, GetDrawerCloseDuration(365d))
+            new DoubleAnimation(1d, 0.12d, GetDrawerCloseDuration(440d))
             {
                 EasingFunction = new CubicEase { EasingMode = EasingMode.EaseIn }
             });
 
         DrawerBackdrop.BeginAnimation(
             OpacityProperty,
-            new DoubleAnimation(DrawerBackdrop.Opacity, 0d, GetDrawerCloseDuration(390d))
+            new DoubleAnimation(DrawerBackdrop.Opacity, 0d, GetDrawerCloseDuration(480d))
             {
                 EasingFunction = collapseEase
             });
 
         _mainScreenBlur.BeginAnimation(
             BlurEffect.RadiusProperty,
-            new DoubleAnimation(_mainScreenBlur.Radius, 0d, GetDrawerCloseDuration(420d))
+            new DoubleAnimation(_mainScreenBlur.Radius, 0d, GetDrawerCloseDuration(510d))
             {
                 EasingFunction = new CubicEase { EasingMode = EasingMode.EaseIn }
             });
@@ -3244,18 +3245,17 @@ public partial class MainWindow : Window
     {
         _drawingDockOpen = true;
         DrawingDockToggleButton.Visibility = Visibility.Collapsed;
-        DrawingDockPaletteButton.Visibility = Visibility.Collapsed;
         DrawingDockPanel.IsHitTestVisible = true;
 
         DrawingDockTransform.BeginAnimation(
             TranslateTransform.XProperty,
-            new DoubleAnimation(DrawingDockTransform.X, 0d, TimeSpan.FromMilliseconds(315d))
+            new DoubleAnimation(DrawingDockTransform.X, 0d, TimeSpan.FromMilliseconds(400d))
             {
                 EasingFunction = new QuinticEase { EasingMode = EasingMode.EaseOut }
             });
         DrawingDockPanel.BeginAnimation(
             UIElement.OpacityProperty,
-            new DoubleAnimation(DrawingDockPanel.Opacity, 1d, TimeSpan.FromMilliseconds(240d))
+            new DoubleAnimation(DrawingDockPanel.Opacity, 1d, TimeSpan.FromMilliseconds(340d))
             {
                 EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
             });
@@ -3269,16 +3269,15 @@ public partial class MainWindow : Window
         _drawingDockOpen = false;
         DrawingDockPanel.IsHitTestVisible = false;
         DrawingDockToggleButton.Visibility = Visibility.Visible;
-        DrawingDockPaletteButton.Visibility = Visibility.Visible;
         DrawingDockTransform.BeginAnimation(
             TranslateTransform.XProperty,
-            new DoubleAnimation(DrawingDockTransform.X, 300d, TimeSpan.FromMilliseconds(285d))
+            new DoubleAnimation(DrawingDockTransform.X, 300d, TimeSpan.FromMilliseconds(360d))
             {
                 EasingFunction = new QuinticEase { EasingMode = EasingMode.EaseIn }
             });
         DrawingDockPanel.BeginAnimation(
             UIElement.OpacityProperty,
-            new DoubleAnimation(DrawingDockPanel.Opacity, 0d, TimeSpan.FromMilliseconds(200d))
+            new DoubleAnimation(DrawingDockPanel.Opacity, 0d, TimeSpan.FromMilliseconds(260d))
             {
                 EasingFunction = new CubicEase { EasingMode = EasingMode.EaseIn }
             });
@@ -3994,19 +3993,93 @@ public partial class MainWindow : Window
 
     private void ToggleQuickModpackPicker_Click(object sender, RoutedEventArgs e)
     {
-        if (QuickModpackPickerPanel.Visibility == Visibility.Visible)
+        if (QuickModpackPickerPanel.Visibility == Visibility.Visible && !_quickModpackPickerClosing)
         {
-            QuickModpackPickerPanel.Visibility = Visibility.Collapsed;
+            CloseQuickModpackPicker();
             return;
         }
 
         UpdateQuickModpackSelectionDisplay();
+        OpenQuickModpackPicker();
+    }
+
+    private void OpenQuickModpackPicker()
+    {
+        _quickModpackPickerClosing = false;
+        QuickModpackPickerPanel.BeginAnimation(UIElement.OpacityProperty, null);
+        QuickModpackPickerTransform.BeginAnimation(TranslateTransform.YProperty, null);
         QuickModpackPickerPanel.Visibility = Visibility.Visible;
+        QuickModpackPickerPanel.IsHitTestVisible = true;
+        QuickModpackPickerPanel.Opacity = 0d;
+        QuickModpackPickerTransform.Y = 12d;
+
+        var fadeIn = new DoubleAnimation(0d, 1d, TimeSpan.FromMilliseconds(340d))
+        {
+            FillBehavior = FillBehavior.Stop,
+            EasingFunction = new QuinticEase { EasingMode = EasingMode.EaseOut }
+        };
+        fadeIn.Completed += (_, _) =>
+        {
+            if (!_quickModpackPickerClosing && QuickModpackPickerPanel.Visibility == Visibility.Visible)
+                QuickModpackPickerPanel.Opacity = 1d;
+        };
+        QuickModpackPickerPanel.BeginAnimation(UIElement.OpacityProperty, fadeIn);
+
+        var slideIn = new DoubleAnimation(12d, 0d, TimeSpan.FromMilliseconds(400d))
+        {
+            FillBehavior = FillBehavior.Stop,
+            EasingFunction = new QuinticEase { EasingMode = EasingMode.EaseOut }
+        };
+        slideIn.Completed += (_, _) =>
+        {
+            if (!_quickModpackPickerClosing && QuickModpackPickerPanel.Visibility == Visibility.Visible)
+                QuickModpackPickerTransform.Y = 0d;
+        };
+        QuickModpackPickerTransform.BeginAnimation(TranslateTransform.YProperty, slideIn);
+    }
+
+    private void CloseQuickModpackPicker()
+    {
+        if (QuickModpackPickerPanel.Visibility != Visibility.Visible || _quickModpackPickerClosing)
+            return;
+
+        _quickModpackPickerClosing = true;
+        QuickModpackPickerPanel.IsHitTestVisible = false;
+
+        var fadeOut = new DoubleAnimation(
+            QuickModpackPickerPanel.Opacity,
+            0d,
+            TimeSpan.FromMilliseconds(210d))
+        {
+            FillBehavior = FillBehavior.Stop,
+            EasingFunction = new CubicEase { EasingMode = EasingMode.EaseIn }
+        };
+        fadeOut.Completed += (_, _) =>
+        {
+            if (!_quickModpackPickerClosing)
+                return;
+
+            QuickModpackPickerPanel.Visibility = Visibility.Collapsed;
+            QuickModpackPickerPanel.Opacity = 0d;
+            QuickModpackPickerTransform.BeginAnimation(TranslateTransform.YProperty, null);
+            QuickModpackPickerTransform.Y = 10d;
+            _quickModpackPickerClosing = false;
+        };
+
+        QuickModpackPickerPanel.BeginAnimation(UIElement.OpacityProperty, fadeOut);
+        QuickModpackPickerTransform.BeginAnimation(
+            TranslateTransform.YProperty,
+            new DoubleAnimation
+            {
+                To = 10d,
+                Duration = TimeSpan.FromMilliseconds(250d),
+                EasingFunction = new QuinticEase { EasingMode = EasingMode.EaseIn }
+            });
     }
 
     private void CloseQuickModpackPicker_Click(object sender, RoutedEventArgs e)
     {
-        QuickModpackPickerPanel.Visibility = Visibility.Collapsed;
+        CloseQuickModpackPicker();
     }
 
     private void QuickModpackList_SelectionChanged(object sender, SelectionChangedEventArgs e)
@@ -4020,7 +4093,7 @@ public partial class MainWindow : Window
         _draftSelectedModpackId = pack.Id;
         QuickModpackButton.ToolTip =
             $"Выбранная сборка: {pack.Name} · сохранится кнопкой «Сохранить профиль»";
-        QuickModpackPickerPanel.Visibility = Visibility.Collapsed;
+        CloseQuickModpackPicker();
         MarkProfileSettingsDirty();
     }
 
@@ -4028,13 +4101,13 @@ public partial class MainWindow : Window
     {
         _draftSelectedModpackId = string.Empty;
         UpdateQuickModpackSelectionDisplay();
-        QuickModpackPickerPanel.Visibility = Visibility.Collapsed;
+        CloseQuickModpackPicker();
         MarkProfileSettingsDirty();
     }
 
     private void OpenPacksFromQuickPicker_Click(object sender, RoutedEventArgs e)
     {
-        QuickModpackPickerPanel.Visibility = Visibility.Collapsed;
+        CloseQuickModpackPicker();
         if (_isDrawerOpen)
             SwitchDrawerPage("Packs");
         else
