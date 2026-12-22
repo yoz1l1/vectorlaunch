@@ -154,7 +154,19 @@ public sealed class LocalModpackService
             catch (IOException) { }
         }
 
-        return string.Join(Environment.NewLine, names.Take(100));
+        var selectedNames = new List<string>();
+        var remainingCharacters = 6000;
+        foreach (var name in names.Take(100))
+        {
+            var required = name.Length + (selectedNames.Count == 0 ? 0 : Environment.NewLine.Length);
+            if (required > remainingCharacters)
+                break;
+
+            selectedNames.Add(name);
+            remainingCharacters -= required;
+        }
+
+        return string.Join(Environment.NewLine, selectedNames);
     }
 
     public async Task RebuildArchiveAsync(LocalModpack pack, CancellationToken cancellationToken = default)
