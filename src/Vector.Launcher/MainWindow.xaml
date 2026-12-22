@@ -2262,7 +2262,7 @@
                                             Click="ShowMyModpacks_Click" />
                                 </Grid>
 
-                                <StackPanel x:Name="CommunityCatalogPanel" FontFamily="Segoe UI">
+                                <StackPanel x:Name="CommunityCatalogPanel">
                                     <StackPanel.Resources>
                                         <Style TargetType="{x:Type TextBlock}">
                                             <Setter Property="FontFamily" Value="Segoe UI" />
