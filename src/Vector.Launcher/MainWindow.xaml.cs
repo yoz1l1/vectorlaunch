@@ -4219,17 +4219,7 @@ public partial class MainWindow : Window
 
     private async void CreateModpack_Click(object sender, RoutedEventArgs e)
     {
-        var folderDialog = new OpenFolderDialog
-        {
-            Title = "Выбери папку с модами и файлами сборки",
-            Multiselect = false
-        };
-
-        if (folderDialog.ShowDialog(this) != true)
-            return;
-
-        var folderName = Path.GetFileName(Path.TrimEndingDirectorySeparator(folderDialog.FolderName));
-        var editor = new ModpackEditorDialog("Создать сборку", folderName, string.Empty)
+        var editor = new ModpackEditorDialog("Создать сборку", string.Empty, string.Empty)
         {
             Owner = this
         };
@@ -4238,8 +4228,7 @@ public partial class MainWindow : Window
 
         try
         {
-            var pack = await _modpackService.CreateFromFolderAsync(
-                folderDialog.FolderName,
+            var pack = await _modpackService.CreateWorkspaceAsync(
                 editor.PackName,
                 editor.PackDescription,
                 GetModpackCreatorNicknameSnapshot());
@@ -4249,11 +4238,22 @@ public partial class MainWindow : Window
             QuickModpackEmptyText.Visibility = Visibility.Collapsed;
             UpdateQuickModpackSelectionDisplay();
             SetModpackLibraryTab(showCatalog: false);
-            SetStatus($"Личная сборка «{pack.Name}» сохранена.");
+
+            var workspace = _modpackService.GetWorkspaceDirectory(pack);
+            if (workspace is not null)
+            {
+                Process.Start(new ProcessStartInfo
+                {
+                    FileName = workspace,
+                    UseShellExecute = true
+                });
+            }
+
+            SetStatus($"Папка сборки «{pack.Name}» создана. Добавь моды и нажми «Обновить ZIP».");
         }
         catch (Exception ex)
         {
-            ShowError("Не удалось создать архив сборки", ex);
+            ShowError("Не удалось создать папку сборки", ex);
         }
     }
 
@@ -4298,6 +4298,50 @@ public partial class MainWindow : Window
         catch (Exception ex)
         {
             ShowError("Не удалось импортировать ZIP", ex);
+        }
+    }
+
+    private void OpenModpackWorkspace_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is not Button button || button.Tag is not LocalModpack pack)
+            return;
+
+        var workspace = _modpackService.GetWorkspaceDirectory(pack);
+        if (workspace is null)
+        {
+            SetStatus("Для этой сборки рабочая папка не создана.");
+            return;
+        }
+
+        try
+        {
+            Process.Start(new ProcessStartInfo
+            {
+                FileName = workspace,
+                UseShellExecute = true
+            });
+        }
+        catch (Exception ex)
+        {
+            ShowError("Не удалось открыть папку сборки", ex);
+        }
+    }
+
+    private async void RebuildModpackArchive_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is not Button button || button.Tag is not LocalModpack pack)
+            return;
+
+        try
+        {
+            await _modpackService.RebuildArchiveAsync(pack);
+            RefreshVisibleModpacks();
+            UpdateQuickModpackSelectionDisplay();
+            SetStatus($"Архив сборки «{pack.Name}» обновлён.");
+        }
+        catch (Exception ex)
+        {
+            ShowError("Не удалось обновить ZIP сборки", ex);
         }
     }
 
