@@ -15,7 +15,7 @@ public sealed class LocalModpack
     public string Description { get; set; } = string.Empty;
 
     // Immutable display-name snapshot captured when the pack is first created/imported.
-    // The online publication flow will capture the authenticated Vector ID nickname again at upload time.
+    // This local author label is not an online account or identity.
     [JsonPropertyName("creatorNicknameSnapshot")]
     public string CreatedByNicknameSnapshot { get; set; } = "Не указан";
 
