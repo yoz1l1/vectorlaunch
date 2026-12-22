@@ -84,7 +84,7 @@ public sealed class SupabaseCommunityService : IDisposable
             ClearPendingNickname();
             return true;
         }
-        catch (SupabaseRequestException ex) when (ex.StatusCode is 401 or 403)
+        catch (SupabaseRequestException ex) when (ex.StatusCode is 400 or 401 or 403)
         {
             ClearStoredSession();
             return false;
@@ -433,11 +433,11 @@ public sealed class SupabaseCommunityService : IDisposable
     {
         try
         {
-            var escapedPath = string.Join("/", storagePath.Split('/').Select(Uri.EscapeDataString));
-            var storageUri = new Uri(
-                _configuration.ProjectUrl.TrimEnd('/') + "/storage/v1/object/modpacks/" + escapedPath);
-            using (var deleteObject = new HttpRequestMessage(HttpMethod.Delete, storageUri))
+            using (var deleteObject = new HttpRequestMessage(
+                HttpMethod.Post,
+                new Uri(_configuration.ProjectUrl.TrimEnd('/') + "/storage/v1/object/modpacks")))
             {
+                deleteObject.Content = JsonContent.Create(new { prefixes = new[] { storagePath } });
                 AddAuthenticatedHeaders(deleteObject, accessToken);
                 await SendWithoutResponseAsync(deleteObject, cancellationToken);
             }
