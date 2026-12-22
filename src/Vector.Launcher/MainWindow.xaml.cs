@@ -40,6 +40,10 @@ public partial class MainWindow : Window
     private readonly ObservableCollection<LocalModpack> _localModpacks = [];
     private readonly ObservableCollection<LocalModpack> _visibleModpacks = [];
     private readonly ObservableCollection<PublicModpack> _communityModpacks = [];
+    private PublicModpack? _selectedCommunityModpack;
+    private LocalModpack? _editingBuild;
+    private string _buildEditorMode = "Create";
+    private bool _buildEditorReturnToCatalog;
     private readonly Dictionary<FrameworkElement, MagneticButtonState> _magneticStates = [];
     private readonly HashSet<Button> _buttonAudioAttached = [];
     private readonly HashSet<MagneticButtonState> _movingMagneticStates = [];
@@ -519,9 +523,12 @@ public partial class MainWindow : Window
 
     private async Task RefreshCommunityCatalogAsync()
     {
+        CommunityModpackDetailPanel.Visibility = Visibility.Collapsed;
+        CommunityCatalogListPanel.Visibility = Visibility.Visible;
+
         if (!_communityService.IsConfigured)
         {
-            CommunityCatalogStatusText.Text = "Публичный каталог сейчас недоступен: проверь настройки подключения.";
+            CommunityCatalogStatusText.Text = "Каталог сейчас недоступен. Проверь подключение.";
             CommunityCatalogStatusText.Visibility = Visibility.Visible;
             CommunityCatalogEmptyText.Visibility = Visibility.Collapsed;
             return;
@@ -535,7 +542,7 @@ public partial class MainWindow : Window
                 _communityModpacks.Add(pack);
 
             CommunityCatalogStatusText.Visibility = Visibility.Collapsed;
-            CommunityCatalogCountText.Text = $"{packs.Count} сборок";
+            CommunityCatalogCountText.Text = $"Всего {packs.Count} сборок";
             CommunityCatalogEmptyText.Visibility = packs.Count == 0
                 ? Visibility.Visible
                 : Visibility.Collapsed;
@@ -560,100 +567,54 @@ public partial class MainWindow : Window
         await RefreshCommunityCatalogAsync();
     }
 
-    private void ToggleCommunitySubmit_Click(object sender, RoutedEventArgs e)
+    private void CommunityCatalogSearchBox_TextChanged(object sender, TextChangedEventArgs e)
     {
-        var shouldOpen = CommunitySubmitPanel.Visibility != Visibility.Visible;
-        CommunitySubmitPanel.Visibility = shouldOpen ? Visibility.Visible : Visibility.Collapsed;
-        CommunitySubmitStatusText.Visibility = Visibility.Collapsed;
-
-        if (shouldOpen)
+        if (ModpackSearchBox is not null &&
+            !string.Equals(ModpackSearchBox.Text, CommunityCatalogSearchBox.Text, StringComparison.Ordinal))
         {
-            CommunitySubmitNameBox.Focus();
-            CommunitySubmitPanel.BringIntoView();
+            ModpackSearchBox.Text = CommunityCatalogSearchBox.Text;
         }
     }
 
-    private async void SubmitCommunityModpack_Click(object sender, RoutedEventArgs e)
-    {
-        var name = CommunitySubmitNameBox.Text.Trim();
-        var creator = CommunitySubmitCreatorBox.Text.Trim();
-        var description = CommunitySubmitDescriptionBox.Text.Trim();
-        var minecraftVersion = CommunitySubmitMinecraftVersionBox.Text.Trim();
-        var loader = CommunitySubmitLoaderBox.Text.Trim();
-        var driveUrl = CommunitySubmitDriveUrlBox.Text.Trim();
-
-        if (name.Length is < 3 or > 64 ||
-            creator.Length is < 2 or > 32 ||
-            minecraftVersion.Length is < 2 or > 32 ||
-            description.Length > 1000)
-        {
-            CommunitySubmitStatusText.Text =
-                "Проверь поля: название 3–64 символа, автор 2–32, версия 2–32, описание до 1000.";
-            CommunitySubmitStatusText.Visibility = Visibility.Visible;
-            return;
-        }
-
-        var supportedLoaders = new[] { "Vanilla", "Forge", "Fabric", "NeoForge", "Quilt", "Other" };
-        var canonicalLoader = supportedLoaders.FirstOrDefault(
-            value => value.Equals(loader, StringComparison.OrdinalIgnoreCase));
-        if (canonicalLoader is null)
-        {
-            CommunitySubmitStatusText.Text =
-                "Загрузчик должен быть одним из: Vanilla, Forge, Fabric, NeoForge, Quilt или Other.";
-            CommunitySubmitStatusText.Visibility = Visibility.Visible;
-            return;
-        }
-
-        if (!SupabaseCommunityService.TryNormalizeGoogleDriveUrl(
-                driveUrl, out var normalizedDriveUrl, out var linkError))
-        {
-            CommunitySubmitStatusText.Text = linkError;
-            CommunitySubmitStatusText.Visibility = Visibility.Visible;
-            return;
-        }
-
-        CommunitySubmitButton.IsEnabled = false;
-        CommunitySubmitStatusText.Text = "Проверяем ссылку и отправляем запись в каталог…";
-        CommunitySubmitStatusText.Visibility = Visibility.Visible;
-
-        try
-        {
-            await _communityService.SubmitCommunityModpackAsync(
-                name,
-                creator,
-                description,
-                minecraftVersion,
-                canonicalLoader,
-                normalizedDriveUrl);
-
-            CommunitySubmitPanel.Visibility = Visibility.Collapsed;
-            CommunitySubmitNameBox.Clear();
-            CommunitySubmitCreatorBox.Clear();
-            CommunitySubmitDescriptionBox.Clear();
-            CommunitySubmitDriveUrlBox.Clear();
-
-            await RefreshCommunityCatalogAsync();
-            CommunityCatalogStatusText.Text = $"Сборка «{name}» опубликована в каталоге.";
-            CommunityCatalogStatusText.Foreground = new SolidColorBrush(Color.FromRgb(151, 205, 164));
-            CommunityCatalogStatusText.Visibility = Visibility.Visible;
-            SetStatus($"Сборка «{name}» добавлена в каталог сообщества.");
-        }
-        catch (Exception ex)
-        {
-            CommunitySubmitStatusText.Text = ex.Message;
-            CommunitySubmitStatusText.Visibility = Visibility.Visible;
-        }
-        finally
-        {
-            CommunitySubmitButton.IsEnabled = true;
-        }
-    }
-
-    private void OpenCommunityModpack_Click(object sender, RoutedEventArgs e)
+    private void ShowCommunityModpackDetails_Click(object sender, RoutedEventArgs e)
     {
         if (sender is not Button button || button.Tag is not PublicModpack pack)
             return;
 
+        _selectedCommunityModpack = pack;
+        CommunityDetailNameText.Text = pack.Name;
+        CommunityDetailCreatorText.Text = pack.DisplayCreator;
+        CommunityDetailMetaText.Text = pack.DisplayMeta + " · " + pack.DisplayCreatedAt;
+        CommunityDetailDescriptionText.Text = string.IsNullOrWhiteSpace(pack.Description)
+            ? "Автор не добавил описание."
+            : pack.Description;
+        CommunityDetailModsItems.ItemsSource = pack.ModNames;
+        CommunityDetailModsEmptyText.Visibility = pack.ModNames.Count == 0
+            ? Visibility.Visible
+            : Visibility.Collapsed;
+
+        CommunityCatalogListPanel.Visibility = Visibility.Collapsed;
+        CommunityModpackDetailPanel.Visibility = Visibility.Visible;
+        CommunityModpackDetailPanel.BringIntoView();
+    }
+
+    private void BackFromCommunityModpackDetails_Click(object sender, RoutedEventArgs e)
+    {
+        _selectedCommunityModpack = null;
+        CommunityModpackDetailPanel.Visibility = Visibility.Collapsed;
+        CommunityCatalogListPanel.Visibility = Visibility.Visible;
+    }
+
+    private void OpenSelectedCommunityModpack_Click(object sender, RoutedEventArgs e)
+    {
+        if (_selectedCommunityModpack is not { } pack)
+            return;
+
+        OpenCommunityDriveLink(pack);
+    }
+
+    private void OpenCommunityDriveLink(PublicModpack pack)
+    {
         if (!SupabaseCommunityService.TryNormalizeGoogleDriveUrl(
                 pack.DriveUrl, out var safeUrl, out _))
         {
@@ -666,7 +627,7 @@ public partial class MainWindow : Window
         }
 
         var confirmation = MessageBox.Show(
-            "Сейчас откроется Google Drive автора. Vector Launcher проверяет только HTTPS, домен Google Drive и формат ссылки. Он не анализирует содержимое файла на вирусы и не может подтвердить, что архив безопасен.\n\nОткрывай и скачивай файлы только от авторов, которым доверяешь.\n\nПродолжить?",
+            "Откроется Google Drive автора. Vector проверяет только адрес ссылки и не сканирует архив на вирусы. Перед запуском скачанного ZIP проверь его антивирусом.\n\nПродолжить?",
             "Внешняя ссылка Google Drive",
             MessageBoxButton.YesNo,
             MessageBoxImage.Warning);
@@ -677,7 +638,7 @@ public partial class MainWindow : Window
         try
         {
             Process.Start(new ProcessStartInfo(safeUrl) { UseShellExecute = true });
-            SetStatus($"Открыта страница Google Drive для сборки «{pack.Name}».");
+            SetStatus($"Открыта сборка «{pack.Name}» в Google Drive.");
         }
         catch (Exception ex)
         {
@@ -689,11 +650,15 @@ public partial class MainWindow : Window
     {
         CommunityCatalogPanel.Visibility = showCatalog ? Visibility.Visible : Visibility.Collapsed;
         MyModpacksPanel.Visibility = showCatalog ? Visibility.Collapsed : Visibility.Visible;
+        BuildEditorPanel.Visibility = Visibility.Collapsed;
+        CommunityModpackDetailPanel.Visibility = Visibility.Collapsed;
+        CommunityCatalogListPanel.Visibility = Visibility.Visible;
 
-        ModpackCatalogTabButton.Background = new SolidColorBrush(
-            showCatalog ? Color.FromRgb(64, 64, 64) : Color.FromRgb(31, 31, 31));
-        MyModpacksTabButton.Background = new SolidColorBrush(
-            showCatalog ? Color.FromRgb(31, 31, 31) : Color.FromRgb(64, 64, 64));
+        var active = Color.FromRgb(64, 64, 64);
+        var idle = Color.FromRgb(31, 31, 31);
+        ModpackCatalogTabButton.Background = new SolidColorBrush(showCatalog ? active : idle);
+        MyModpacksTabButton.Background = new SolidColorBrush(showCatalog ? idle : active);
+        CreateModpackTabButton.Background = new SolidColorBrush(idle);
     }
 
     private async void ShowCommunityCatalog_Click(object sender, RoutedEventArgs e)
@@ -703,7 +668,11 @@ public partial class MainWindow : Window
     }
 
     private void ShowMyModpacks_Click(object sender, RoutedEventArgs e)
-        => SetModpackLibraryTab(showCatalog: false);
+    {
+        SetModpackLibraryTab(showCatalog: false);
+        CommunityCatalogSearchBox.Text = string.Empty;
+        RefreshVisibleModpacks();
+    }
 
     private void ModpackSearchBox_TextChanged(object sender, TextChangedEventArgs e)
         => RefreshVisibleModpacks();
