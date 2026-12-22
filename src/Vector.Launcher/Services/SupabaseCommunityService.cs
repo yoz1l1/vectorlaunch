@@ -32,6 +32,7 @@ public sealed class SupabaseCommunityService : IDisposable
 
     private readonly string _configPath;
     private readonly string _sessionPath;
+    private readonly string _pendingNicknamePath;
     private readonly string _downloadDirectory;
     private readonly SemaphoreSlim _sessionLock = new(1, 1);
 
@@ -59,6 +60,7 @@ public sealed class SupabaseCommunityService : IDisposable
         Directory.CreateDirectory(root);
         _configPath = Path.Combine(root, "community-catalog.json");
         _sessionPath = Path.Combine(root, "vector-id.session");
+        _pendingNicknamePath = Path.Combine(root, "vector-id.pending");
         _downloadDirectory = Path.Combine(root, "downloads");
         Directory.CreateDirectory(_downloadDirectory);
         _configuration = LoadConfiguration();
@@ -77,7 +79,9 @@ public sealed class SupabaseCommunityService : IDisposable
                 return false;
 
             await GetValidSessionAsync(cancellationToken);
-            _currentNickname = await EnsureProfileAsync(fallbackNickname, cancellationToken);
+            var proposedNickname = LoadPendingNickname() ?? fallbackNickname;
+            _currentNickname = await EnsureProfileAsync(proposedNickname, cancellationToken);
+            ClearPendingNickname();
             return true;
         }
         catch (SupabaseRequestException ex) when (ex.StatusCode is 401 or 403)
@@ -116,12 +120,14 @@ public sealed class SupabaseCommunityService : IDisposable
             string.IsNullOrWhiteSpace(response.RefreshToken) ||
             response.User?.Id is null)
         {
-            // Hosted projects commonly require email confirmation; no session exists until verification.
+            // Keep the chosen public nickname until the user confirms email and signs in.
+            await SavePendingNicknameAsync(nickname, cancellationToken);
             return false;
         }
 
         await SaveSessionAsync(CreateSession(response), cancellationToken);
         _currentNickname = await EnsureProfileAsync(nickname, cancellationToken);
+        ClearPendingNickname();
         return true;
     }
 
@@ -144,7 +150,9 @@ public sealed class SupabaseCommunityService : IDisposable
             throw new InvalidOperationException("Supabase не вернул активную сессию Vector ID.");
 
         await SaveSessionAsync(CreateSession(response), cancellationToken);
-        _currentNickname = await EnsureProfileAsync(nicknameForFirstLogin, cancellationToken);
+        var proposedNickname = LoadPendingNickname() ?? nicknameForFirstLogin;
+        _currentNickname = await EnsureProfileAsync(proposedNickname, cancellationToken);
+        ClearPendingNickname();
         return _currentNickname;
     }
 
@@ -163,6 +171,7 @@ public sealed class SupabaseCommunityService : IDisposable
         finally
         {
             ClearStoredSession();
+            ClearPendingNickname();
             _currentNickname = string.Empty;
         }
     }
@@ -268,8 +277,9 @@ public sealed class SupabaseCommunityService : IDisposable
         }
         catch
         {
-            // If publication fails, the database row and file remain private.
-            // No client-side code can promote it to public; that transition is server-controlled.
+            // Roll back an incomplete publication attempt. If cleanup itself fails,
+            // RLS still leaves the abandoned row and object private to their owner.
+            await TryDeletePendingPublicationAsync(remoteId, storagePath, session.AccessToken, cancellationToken);
             throw;
         }
     }
@@ -346,8 +356,23 @@ public sealed class SupabaseCommunityService : IDisposable
             throw new InvalidDataException("Архив превышает допустимый размер 500 МБ.");
         }
 
-        using (ZipFile.OpenRead(destination)) { }
-        return destination;
+        try
+        {
+            await using var verifyStream = File.OpenRead(destination);
+            var actualHash = Convert.ToHexString(
+                await SHA256.HashDataAsync(verifyStream, cancellationToken)).ToLowerInvariant();
+            if (!string.Equals(actualHash, pack.Sha256, StringComparison.OrdinalIgnoreCase))
+                throw new InvalidDataException("Контрольная сумма архива не совпадает с каталогом.");
+
+            using (ZipFile.OpenRead(destination)) { }
+            return destination;
+        }
+        catch
+        {
+            if (File.Exists(destination))
+                File.Delete(destination);
+            throw;
+        }
     }
 
     private async Task UploadPrivateArchiveAsync(
@@ -397,6 +422,84 @@ public sealed class SupabaseCommunityService : IDisposable
         }
 
         return nickname;
+    }
+
+
+    private async Task TryDeletePendingPublicationAsync(
+        string remoteId,
+        string storagePath,
+        string accessToken,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            var escapedPath = string.Join("/", storagePath.Split('/').Select(Uri.EscapeDataString));
+            var storageUri = new Uri(
+                _configuration.ProjectUrl.TrimEnd('/') + "/storage/v1/object/modpacks/" + escapedPath);
+            using (var deleteObject = new HttpRequestMessage(HttpMethod.Delete, storageUri))
+            {
+                AddAuthenticatedHeaders(deleteObject, accessToken);
+                await SendWithoutResponseAsync(deleteObject, cancellationToken);
+            }
+
+            var rowUri = new Uri(
+                RestUri("modpacks").AbsoluteUri +
+                "?id=eq." + Uri.EscapeDataString(remoteId) +
+                "&is_public=eq.false");
+            using var deleteRow = new HttpRequestMessage(HttpMethod.Delete, rowUri);
+            AddAuthenticatedHeaders(deleteRow, accessToken);
+            await SendWithoutResponseAsync(deleteRow, cancellationToken);
+        }
+        catch (Exception ex) when (ex is HttpRequestException or SupabaseRequestException or TaskCanceledException)
+        {
+            StartupLog.Write("Не удалось удалить приватный черновик публикации; он не стал публичным.", ex);
+        }
+    }
+
+    private async Task SavePendingNicknameAsync(
+        string nickname,
+        CancellationToken cancellationToken)
+    {
+        var normalized = NormalizeNickname(nickname);
+        var bytes = Encoding.UTF8.GetBytes(normalized);
+        var protectedBytes = ProtectedData.Protect(
+            bytes,
+            SessionEntropy,
+            DataProtectionScope.CurrentUser);
+        var temporary = _pendingNicknamePath + ".tmp";
+        await File.WriteAllBytesAsync(temporary, protectedBytes, cancellationToken);
+        File.Move(temporary, _pendingNicknamePath, true);
+    }
+
+    private string? LoadPendingNickname()
+    {
+        if (!File.Exists(_pendingNicknamePath))
+            return null;
+
+        try
+        {
+            var protectedBytes = File.ReadAllBytes(_pendingNicknamePath);
+            var bytes = ProtectedData.Unprotect(
+                protectedBytes,
+                SessionEntropy,
+                DataProtectionScope.CurrentUser);
+            return NormalizeNickname(Encoding.UTF8.GetString(bytes));
+        }
+        catch (Exception ex) when (ex is CryptographicException or IOException or ArgumentException)
+        {
+            ClearPendingNickname();
+            return null;
+        }
+    }
+
+    private void ClearPendingNickname()
+    {
+        try
+        {
+            if (File.Exists(_pendingNicknamePath))
+                File.Delete(_pendingNicknamePath);
+        }
+        catch (IOException) { }
     }
 
     private async Task<VectorIdSession> GetValidSessionAsync(CancellationToken cancellationToken)
