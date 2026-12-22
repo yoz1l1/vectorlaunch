@@ -2230,18 +2230,19 @@
                         </ScrollViewer>
 
                         <!-- COMMUNITY MODPACK LIBRARY -->
-                        <ScrollViewer x:Name="PacksPanel" Visibility="Collapsed"
-                                      VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
-                                      CanContentScroll="False" PanningMode="VerticalOnly"
-                                      FontFamily="Segoe UI" FontSize="13"
-                                      PreviewMouseWheel="DrawerScrollViewer_PreviewMouseWheel">
-                            <ScrollViewer.Resources>
+                        <Grid x:Name="PacksPanel" Visibility="Collapsed">
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="*" />
+                            </Grid.RowDefinitions>
+                            <Grid.Resources>
                                 <Style TargetType="{x:Type TextBlock}">
                                     <Setter Property="FontFamily" Value="Segoe UI" />
                                     <Setter Property="TextWrapping" Value="Wrap" />
                                 </Style>
-                            </ScrollViewer.Resources>
-                            <StackPanel Margin="7,12,10,22">
+                            </Grid.Resources>
+
+                            <StackPanel Grid.Row="0" Margin="7,12,10,0">
                                 <Grid Margin="0,0,0,12">
                                     <Grid.ColumnDefinitions>
                                         <ColumnDefinition Width="*" />
@@ -2309,6 +2310,17 @@
                                                FontSize="10.5" Foreground="#BDBDBD" />
                                 </Border>
 
+                            </StackPanel>
+
+                            <ScrollViewer x:Name="BuildsContentScrollViewer" Grid.Row="1"
+                                          VerticalScrollBarVisibility="Auto"
+                                          HorizontalScrollBarVisibility="Disabled"
+                                          CanContentScroll="False"
+                                          PanningMode="VerticalOnly"
+                                          FontFamily="Segoe UI"
+                                          FontSize="13"
+                                          PreviewMouseWheel="DrawerScrollViewer_PreviewMouseWheel">
+                                <StackPanel Margin="7,0,10,22">
                                 <StackPanel x:Name="CommunityCatalogPanel">
                                     <Grid Margin="1,0,1,8">
                                         <Grid.ColumnDefinitions>
@@ -2598,8 +2610,9 @@
                                                Foreground="#9B9B9B" FontSize="11" Margin="2,7,0,0"
                                                Visibility="Collapsed" />
                                 </StackPanel>
-                            </StackPanel>
-                        </ScrollViewer>
+                                </StackPanel>
+                            </ScrollViewer>
+                        </Grid>
 
                         <!-- QWEN AI ASSISTANT -->
                         <ScrollViewer x:Name="AiPanel" Visibility="Collapsed"
