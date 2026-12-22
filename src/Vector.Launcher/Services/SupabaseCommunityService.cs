@@ -286,7 +286,7 @@ public sealed class SupabaseCommunityService : IDisposable
 
         var session = await GetValidSessionAsync(cancellationToken);
         var uri = new Uri(
-            RestUri("modpacks") +
+            RestUri("modpacks").AbsoluteUri +
             $"?id=eq.{remoteId:D}&owner_id=eq.{session.UserId:D}");
 
         using var request = new HttpRequestMessage(HttpMethod.Patch, uri)
