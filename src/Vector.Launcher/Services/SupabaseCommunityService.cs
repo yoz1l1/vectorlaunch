@@ -1,22 +1,21 @@
 using System.IO;
-using System.IO.Compression;
 using System.Net;
 using System.Net.Http;
 using System.Net.Http.Json;
-using System.Security.Cryptography;
+using System.Net.Http.Json;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using System.Text.RegularExpressions;
 using Vector.Launcher.Models;
 
 namespace Vector.Launcher.Services;
 
 /// <summary>
-/// Anonymous access to the public Vector modpack catalogue.
-/// No player accounts, credentials, sessions or upload operations are used by the launcher.
+/// Anonymous access to the public community catalogue.
+/// Archive files stay in each creator's Google Drive account.
 /// </summary>
 public sealed class SupabaseCommunityService : IDisposable
 {
-    // Public client configuration. This publishable key is safe to include in a desktop client.
     private const string BundledProjectUrl = "https://feyxldpkwomajbykwysz.supabase.co";
     private const string BundledPublishableKey = "sb_publishable_KFdxr5NbE9wHff_uITsv5w_Esa5X0jb";
 
@@ -26,13 +25,15 @@ public sealed class SupabaseCommunityService : IDisposable
         DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull
     };
 
+    private static readonly Regex DriveFileIdPattern =
+        new("^[A-Za-z0-9_-]{10,200}$", RegexOptions.CultureInvariant | RegexOptions.Compiled);
+
     private readonly HttpClient _http = new()
     {
-        Timeout = TimeSpan.FromSeconds(90)
+        Timeout = TimeSpan.FromSeconds(30)
     };
 
     private readonly string _configPath;
-    private readonly string _downloadDirectory;
     private CommunityCatalogConfiguration _configuration;
 
     public bool IsConfigured
@@ -50,10 +51,7 @@ public sealed class SupabaseCommunityService : IDisposable
             Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
             "VectorLauncher");
         Directory.CreateDirectory(root);
-
         _configPath = Path.Combine(root, "community-catalog.json");
-        _downloadDirectory = Path.Combine(root, "downloads");
-        Directory.CreateDirectory(_downloadDirectory);
         _configuration = LoadConfiguration();
     }
 
@@ -63,7 +61,7 @@ public sealed class SupabaseCommunityService : IDisposable
     {
         EnsureConfigured();
 
-        var url = $"{RestUri("modpacks")}?select=id,name,description,published_by_nickname_snapshot,minecraft_version,loader,archive_size_bytes,sha256,published_at&is_public=eq.true&order=published_at.desc&limit=80";
+        var url = $"{RestUri("community_modpacks")}?select=id,name,description,creator_nickname,minecraft_version,loader,drive_url,created_at&is_public=eq.true&order=created_at.desc&limit=80";
 
         if (!string.IsNullOrWhiteSpace(query))
         {
@@ -76,99 +74,126 @@ public sealed class SupabaseCommunityService : IDisposable
                 .Replace(",", "\\,", StringComparison.Ordinal)
                 .Replace("(", "\\(", StringComparison.Ordinal)
                 .Replace(")", "\\)", StringComparison.Ordinal);
-            var filter = $"(name.ilike.*{escaped}*,description.ilike.*{escaped}*,published_by_nickname_snapshot.ilike.*{escaped}*)";
+            var filter = $"(name.ilike.*{escaped}*,description.ilike.*{escaped}*,creator_nickname.ilike.*{escaped}*)";
             url += "&or=" + Uri.EscapeDataString(filter);
         }
 
         using var request = new HttpRequestMessage(HttpMethod.Get, url);
         AddPublicHeaders(request);
-
         var packs = await SendJsonAsync<List<PublicModpack>>(request, cancellationToken);
         return packs ?? [];
     }
 
-    public async Task<string> DownloadPublicArchiveAsync(
-        PublicModpack pack,
+    public async Task SubmitCommunityModpackAsync(
+        string name,
+        string creatorNickname,
+        string description,
+        string minecraftVersion,
+        string loader,
+        string driveUrl,
         CancellationToken cancellationToken = default)
     {
         EnsureConfigured();
-        ArgumentNullException.ThrowIfNull(pack);
+
+        if (!TryNormalizeGoogleDriveUrl(driveUrl, out var normalizedUrl, out var validationError))
+            throw new InvalidDataException(validationError);
 
         using var request = new HttpRequestMessage(
             HttpMethod.Post,
-            FunctionUri("modpack-download"))
+            FunctionUri("modpack-submit"))
         {
-            Content = JsonContent.Create(new { modpack_id = pack.Id })
+            Content = JsonContent.Create(new
+            {
+                name,
+                creator_nickname = creatorNickname,
+                description,
+                minecraft_version = minecraftVersion,
+                loader,
+                drive_url = normalizedUrl
+            })
         };
         AddPublicHeaders(request);
 
-        var result = await SendJsonAsync<DownloadFunctionResponse>(request, cancellationToken);
-        if (string.IsNullOrWhiteSpace(result?.SignedUrl) ||
-            !Uri.TryCreate(result.SignedUrl, UriKind.Absolute, out var signedUri) ||
-            signedUri.Scheme != Uri.UriSchemeHttps)
+        var result = await SendJsonAsync<SubmissionResponse>(request, cancellationToken);
+        if (string.IsNullOrWhiteSpace(result?.Id))
+            throw new InvalidDataException("Сервер не подтвердил публикацию сборки.");
+    }
+
+    public static bool TryNormalizeGoogleDriveUrl(
+        string? input,
+        out string normalizedUrl,
+        out string error)
+    {
+        normalizedUrl = string.Empty;
+        error = string.Empty;
+
+        if (string.IsNullOrWhiteSpace(input) || input.Length > 512 ||
+            !Uri.TryCreate(input.Trim(), UriKind.Absolute, out var uri))
         {
-            throw new InvalidOperationException("Каталог не вернул корректную HTTPS-ссылку на архив сборки.");
+            error = "Вставь полную ссылку на файл Google Drive.";
+            return false;
         }
 
-        var projectUri = new Uri(_configuration.ProjectUrl, UriKind.Absolute);
-        if (!string.Equals(signedUri.Host, projectUri.Host, StringComparison.OrdinalIgnoreCase))
-            throw new InvalidDataException("Каталог вернул ссылку на неизвестный сервер.");
-
-        const long maximumArchiveSize = 500L * 1024L * 1024L;
-        var destination = Path.Combine(_downloadDirectory, Guid.NewGuid().ToString("N") + ".zip");
-
-        try
+        if (uri.Scheme != Uri.UriSchemeHttps ||
+            !string.Equals(uri.IdnHost, "drive.google.com", StringComparison.OrdinalIgnoreCase) ||
+            (!uri.IsDefaultPort && uri.Port != 443) ||
+            !string.IsNullOrEmpty(uri.UserInfo))
         {
-            using var download = await _http.GetAsync(
-                signedUri,
-                HttpCompletionOption.ResponseHeadersRead,
-                cancellationToken);
-            await EnsureSuccessAsync(download, cancellationToken);
+            error = "Разрешены только HTTPS-ссылки с точным доменом drive.google.com. Другие сайты запрещены.";
+            return false;
+        }
 
-            if (download.Content.Headers.ContentLength is > maximumArchiveSize)
-                throw new InvalidDataException("Архив превышает допустимый размер 500 МБ.");
+        string? fileId = null;
+        var path = uri.AbsolutePath.TrimEnd('/');
+        var fileMatch = Regex.Match(
+            path,
+            "^/file/d/([A-Za-z0-9_-]{10,200})/(?:view|preview)$",
+            RegexOptions.CultureInvariant | RegexOptions.IgnoreCase);
 
-            await using (var source = await download.Content.ReadAsStreamAsync(cancellationToken))
-            await using (var target = new FileStream(
-                destination,
-                FileMode.CreateNew,
-                FileAccess.Write,
-                FileShare.None,
-                81920,
-                useAsync: true))
+        if (fileMatch.Success)
+        {
+            fileId = fileMatch.Groups[1].Value;
+        }
+        else if (path.Equals("/open", StringComparison.OrdinalIgnoreCase) ||
+                 path.Equals("/uc", StringComparison.OrdinalIgnoreCase))
+        {
+            var ids = uri.Query.TrimStart('?')
+                .Split('&', StringSplitOptions.RemoveEmptyEntries)
+                .Select(part => part.Split('=', 2))
+                .Where(parts => parts.Length == 2 &&
+                                Uri.UnescapeDataString(parts[0]).Equals("id", StringComparison.OrdinalIgnoreCase))
+                .Select(parts => Uri.UnescapeDataString(parts[1]))
+                .ToArray();
+
+            if (ids.Length == 1)
+                fileId = ids[0];
+        }
+
+        if (fileId is null || !DriveFileIdPattern.IsMatch(fileId))
+        {
+            error = "Это не ссылка на отдельный файл Google Drive. Нужна ссылка вида drive.google.com/file/d/…/view.";
+            return false;
+        }
+
+        string? resourceKey = null;
+        foreach (var part in uri.Query.TrimStart('?').Split('&', StringSplitOptions.RemoveEmptyEntries))
+        {
+            var pair = part.Split('=', 2);
+            if (pair.Length == 2 &&
+                Uri.UnescapeDataString(pair[0]).Equals("resourcekey", StringComparison.OrdinalIgnoreCase))
             {
-                var buffer = new byte[81920];
-                long totalBytes = 0;
-                int bytesRead;
-                while ((bytesRead = await source.ReadAsync(buffer, cancellationToken)) > 0)
-                {
-                    totalBytes += bytesRead;
-                    if (totalBytes > maximumArchiveSize)
-                        throw new InvalidDataException("Архив превышает допустимый размер 500 МБ.");
-
-                    await target.WriteAsync(buffer.AsMemory(0, bytesRead), cancellationToken);
-                }
-
-                await target.FlushAsync(cancellationToken);
+                var candidate = Uri.UnescapeDataString(pair[1]);
+                if (Regex.IsMatch(candidate, "^[A-Za-z0-9_-]{1,256}$", RegexOptions.CultureInvariant))
+                    resourceKey = candidate;
+                break;
             }
-
-            await using (var verifyStream = File.OpenRead(destination))
-            {
-                var actualHash = Convert.ToHexString(
-                    await SHA256.HashDataAsync(verifyStream, cancellationToken)).ToLowerInvariant();
-                if (!string.Equals(actualHash, pack.Sha256, StringComparison.OrdinalIgnoreCase))
-                    throw new InvalidDataException("Контрольная сумма архива не совпадает с каталогом.");
-            }
-
-            using (ZipFile.OpenRead(destination)) { }
-            return destination;
         }
-        catch
-        {
-            if (File.Exists(destination))
-                File.Delete(destination);
-            throw;
-        }
+
+        normalizedUrl = "https://drive.google.com/file/d/" + fileId + "/view" +
+            (resourceKey is null
+                ? "?usp=sharing"
+                : "?resourcekey=" + Uri.EscapeDataString(resourceKey) + "&usp=sharing");
+        return true;
     }
 
     private async Task<T?> SendJsonAsync<T>(
@@ -197,17 +222,6 @@ public sealed class SupabaseCommunityService : IDisposable
         }
     }
 
-    private static async Task EnsureSuccessAsync(
-        HttpResponseMessage response,
-        CancellationToken cancellationToken)
-    {
-        if (response.IsSuccessStatusCode)
-            return;
-
-        var body = await response.Content.ReadAsStringAsync(cancellationToken);
-        throw CreateRequestException(response.StatusCode, body);
-    }
-
     private static SupabaseRequestException CreateRequestException(
         HttpStatusCode status,
         string body)
@@ -217,7 +231,7 @@ public sealed class SupabaseCommunityService : IDisposable
         {
             using var json = JsonDocument.Parse(body);
             var root = json.RootElement;
-            foreach (var key in new[] { "msg", "message", "error_description", "error", "hint" })
+            foreach (var key in new[] { "message", "error", "hint" })
             {
                 if (root.TryGetProperty(key, out var value) && value.ValueKind == JsonValueKind.String)
                 {
@@ -273,17 +287,15 @@ public sealed class SupabaseCommunityService : IDisposable
     {
         _configuration = LoadConfiguration();
         if (!_configuration.IsValid)
-        {
             throw new InvalidOperationException("Онлайн-каталог не настроен. Проверь публичную конфигурацию Supabase.");
-        }
     }
 
     public void Dispose() => _http.Dispose();
 
-    private sealed class DownloadFunctionResponse
+    private sealed class SubmissionResponse
     {
-        [JsonPropertyName("signed_url")]
-        public string SignedUrl { get; set; } = string.Empty;
+        [JsonPropertyName("id")]
+        public string Id { get; set; } = string.Empty;
     }
 }
 

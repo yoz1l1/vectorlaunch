@@ -2263,69 +2263,212 @@
                                 </Grid>
 
                                 <StackPanel x:Name="CommunityCatalogPanel">
-                                    <Border Background="#1B1B1B" BorderBrush="#454545" BorderThickness="1"
-                                            CornerRadius="14" Padding="13" Margin="0,0,0,11">
-                                        <StackPanel>
-                                            <TextBlock Text="ПУБЛИЧНЫЙ КАТАЛОГ" FontSize="9"
-                                                       Foreground="#EDEDED" />
-                                            <TextBlock Text="Скачивание сборок без регистрации и входа"
-                                                       FontSize="7.5" Foreground="#A5A5A5"
-                                                       Margin="0,5,0,0" />
-                                        </StackPanel>
+                                    <StackPanel.Resources>
+                                        <Style TargetType="{x:Type TextBlock}">
+                                            <Setter Property="FontFamily" Value="Segoe UI" />
+                                        </Style>
+                                    </StackPanel.Resources>
+                                    <Border Background="#202020" BorderBrush="#454545" BorderThickness="1"
+                                            CornerRadius="16" Padding="16" Margin="0,0,0,12">
+                                        <Grid>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="Auto" />
+                                            </Grid.ColumnDefinitions>
+                                            <StackPanel>
+                                                <TextBlock Text="КАТАЛОГ СООБЩЕСТВА" FontSize="9"
+                                                           FontWeight="SemiBold" Foreground="#AFAFAF" />
+                                                <TextBlock Text="Сборки игроков" FontSize="19"
+                                                           FontWeight="SemiBold" Foreground="#F4F4F4"
+                                                           Margin="0,5,0,0" />
+                                                <TextBlock Text="Открывай сборки по ссылкам Google Drive — без аккаунта Vector."
+                                                           FontSize="11" Foreground="#AAAAAA"
+                                                           TextWrapping="Wrap" Margin="0,5,12,0" />
+                                            </StackPanel>
+                                            <Border Grid.Column="1" Background="#303030" BorderBrush="#555555"
+                                                    BorderThickness="1" CornerRadius="12" Padding="9,6"
+                                                    VerticalAlignment="Top">
+                                                <TextBlock Text="БЕЗ ВХОДА" FontSize="8"
+                                                           FontWeight="SemiBold" Foreground="#EAEAEA" />
+                                            </Border>
+                                        </Grid>
                                     </Border>
 
-                                    <TextBlock Text="ПОИСК СБОРКИ" FontSize="8" Foreground="#A5A5A5"
-                                               Margin="1,3,0,6" />
                                     <Grid Margin="0,0,0,10">
                                         <Grid.ColumnDefinitions>
                                             <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" />
                                             <ColumnDefinition Width="Auto" />
                                         </Grid.ColumnDefinitions>
                                         <TextBox x:Name="CommunityCatalogSearchBox"
                                                  Background="#202020" Foreground="#F0F0F0"
                                                  BorderBrush="#4A4A4A" BorderThickness="1"
                                                  Padding="10,8" FontFamily="Segoe UI" FontSize="13"
-                                                 CaretBrush="White"
+                                                 CaretBrush="White" VerticalContentAlignment="Center"
                                                  ToolTip="Название, описание или автор"
                                                  KeyDown="CommunityCatalogSearchBox_KeyDown" />
                                         <Button Grid.Column="1" Content="Найти" Tag="NoMagnetic"
                                                 Style="{StaticResource DrawerSecondaryButtonStyle}"
-                                                MinHeight="38" Margin="7,0,0,0" Padding="11,4"
+                                                MinHeight="40" Margin="6,0,0,0" Padding="10,4"
                                                 Click="RefreshCommunityCatalog_Click" />
+                                        <Button Grid.Column="2" Content="＋ Добавить" Tag="NoMagnetic"
+                                                Style="{StaticResource DrawerPrimaryButtonStyle}"
+                                                MinHeight="40" Margin="6,0,0,0" Padding="11,4"
+                                                Click="ToggleCommunitySubmit_Click" />
+                                    </Grid>
+
+                                    <Border x:Name="CommunitySubmitPanel" Background="#202020"
+                                            BorderBrush="#5A5A5A" BorderThickness="1"
+                                            CornerRadius="15" Padding="14" Margin="0,0,0,12"
+                                            Visibility="Collapsed">
+                                        <StackPanel>
+                                            <TextBlock Text="ОПУБЛИКОВАТЬ СБОРКУ" FontSize="10"
+                                                       FontWeight="SemiBold" Foreground="#F2F2F2" />
+                                            <TextBlock Text="Архив остаётся на твоём Google Диске. Вставь ссылку на отдельный ZIP-файл с доступом «Все, у кого есть ссылка»."
+                                                       FontSize="11" Foreground="#B6B6B6"
+                                                       TextWrapping="Wrap" Margin="0,5,0,12" />
+                                            <TextBlock Text="Название" FontSize="10" Foreground="#CFCFCF" Margin="0,0,0,4" />
+                                            <TextBox x:Name="CommunitySubmitNameBox" Height="36"
+                                                     Background="#151515" Foreground="#F4F4F4"
+                                                     BorderBrush="#484848" BorderThickness="1"
+                                                     Padding="9,7" FontFamily="Segoe UI" FontSize="13"
+                                                     CaretBrush="White" />
+                                            <TextBlock Text="Имя автора (не подтверждается)" FontSize="10"
+                                                       Foreground="#CFCFCF" Margin="0,9,0,4" />
+                                            <TextBox x:Name="CommunitySubmitCreatorBox" Height="36"
+                                                     Background="#151515" Foreground="#F4F4F4"
+                                                     BorderBrush="#484848" BorderThickness="1"
+                                                     Padding="9,7" FontFamily="Segoe UI" FontSize="13"
+                                                     CaretBrush="White" />
+                                            <Grid Margin="0,9,0,0">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="*" />
+                                                    <ColumnDefinition Width="*" />
+                                                </Grid.ColumnDefinitions>
+                                                <StackPanel Margin="0,0,5,0">
+                                                    <TextBlock Text="Minecraft" FontSize="10" Foreground="#CFCFCF" Margin="0,0,0,4" />
+                                                    <TextBox x:Name="CommunitySubmitMinecraftVersionBox" Text="1.20.1"
+                                                             Height="36" Background="#151515" Foreground="#F4F4F4"
+                                                             BorderBrush="#484848" BorderThickness="1"
+                                                             Padding="9,7" FontFamily="Segoe UI" FontSize="13"
+                                                             CaretBrush="White" />
+                                                </StackPanel>
+                                                <StackPanel Grid.Column="1" Margin="5,0,0,0">
+                                                    <TextBlock Text="Загрузчик" FontSize="10" Foreground="#CFCFCF" Margin="0,0,0,4" />
+                                                    <TextBox x:Name="CommunitySubmitLoaderBox" Text="Forge"
+                                                             Height="36" Background="#151515" Foreground="#F4F4F4"
+                                                             BorderBrush="#484848" BorderThickness="1"
+                                                             Padding="9,7" FontFamily="Segoe UI" FontSize="13"
+                                                             CaretBrush="White" ToolTip="Vanilla, Forge, Fabric, NeoForge или Quilt" />
+                                                </StackPanel>
+                                            </Grid>
+                                            <TextBlock Text="Описание (необязательно)" FontSize="10"
+                                                       Foreground="#CFCFCF" Margin="0,9,0,4" />
+                                            <TextBox x:Name="CommunitySubmitDescriptionBox" Height="64"
+                                                     AcceptsReturn="True" TextWrapping="Wrap"
+                                                     VerticalScrollBarVisibility="Auto"
+                                                     Background="#151515" Foreground="#F4F4F4"
+                                                     BorderBrush="#484848" BorderThickness="1"
+                                                     Padding="9,7" FontFamily="Segoe UI" FontSize="12"
+                                                     CaretBrush="White" />
+                                            <TextBlock Text="Ссылка на ZIP в Google Drive" FontSize="10"
+                                                       Foreground="#CFCFCF" Margin="0,9,0,4" />
+                                            <TextBox x:Name="CommunitySubmitDriveUrlBox" Height="36"
+                                                     Background="#151515" Foreground="#F4F4F4"
+                                                     BorderBrush="#484848" BorderThickness="1"
+                                                     Padding="9,7" FontFamily="Segoe UI" FontSize="12"
+                                                     CaretBrush="White" />
+                                            <Border Background="#29251D" BorderBrush="#685637"
+                                                    BorderThickness="1" CornerRadius="9" Padding="9"
+                                                    Margin="0,10,0,0">
+                                                <TextBlock Text="Проверяется HTTPS, домен drive.google.com и формат ссылки. Лаунчер не сканирует содержимое ZIP на вирусы и не подтверждает личность автора. Не публикуй чужие файлы без разрешения."
+                                                           FontSize="10" Foreground="#E1C99D"
+                                                           TextWrapping="Wrap" LineHeight="14" />
+                                            </Border>
+                                            <TextBlock x:Name="CommunitySubmitStatusText" FontSize="10"
+                                                       Foreground="#D8B77F" TextWrapping="Wrap"
+                                                       Margin="1,8,1,0" Visibility="Collapsed" />
+                                            <Grid Margin="0,10,0,0">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="*" />
+                                                    <ColumnDefinition Width="Auto" />
+                                                </Grid.ColumnDefinitions>
+                                                <Button x:Name="CommunitySubmitButton"
+                                                        Content="Проверить и опубликовать" Tag="NoMagnetic"
+                                                        Style="{StaticResource DrawerPrimaryButtonStyle}"
+                                                        MinHeight="40" Click="SubmitCommunityModpack_Click" />
+                                                <Button Grid.Column="1" Content="Отмена" Tag="NoMagnetic"
+                                                        Style="{StaticResource DrawerSecondaryButtonStyle}"
+                                                        MinHeight="40" Margin="7,0,0,0" Padding="12,4"
+                                                        Click="ToggleCommunitySubmit_Click" />
+                                            </Grid>
+                                        </StackPanel>
+                                    </Border>
+
+                                    <Grid Margin="1,0,1,8">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+                                        <TextBlock Text="ПОПУЛЯРНЫЕ И НОВЫЕ СБОРКИ" FontSize="9"
+                                                   FontWeight="SemiBold" Foreground="#AFAFAF" />
+                                        <TextBlock x:Name="CommunityCatalogCountText" Grid.Column="1"
+                                                   Text="0 сборок" FontSize="10" Foreground="#929292" />
                                     </Grid>
 
                                     <TextBlock x:Name="CommunityCatalogStatusText"
-                                               Text="Онлайн-каталог пока не настроен."
-                                               FontSize="7.2" Foreground="#D8B77F"
-                                               TextWrapping="Wrap" LineHeight="12.5"
-                                               LineStackingStrategy="BlockLineHeight"
-                                               Margin="2,4,2,8" Visibility="Collapsed" />
+                                               Text="Онлайн-каталог сейчас недоступен."
+                                               FontSize="11" Foreground="#D8B77F"
+                                               TextWrapping="Wrap" Margin="2,4,2,8"
+                                               Visibility="Collapsed" />
 
                                     <ItemsControl x:Name="CommunityModpacksItems">
                                         <ItemsControl.ItemTemplate>
                                             <DataTemplate>
-                                                <Border Background="#191919" BorderBrush="#3B3B3B" BorderThickness="1"
-                                                        CornerRadius="12" Padding="12" Margin="0,0,0,9">
+                                                <Border Background="#191919" BorderBrush="#3D3D3D"
+                                                        BorderThickness="1" CornerRadius="15"
+                                                        Padding="14" Margin="0,0,0,10">
                                                     <StackPanel>
-                                                        <TextBlock Text="{Binding Name}" FontSize="9"
-                                                                   FontWeight="SemiBold" Foreground="#F3F3F3" />
-                                                        <TextBlock Text="{Binding DisplayCreator}"
-                                                                   FontSize="7" Foreground="#B8B8B8"
-                                                                   Margin="0,7,0,0" />
-                                                        <TextBlock Text="{Binding Description}" FontSize="7.2"
-                                                                   Foreground="#D1D1D1" Margin="0,7,0,0"
-                                                                   LineHeight="13" LineStackingStrategy="BlockLineHeight" />
-                                                        <Grid Margin="0,9,0,0">
+                                                        <Grid>
                                                             <Grid.ColumnDefinitions>
                                                                 <ColumnDefinition Width="*" />
                                                                 <ColumnDefinition Width="Auto" />
                                                             </Grid.ColumnDefinitions>
-                                                            <TextBlock Text="{Binding DisplayMeta}" FontSize="6.5"
-                                                                       Foreground="#929292" VerticalAlignment="Center" />
-                                                            <Button Grid.Column="1" Content="Скачать" Tag="{Binding}"
+                                                            <StackPanel>
+                                                                <TextBlock Text="{Binding Name}" FontSize="15"
+                                                                           FontWeight="SemiBold" Foreground="#F4F4F4"
+                                                                           TextWrapping="Wrap" />
+                                                                <TextBlock Text="{Binding DisplayCreator}" FontSize="10"
+                                                                           Foreground="#AFAFAF" Margin="0,5,0,0" />
+                                                            </StackPanel>
+                                                            <Border Grid.Column="1" Background="#252525"
+                                                                    BorderBrush="#515151" BorderThickness="1"
+                                                                    CornerRadius="9" Padding="8,5"
+                                                                    VerticalAlignment="Top">
+                                                                <TextBlock Text="DRIVE" FontSize="8"
+                                                                           FontWeight="SemiBold" Foreground="#E4E4E4" />
+                                                            </Border>
+                                                        </Grid>
+                                                        <TextBlock Text="{Binding Description}" FontSize="11"
+                                                                   Foreground="#C6C6C6" Margin="0,10,0,0"
+                                                                   TextWrapping="Wrap" MaxHeight="58"
+                                                                   TextTrimming="CharacterEllipsis" />
+                                                        <Grid Margin="0,12,0,0">
+                                                            <Grid.ColumnDefinitions>
+                                                                <ColumnDefinition Width="*" />
+                                                                <ColumnDefinition Width="Auto" />
+                                                            </Grid.ColumnDefinitions>
+                                                            <StackPanel VerticalAlignment="Center">
+                                                                <TextBlock Text="{Binding DisplayMeta}" FontSize="10"
+                                                                           Foreground="#9C9C9C" />
+                                                                <TextBlock Text="{Binding DisplayCreatedAt}" FontSize="9"
+                                                                           Foreground="#777777" Margin="0,4,0,0" />
+                                                            </StackPanel>
+                                                            <Button Grid.Column="1" Content="Открыть Drive"
+                                                                    Tag="{Binding}"
                                                                     Style="{StaticResource DrawerPrimaryButtonStyle}"
-                                                                    MinHeight="34" Padding="10,4"
-                                                                    Click="DownloadCommunityModpack_Click" />
+                                                                    MinHeight="38" Padding="11,5"
+                                                                    Click="OpenCommunityModpack_Click" />
                                                         </Grid>
                                                     </StackPanel>
                                                 </Border>
@@ -2334,16 +2477,17 @@
                                     </ItemsControl>
 
                                     <TextBlock x:Name="CommunityCatalogEmptyText"
-                                               Text="Публичных сборок пока нет. Попробуй изменить запрос."
-                                               FontSize="7.2" Foreground="#9B9B9B"
+                                               Text="Пока нет опубликованных сборок. Добавь первую или измени запрос."
+                                               FontSize="11" Foreground="#9B9B9B"
                                                Margin="2,7,2,0" Visibility="Collapsed"
-                                               LineHeight="12.5" LineStackingStrategy="BlockLineHeight" />
+                                               TextWrapping="Wrap" />
 
-                                    <Border Background="#1B1B1B" BorderBrush="#3C3C3C" BorderThickness="1"
-                                            CornerRadius="10" Padding="10" Margin="0,12,0,0">
-                                        <TextBlock Text="Каталог открыт для просмотра и скачивания без аккаунта. Загруженные сборки автоматически добавляются в локальную коллекцию."
-                                                   FontSize="7" Foreground="#BDBDBD"
-                                                   LineHeight="12.5" LineStackingStrategy="BlockLineHeight" />
+                                    <Border Background="#1B1B1B" BorderBrush="#3C3C3C"
+                                            BorderThickness="1" CornerRadius="12"
+                                            Padding="11" Margin="0,12,0,0">
+                                        <TextBlock Text="Архивы хранятся в Google Drive авторов. Кнопка открывает страницу файла в браузере — скачивание и импорт выполняются на стороне пользователя."
+                                                   FontSize="10" Foreground="#BDBDBD"
+                                                   TextWrapping="Wrap" LineHeight="14" />
                                     </Border>
                                 </StackPanel>
 

@@ -535,6 +535,7 @@ public partial class MainWindow : Window
                 _communityModpacks.Add(pack);
 
             CommunityCatalogStatusText.Visibility = Visibility.Collapsed;
+            CommunityCatalogCountText.Text = $"{packs.Count} сборок";
             CommunityCatalogEmptyText.Visibility = packs.Count == 0
                 ? Visibility.Visible
                 : Visibility.Collapsed;
@@ -559,43 +560,128 @@ public partial class MainWindow : Window
         await RefreshCommunityCatalogAsync();
     }
 
-    private async void DownloadCommunityModpack_Click(object sender, RoutedEventArgs e)
+    private void ToggleCommunitySubmit_Click(object sender, RoutedEventArgs e)
+    {
+        var shouldOpen = CommunitySubmitPanel.Visibility != Visibility.Visible;
+        CommunitySubmitPanel.Visibility = shouldOpen ? Visibility.Visible : Visibility.Collapsed;
+        CommunitySubmitStatusText.Visibility = Visibility.Collapsed;
+
+        if (shouldOpen)
+        {
+            CommunitySubmitNameBox.Focus();
+            CommunitySubmitPanel.BringIntoView();
+        }
+    }
+
+    private async void SubmitCommunityModpack_Click(object sender, RoutedEventArgs e)
+    {
+        var name = CommunitySubmitNameBox.Text.Trim();
+        var creator = CommunitySubmitCreatorBox.Text.Trim();
+        var description = CommunitySubmitDescriptionBox.Text.Trim();
+        var minecraftVersion = CommunitySubmitMinecraftVersionBox.Text.Trim();
+        var loader = CommunitySubmitLoaderBox.Text.Trim();
+        var driveUrl = CommunitySubmitDriveUrlBox.Text.Trim();
+
+        if (name.Length is < 3 or > 64 ||
+            creator.Length is < 2 or > 32 ||
+            minecraftVersion.Length is < 2 or > 32 ||
+            description.Length > 1000)
+        {
+            CommunitySubmitStatusText.Text =
+                "Проверь поля: название 3–64 символа, автор 2–32, версия 2–32, описание до 1000.";
+            CommunitySubmitStatusText.Visibility = Visibility.Visible;
+            return;
+        }
+
+        var supportedLoaders = new[] { "Vanilla", "Forge", "Fabric", "NeoForge", "Quilt", "Other" };
+        var canonicalLoader = supportedLoaders.FirstOrDefault(
+            value => value.Equals(loader, StringComparison.OrdinalIgnoreCase));
+        if (canonicalLoader is null)
+        {
+            CommunitySubmitStatusText.Text =
+                "Загрузчик должен быть одним из: Vanilla, Forge, Fabric, NeoForge, Quilt или Other.";
+            CommunitySubmitStatusText.Visibility = Visibility.Visible;
+            return;
+        }
+
+        if (!SupabaseCommunityService.TryNormalizeGoogleDriveUrl(
+                driveUrl, out var normalizedDriveUrl, out var linkError))
+        {
+            CommunitySubmitStatusText.Text = linkError;
+            CommunitySubmitStatusText.Visibility = Visibility.Visible;
+            return;
+        }
+
+        CommunitySubmitButton.IsEnabled = false;
+        CommunitySubmitStatusText.Text = "Проверяем ссылку и отправляем запись в каталог…";
+        CommunitySubmitStatusText.Visibility = Visibility.Visible;
+
+        try
+        {
+            await _communityService.SubmitCommunityModpackAsync(
+                name,
+                creator,
+                description,
+                minecraftVersion,
+                canonicalLoader,
+                normalizedDriveUrl);
+
+            CommunitySubmitPanel.Visibility = Visibility.Collapsed;
+            CommunitySubmitNameBox.Clear();
+            CommunitySubmitCreatorBox.Clear();
+            CommunitySubmitDescriptionBox.Clear();
+            CommunitySubmitDriveUrlBox.Clear();
+
+            await RefreshCommunityCatalogAsync();
+            CommunityCatalogStatusText.Text = $"Сборка «{name}» опубликована в каталоге.";
+            CommunityCatalogStatusText.Foreground = new SolidColorBrush(Color.FromRgb(151, 205, 164));
+            CommunityCatalogStatusText.Visibility = Visibility.Visible;
+            SetStatus($"Сборка «{name}» добавлена в каталог сообщества.");
+        }
+        catch (Exception ex)
+        {
+            CommunitySubmitStatusText.Text = ex.Message;
+            CommunitySubmitStatusText.Visibility = Visibility.Visible;
+        }
+        finally
+        {
+            CommunitySubmitButton.IsEnabled = true;
+        }
+    }
+
+    private void OpenCommunityModpack_Click(object sender, RoutedEventArgs e)
     {
         if (sender is not Button button || button.Tag is not PublicModpack pack)
             return;
 
-        button.IsEnabled = false;
+        if (!SupabaseCommunityService.TryNormalizeGoogleDriveUrl(
+                pack.DriveUrl, out var safeUrl, out _))
+        {
+            MessageBox.Show(
+                "Каталог содержит некорректную ссылку. Она не будет открыта.",
+                "Ссылка заблокирована",
+                MessageBoxButton.OK,
+                MessageBoxImage.Warning);
+            return;
+        }
+
+        var confirmation = MessageBox.Show(
+            "Сейчас откроется Google Drive автора. Vector Launcher проверяет только HTTPS, домен Google Drive и формат ссылки. Он не анализирует содержимое файла на вирусы и не может подтвердить, что архив безопасен.\n\nОткрывай и скачивай файлы только от авторов, которым доверяешь.\n\nПродолжить?",
+            "Внешняя ссылка Google Drive",
+            MessageBoxButton.YesNo,
+            MessageBoxImage.Warning);
+
+        if (confirmation != MessageBoxResult.Yes)
+            return;
+
         try
         {
-            var temporaryArchive = await _communityService.DownloadPublicArchiveAsync(pack);
-            LocalModpack localPack;
-            try
-            {
-                localPack = await _modpackService.ImportArchiveAsync(
-                    temporaryArchive,
-                    pack.Name,
-                    pack.Description,
-                    pack.CreatorNickname);
-            }
-            finally
-            {
-                if (File.Exists(temporaryArchive))
-                    File.Delete(temporaryArchive);
-            }
-
-            _localModpacks.Insert(0, localPack);
-            RefreshVisibleModpacks();
-            QuickModpackEmptyText.Visibility = Visibility.Collapsed;
-            UpdateQuickModpackSelectionDisplay();
-            SetStatus($"Сборка «{pack.Name}» добавлена в твою коллекцию.");
+            Process.Start(new ProcessStartInfo(safeUrl) { UseShellExecute = true });
+            SetStatus($"Открыта страница Google Drive для сборки «{pack.Name}».");
         }
         catch (Exception ex)
         {
-            ShowError("Не удалось скачать сборку", ex);
-        }
-        finally
-        {
-            button.IsEnabled = true;
+            ShowError("Не удалось открыть Google Drive", ex);
         }
     }
 

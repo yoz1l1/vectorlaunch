@@ -1,40 +1,33 @@
 # Vector community catalog (Supabase)
 
-This folder contains the hosted backend schema and Edge Function source. The desktop client bundles only the project's public publishable key and URL. Never put a Supabase secret or service-role key in Vector Launcher or this repository.
+The desktop client bundles only the project's public URL and publishable key. Never put a Supabase secret or service-role key in Vector Launcher or this repository.
 
-## Current deployment status
+## Current deployment
 
-The schema and both catalog Edge Functions are deployed to the existing `boevaya-arena` Supabase project in `eu-central-1`, repurposed for Vector Catalog. The former game tables (`arena_profiles`, `arena_brawler_progress`, `arena_match_results`) and `arena_record_match` routine were removed after confirming the tables contained no rows. The old `arena-api` endpoint is retained as a retired stub returning HTTP 410; the available deployment integration does not expose a function-delete operation. Supabase-managed `auth`, `storage`, and `vault` schemas remain intact.
+The Supabase project in eu-central-1 now provides a public metadata catalogue for Google Drive links. Modpack ZIP files are stored in the individual creators' Google Drive accounts; Supabase stores only catalogue metadata and a canonical Drive file URL.
 
-## Backend components
+Legacy modpacks, vector_profiles, Supabase Auth and the private Storage bucket remain in place for compatibility with the earlier prototype. The current launcher no longer uses registration, login, private ZIP uploads, signed download URLs or SMTP.
 
-- `modpacks`: public metadata is readable by anonymous clients only when `is_public = true`. RLS and least-privilege grants remain enabled.
-- Storage bucket `modpacks`: private ZIP storage. Public object URLs are not used.
-- `modpack-download`: public Edge Function (`verify_jwt = false)). It checks that the requested row is published, then returns a five-minute signed URL.
-- `vector_profiles`, Supabase Auth and `modpack-publish` are legacy backend components. The current launcher does not call Auth, does not create player accounts, and does not expose upload or publishing UI.
-- Player-facing browsing and downloading do not require SMTP, email confirmation, a password, or an account.
+## Catalogue access and publication
+
+- community_modpacks: anonymous users can read rows where is_public = true. Direct INSERT/UPDATE/DELETE are not granted to anon or authenticated.
+- modpack-submit: public Edge Function with JWT verification disabled. It accepts only HTTPS file links from the exact host drive.google.com, canonicalizes the URL, rejects duplicates, and applies a three-submissions-per-hour per-client-address quota.
+- private.community_submission_limits: stores only HMAC-SHA256 hashes of client addresses and quota counters; raw IP addresses are not stored.
+- consume_community_submission_quota: SECURITY DEFINER RPC with a fixed empty search path. Execute is revoked from PUBLIC, anon and authenticated; only service_role can call it.
+- Public catalogue reads use the project's publishable key. No service-role key is shipped to the desktop client.
+
+## Link and malware safety
+
+The launcher and function validate HTTPS, the exact drive.google.com hostname, and Google Drive single-file URL formats (/file/d/.../view, /open?id=..., /uc?id=...). Subdomains, deceptive suffixes, other sites, folders and unsupported paths are rejected. The original URL is reduced to a canonical Drive file URL; arbitrary query parameters and fragments are not carried forward. A valid Drive URL does not prove that the file is safe, available to everyone, or actually a ZIP. Google Drive may display a permission page or a download warning.
+
+The launcher asks for confirmation before opening each external Drive page and explicitly warns that it does not scan archive contents for malware. Users should only download files from trusted creators. Creator nicknames are self-declared and are not identity-verified.
 
 ## Deployment checklist
 
-1. Confirm the intended Supabase project and review existing app-specific objects before changing them.
-2. Apply schema.sql to the project.
-3. Deploy modpack-download with JWT verification disabled. The function itself checks is_public = true before creating a signed URL.
-4. Run Supabase security checks and verify RLS on public tables and Storage.
-5. SMTP is not required for the current launcher catalogue because players do not register or sign in.
-7. The official launcher build bundles this deployment's public URL and publishable key. For another project, override them in `%AppData%\\VectorLauncher\\community-catalog.json` with:
+1. Apply schema.sql to a new project or apply the equivalent database migration to an existing project.
+2. Deploy modpack-submit with verify_jwt = false. It uses the server-side Supabase secret only inside the Edge Function.
+3. Keep the existing public catalogue read grants and RLS policy.
+4. Verify anonymous SELECT works, anonymous INSERT does not, and the service-only quota RPC cannot be executed by anon/authenticated.
+5. The launcher bundles only the public project URL and publishable key. For another project, override them in the VectorLauncher community-catalog.json configuration file.
 
-    {
-      "projectUrl": "https://YOUR_PROJECT_REF.supabase.co",
-      "publishableKey": "sb_publishable_YOUR_PUBLIC_KEY"
-    }
-
-The values above are public client configuration. No secret/service-role key belongs in this file. The launcher also reads VECTOR_SUPABASE_URL and VECTOR_SUPABASE_PUBLISHABLE_KEY environment variables for developer/test setups.
-
-## Public catalogue flow
-
-1. A trusted administrative process prepares the ZIP and its catalogue metadata. No player-facing publish flow exists in Vector Launcher.
-2. Only records explicitly marked `is_public = true` are visible to anonymous clients.
-3. The launcher queries public metadata using the publishable key and downloads through `modpack-download`.
-4. The Edge Function returns a short-lived signed URL for the private ZIP object. The launcher validates HTTPS host, archive size, SHA-256 and ZIP structure before import.
-
-Never put a Supabase secret or service-role key in the launcher or distribute it to players. A separate administrative publishing workflow is not part of this desktop client.
+The launcher also reads VECTOR_SUPABASE_URL and VECTOR_SUPABASE_PUBLISHABLE_KEY for developer/test setups. Do not put secret/service-role keys in this file.

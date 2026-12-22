@@ -13,8 +13,8 @@ public sealed class PublicModpack
     [JsonPropertyName("description")]
     public string Description { get; set; } = string.Empty;
 
-    [JsonPropertyName("published_by_nickname_snapshot")]
-    public string CreatorNickname { get; set; } = "Автор Vector";
+    [JsonPropertyName("creator_nickname")]
+    public string CreatorNickname { get; set; } = "Автор не указан";
 
     [JsonPropertyName("minecraft_version")]
     public string MinecraftVersion { get; set; } = string.Empty;
@@ -22,29 +22,21 @@ public sealed class PublicModpack
     [JsonPropertyName("loader")]
     public string Loader { get; set; } = "Vanilla";
 
-    [JsonPropertyName("archive_size_bytes")]
-    public long SizeBytes { get; set; }
+    [JsonPropertyName("drive_url")]
+    public string DriveUrl { get; set; } = string.Empty;
 
-    [JsonPropertyName("sha256")]
-    public string Sha256 { get; set; } = string.Empty;
-
-    [JsonPropertyName("published_at")]
-    public DateTimeOffset? PublishedAt { get; set; }
-
-    [JsonIgnore]
-    public string DisplaySize => SizeBytes >= 1024L * 1024L
-        ? $"{SizeBytes / (1024d * 1024d):0.#} МБ"
-        : $"{Math.Max(1, SizeBytes / 1024d):0} КБ";
+    [JsonPropertyName("created_at")]
+    public DateTimeOffset? CreatedAt { get; set; }
 
     [JsonIgnore]
     public string DisplayMeta => string.Join(" · ",
-        new[] { MinecraftVersion, Loader, DisplaySize }
+        new[] { MinecraftVersion, Loader, "Google Drive" }
             .Where(value => !string.IsNullOrWhiteSpace(value)));
 
     [JsonIgnore]
     public string DisplayCreator => $"Автор: {CreatorNickname}";
 
     [JsonIgnore]
-    public string DisplayPublishedAt => PublishedAt?.ToLocalTime().ToString("dd.MM.yyyy")
+    public string DisplayCreatedAt => CreatedAt?.ToLocalTime().ToString("dd.MM.yyyy")
         ?? "Дата не указана";
 }
