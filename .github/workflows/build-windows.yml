@@ -165,6 +165,28 @@ jobs:
             throw "The modpack library must expose Google Drive link import for both files and folders."
           }
 
+          $profileService = Get-Content "src/Vector.Launcher/Services/ProfileService.cs" -Raw
+          $gameService = Get-Content "src/Vector.Launcher/Services/MinecraftGameService.cs" -Raw
+          if ($service -notmatch 'drive\.usercontent\.google\.com/download' -or
+              $service -notmatch 'IsAllowedGoogleDriveDownloadHost' -or
+              $service -notmatch 'BuildGoogleDriveHtmlDiagnostic') {
+            throw "Google Drive confirmation downloads must support the usercontent host and return useful diagnostics."
+          }
+          if ($service -notmatch 'GetArchiveModJarCountAsync' -or
+              $service -notmatch 'GetInstalledModJarCount' -or
+              $window -notmatch 'GetArchiveModJarCountAsync\(pack\)' -or
+              $window -notmatch 'installedModCount != expectedModCount') {
+            throw "Minecraft launch must verify that the mod JARs from the selected build were deployed."
+          }
+          if ($profileService -notmatch 'profile\.LocalModpackId' -or
+              $profileService -notmatch 'localModpackId: requestedModpackId' -or
+              $gameService -notmatch 'StartInfo\.WorkingDirectory = profile\.GameDirectory') {
+            throw "Profiles with different modpacks must stay isolated and launch from their own game directory."
+          }
+          if ($service -notmatch 'TryInferModLoaderFromJars') {
+            throw "Folder imports should detect Fabric/Forge/NeoForge/Quilt from embedded mod metadata when possible."
+          }
+
           if ($service -notmatch 'GoogleDriveImportProgress' -or
               $service -notmatch 'Report\(new GoogleDriveImportProgress' -or
               $window -notmatch 'new Progress<GoogleDriveImportProgress>' -or
@@ -202,12 +224,12 @@ jobs:
         run: dotnet build src/Vector.Launcher/Vector.Launcher.csproj --configuration Release --no-restore
 
       - name: Publish self-contained single-file app
-        run: dotnet publish src/Vector.Launcher/Vector.Launcher.csproj --configuration Release --runtime win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:DebugType=None -p:DebugSymbols=false --output publish/VectorLauncher-1.0.68-win-x64
+        run: dotnet publish src/Vector.Launcher/Vector.Launcher.csproj --configuration Release --runtime win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:DebugType=None -p:DebugSymbols=false --output publish/VectorLauncher-1.0.69-win-x64
 
       - name: Stage exactly one executable
         shell: pwsh
         run: |
-          $publishDir = "publish/VectorLauncher-1.0.68-win-x64"
+          $publishDir = "publish/VectorLauncher-1.0.69-win-x64"
           $exe = Join-Path $publishDir "Vector.Launcher.exe"
           if (!(Test-Path $exe)) {
             Write-Error "Single-file executable was not produced: $exe"
@@ -215,7 +237,7 @@ jobs:
             exit 1
           }
 
-          $stageDir = "artifacts/VectorLauncher-1.0.68-win-x64"
+          $stageDir = "artifacts/VectorLauncher-1.0.69-win-x64"
           New-Item -ItemType Directory -Force $stageDir | Out-Null
           Copy-Item $exe (Join-Path $stageDir "Vector.Launcher.exe") -Force
 
@@ -230,7 +252,7 @@ jobs:
       - name: Upload single EXE
         uses: actions/upload-artifact@v4
         with:
-          name: VectorLauncher-1.0.68-ONE-FILE-win-x64
-          path: artifacts/VectorLauncher-1.0.68-win-x64/Vector.Launcher.exe
+          name: VectorLauncher-1.0.69-ONE-FILE-win-x64
+          path: artifacts/VectorLauncher-1.0.69-win-x64/Vector.Launcher.exe
           if-no-files-found: error
           retention-days: 30
