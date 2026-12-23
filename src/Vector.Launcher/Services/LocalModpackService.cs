@@ -10,6 +10,15 @@ using Vector.Launcher.Models;
 
 namespace Vector.Launcher.Services;
 
+public sealed record GoogleDriveImportProgress(
+    string Stage,
+    string? CurrentFileName,
+    long CurrentFileBytes,
+    long? CurrentFileTotalBytes,
+    long TotalDownloadedBytes,
+    int CompletedFiles,
+    bool IsFolder);
+
 public sealed class LocalModpackService
 {
     private static readonly JsonSerializerOptions JsonOptions = new()
@@ -48,6 +57,7 @@ public sealed class LocalModpackService
     private sealed class GoogleDriveDownloadState
     {
         public int EntryCount { get; set; }
+        public int CompletedFiles { get; set; }
         public long TotalBytes { get; set; }
         public HashSet<string> VisitedFolders { get; } = new(StringComparer.Ordinal);
     }
@@ -973,7 +983,8 @@ public sealed class LocalModpackService
         string? name = null,
         string? description = null,
         string? creatorNicknameSnapshot = null,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        IProgress<GoogleDriveImportProgress>? progress = null)
     {
         if (!TryParseGoogleDriveShareUrl(shareUrl, out var itemId, out var isFolder, out var resourceKey))
             throw new ArgumentException(
@@ -997,12 +1008,16 @@ public sealed class LocalModpackService
                     downloadDirectory,
                     depth: 0,
                     state: state,
-                    cancellationToken: cancellationToken);
+                    cancellationToken: cancellationToken,
+                    progress: progress);
 
-                if (state.EntryCount == 0)
+                if (state.CompletedFiles == 0)
                     throw new InvalidDataException(
                         "Папка Google Drive пуста или не содержит файлов, доступных по ссылке.");
 
+                progress?.Report(new GoogleDriveImportProgress(
+                    "Упаковываю папку в сборку", null, 0, null,
+                    state.TotalBytes, state.CompletedFiles, IsFolder: true));
                 var importedPack = await CreateFromFolderAsync(
                     downloadDirectory,
                     name ?? folderName,
@@ -1027,7 +1042,10 @@ public sealed class LocalModpackService
                 resourceKey,
                 archivePath,
                 maximumBytes: 2L * 1024L * 1024L * 1024L,
-                cancellationToken: cancellationToken);
+                cancellationToken: cancellationToken,
+                progress: progress,
+                state: null,
+                displayName: "ZIP/MRPACK");
             var remoteFileName = remoteFile.FileName;
 
             var extension = Path.GetExtension(remoteFileName);
@@ -1044,6 +1062,9 @@ public sealed class LocalModpackService
                     $"Файл Google Drive «{remoteFileName}» не похож на ZIP/MRPACK. Загрузи архив сборки.");
             }
 
+            progress?.Report(new GoogleDriveImportProgress(
+                "Добавляю архив в коллекцию", remoteFileName,
+                remoteFile.Bytes, remoteFile.Bytes, remoteFile.Bytes, 1, IsFolder: false));
             return await ImportArchiveAsync(
                 archivePath,
                 name ?? Path.GetFileNameWithoutExtension(remoteFileName),
@@ -1129,7 +1150,8 @@ public sealed class LocalModpackService
         string destinationDirectory,
         int depth,
         GoogleDriveDownloadState state,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        IProgress<GoogleDriveImportProgress>? progress)
     {
         const int maximumDepth = 12;
         const int maximumEntries = 10000;
@@ -1142,6 +1164,9 @@ public sealed class LocalModpackService
         if (!state.VisitedFolders.Add(folderId))
             return "Папка";
 
+        progress?.Report(new GoogleDriveImportProgress(
+            "Читаю содержимое папки", null, 0, null,
+            state.TotalBytes, state.CompletedFiles, IsFolder: true));
         var folder = await ListGoogleDriveFolderAsync(folderId, resourceKey, cancellationToken);
         Directory.CreateDirectory(destinationDirectory);
 
@@ -1166,7 +1191,8 @@ public sealed class LocalModpackService
                     destinationPath,
                     depth + 1,
                     state,
-                    cancellationToken);
+                    cancellationToken,
+                    progress);
                 continue;
             }
 
@@ -1175,9 +1201,13 @@ public sealed class LocalModpackService
                 entry.ResourceKey.Length > 0 ? entry.ResourceKey : resourceKey,
                 destinationPath,
                 maximumSingleFileBytes,
-                cancellationToken);
+                cancellationToken,
+                progress,
+                state,
+                entry.Name);
 
             state.TotalBytes = checked(state.TotalBytes + downloadedFile.Bytes);
+            state.CompletedFiles++;
             if (state.TotalBytes > maximumTotalBytes)
                 throw new InvalidDataException("Общий размер файлов в папке Google Drive превышает 2 ГБ.");
         }
@@ -1292,7 +1322,10 @@ public sealed class LocalModpackService
         string resourceKey,
         string destinationPath,
         long maximumBytes,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        IProgress<GoogleDriveImportProgress>? progress,
+        GoogleDriveDownloadState? state,
+        string? displayName)
     {
         var query = $"export=download&id={Uri.EscapeDataString(fileId)}";
         if (!string.IsNullOrWhiteSpace(resourceKey))
@@ -1354,6 +1387,14 @@ public sealed class LocalModpackService
 
             var buffer = new byte[81920];
             long totalBytes = 0;
+            long lastReportedBytes = 0;
+            var contentLength = finalResponse.Content.Headers.ContentLength;
+            var fileLabel = string.IsNullOrWhiteSpace(displayName)
+                ? Path.GetFileName(destinationPath)
+                : displayName;
+            progress?.Report(new GoogleDriveImportProgress(
+                "Скачиваю файл", fileLabel, 0, contentLength,
+                state?.TotalBytes ?? 0, state?.CompletedFiles ?? 0, IsFolder: state is not null));
             while (true)
             {
                 var read = await source.ReadAsync(buffer.AsMemory(0, buffer.Length), cancellationToken);
@@ -1365,11 +1406,26 @@ public sealed class LocalModpackService
                     throw new InvalidDataException("Размер файла Google Drive превышает допустимый лимит 2 ГБ.");
 
                 await target.WriteAsync(buffer.AsMemory(0, read), cancellationToken);
+                if (progress is not null && totalBytes - lastReportedBytes >= 1024L * 1024L)
+                {
+                    progress.Report(new GoogleDriveImportProgress(
+                        "Скачиваю файл", fileLabel, totalBytes, contentLength,
+                        checked((state?.TotalBytes ?? 0) + totalBytes),
+                        (state?.CompletedFiles ?? 0) + 1,
+                        IsFolder: state is not null));
+                    lastReportedBytes = totalBytes;
+                }
             }
 
             await target.FlushAsync(cancellationToken);
             if (totalBytes == 0)
                 throw new InvalidDataException("Google Drive вернул пустой файл.");
+
+            progress?.Report(new GoogleDriveImportProgress(
+                "Файл скачан", fileLabel, totalBytes, contentLength,
+                checked((state?.TotalBytes ?? 0) + totalBytes),
+                (state?.CompletedFiles ?? 0) + 1,
+                IsFolder: state is not null));
 
             var remoteName = finalResponse.Content.Headers.ContentDisposition?.FileNameStar
                 ?? finalResponse.Content.Headers.ContentDisposition?.FileName
