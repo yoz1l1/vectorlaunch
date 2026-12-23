@@ -2,6 +2,7 @@ using System.IO;
 using System.IO.Compression;
 using System.Security.Cryptography;
 using System.Text;
+using System.Net;
 using System.Text.Json;
 using Vector.Launcher.Models;
 
@@ -13,6 +14,11 @@ public sealed class LocalModpackService
     {
         WriteIndented = true,
         PropertyNameCaseInsensitive = true
+    };
+
+    private static readonly HttpClient ModrinthHttpClient = new()
+    {
+        Timeout = TimeSpan.FromMinutes(3)
     };
 
     private readonly string _rootDirectory;
@@ -245,6 +251,26 @@ public sealed class LocalModpackService
         return Convert.ToHexString(SHA256.HashData(payload));
     }
 
+    public async Task<string> GetArchiveFingerprintAsync(
+        LocalModpack pack,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(pack);
+        var archivePath = Path.GetFullPath(pack.ArchivePath);
+        if (!File.Exists(archivePath))
+            throw new FileNotFoundException("Архив сборки не найден.", archivePath);
+
+        await using var stream = new FileStream(
+            archivePath,
+            FileMode.Open,
+            FileAccess.Read,
+            FileShare.Read,
+            bufferSize: 1024 * 1024,
+            useAsync: true);
+        var hash = await SHA256.HashDataAsync(stream, cancellationToken);
+        return Convert.ToHexString(hash);
+    }
+
     public string GetModList(LocalModpack pack)
     {
         ArgumentNullException.ThrowIfNull(pack);
@@ -445,7 +471,7 @@ public sealed class LocalModpackService
 
             var parts = rawPath.Split('/', StringSplitOptions.RemoveEmptyEntries);
             if (parts.Length == 0 ||
-                parts.Any(part => part is "." or ".." || part.Contains('\0')))
+                parts.Any(part => part is "." or ".." || part.Contains('\\0')))
                 throw new InvalidDataException("В архиве обнаружен небезопасный путь.");
 
             if (((entry.ExternalAttributes >> 16) & 0xF000) == 0xA000)
@@ -454,24 +480,7 @@ public sealed class LocalModpackService
             files.Add((entry, parts));
         }
 
-        // Many CurseForge and Modrinth exports wrap the game files in one top-level folder.
-        var commonRoots = files.Where(item => item.Parts.Length > 1)
-            .Select(item => item.Parts[0])
-            .Distinct(StringComparer.OrdinalIgnoreCase)
-            .ToArray();
-        var hasRootFiles = files.Any(item => item.Parts.Length == 1);
-        var standardRoots = new HashSet<string>(allowedFolders, StringComparer.OrdinalIgnoreCase)
-        {
-            ".minecraft", "overrides", "client-overrides"
-        };
-        var wrapper = !hasRootFiles && commonRoots.Length == 1 &&
-                      !standardRoots.Contains(commonRoots[0])
-            ? commonRoots[0]
-            : null;
-
-        var extractedFiles = 0;
-        // This profile is an exact copy of the selected build, not a merge.
-        // Remove managed folders first so mods deleted from an updated pack cannot remain active.
+        // Replace the complete managed content on every sync. Never merge an older mods folder.
         foreach (var folder in allowedFolders)
         {
             cancellationToken.ThrowIfCancellationRequested();
@@ -488,39 +497,56 @@ public sealed class LocalModpackService
             }
         }
 
+        var extractedFiles = 0;
+        var extractedModFiles = 0;
         foreach (var item in files)
         {
             cancellationToken.ThrowIfCancellationRequested();
             var parts = item.Parts.ToList();
-            if (wrapper is not null && parts.Count > 1 &&
-                string.Equals(parts[0], wrapper, StringComparison.OrdinalIgnoreCase))
-            {
-                parts.RemoveAt(0);
-            }
 
-            while (parts.Count > 0 &&
-                   (string.Equals(parts[0], "overrides", StringComparison.OrdinalIgnoreCase) ||
-                    string.Equals(parts[0], "client-overrides", StringComparison.OrdinalIgnoreCase) ||
-                    string.Equals(parts[0], ".minecraft", StringComparison.OrdinalIgnoreCase)))
-            {
-                parts.RemoveAt(0);
-            }
-
-            if (parts.Count == 0)
-                continue;
+            // Build ZIPs are often nested under an arbitrary folder, and many export formats
+            // also use "overrides" or ".minecraft". Locate the first actual game folder anywhere
+            // in the path instead of assuming it must be the first path segment.
+            var folderIndex = parts.FindIndex(part =>
+                allowedFolders.Contains(part) ||
+                string.Equals(part, "overrides", StringComparison.OrdinalIgnoreCase) ||
+                string.Equals(part, "client-overrides", StringComparison.OrdinalIgnoreCase) ||
+                string.Equals(part, ".minecraft", StringComparison.OrdinalIgnoreCase));
 
             string relativePath;
-            if (parts.Count == 1 && parts[0].EndsWith(".jar", StringComparison.OrdinalIgnoreCase))
-                relativePath = Path.Combine("mods", parts[0]);
-            else if (allowedFolders.Contains(parts[0]))
+            if (folderIndex >= 0)
+            {
+                parts = parts.Skip(folderIndex).ToList();
+                while (parts.Count > 0 &&
+                       (string.Equals(parts[0], "overrides", StringComparison.OrdinalIgnoreCase) ||
+                        string.Equals(parts[0], "client-overrides", StringComparison.OrdinalIgnoreCase) ||
+                        string.Equals(parts[0], ".minecraft", StringComparison.OrdinalIgnoreCase)))
+                {
+                    parts.RemoveAt(0);
+                }
+
+                if (parts.Count == 0 || !allowedFolders.Contains(parts[0]))
+                    continue;
+
                 relativePath = Path.Combine(parts.ToArray());
-            else if (parts.Count == 1 &&
-                     (rootFiles.Contains(parts[0]) ||
-                      parts[0].StartsWith("options", StringComparison.OrdinalIgnoreCase) &&
-                      parts[0].EndsWith(".txt", StringComparison.OrdinalIgnoreCase)))
-                relativePath = parts[0];
+            }
+            else if (item.Parts[^1].EndsWith(".jar", StringComparison.OrdinalIgnoreCase))
+            {
+                // A few hand-made packs put mod JARs directly at the archive root or inside
+                // a folder named after the pack. They still belong in the Minecraft mods folder.
+                relativePath = Path.Combine("mods", item.Parts[^1]);
+            }
+            else if (item.Parts.Length == 1 &&
+                     (rootFiles.Contains(item.Parts[0]) ||
+                      item.Parts[0].StartsWith("options", StringComparison.OrdinalIgnoreCase) &&
+                      item.Parts[0].EndsWith(".txt", StringComparison.OrdinalIgnoreCase)))
+            {
+                relativePath = item.Parts[0];
+            }
             else
+            {
                 continue; // Ignore launcher manifests, readme files, and unrelated archive payloads.
+            }
 
             var destination = Path.GetFullPath(Path.Combine(gameRoot, relativePath));
             if (!destination.StartsWith(gameRoot, StringComparison.OrdinalIgnoreCase))
@@ -536,11 +562,203 @@ public sealed class LocalModpackService
                 bufferSize: 81920, useAsync: true);
             await source.CopyToAsync(target, 81920, cancellationToken);
             extractedFiles++;
+            if (relativePath.StartsWith("mods" + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase) &&
+                relativePath.EndsWith(".jar", StringComparison.OrdinalIgnoreCase))
+            {
+                extractedModFiles++;
+            }
         }
 
-        // Empty starter templates are valid and can be filled from their workspace later.
+        // Modrinth .mrpack files contain an index and overrides, while the actual mod JARs
+        // live on Modrinth's CDN. Download the client-side files declared by that index.
+        var modrinthIndex = files
+            .Select(item => item.Entry)
+            .FirstOrDefault(entry =>
+                string.Equals(Path.GetFileName(entry.FullName), "modrinth.index.json", StringComparison.OrdinalIgnoreCase));
+        if (modrinthIndex is not null)
+        {
+            var downloaded = await DownloadModrinthFilesAsync(
+                modrinthIndex,
+                gameRoot,
+                allowedFolders,
+                maximumSingleFileBytes,
+                maximumTotalBytes - totalBytes,
+                cancellationToken);
+            extractedFiles += downloaded.Files;
+            extractedModFiles += downloaded.Mods;
+        }
+
+        var archiveContainsMods = files.Any(item =>
+            item.Parts.Any(part => string.Equals(part, "mods", StringComparison.OrdinalIgnoreCase)) ||
+            item.Parts[^1].EndsWith(".jar", StringComparison.OrdinalIgnoreCase));
+        if (archiveContainsMods && extractedModFiles == 0)
+        {
+            throw new InvalidDataException(
+                "В архиве найдены моды, но не удалось установить ни одного .jar в папку mods. Проверь структуру ZIP и повтори запуск.");
+        }
 
         return extractedFiles;
+    }
+
+    private static async Task<(int Files, int Mods)> DownloadModrinthFilesAsync(
+        ZipArchiveEntry indexEntry,
+        string gameRoot,
+        HashSet<string> allowedFolders,
+        long maximumSingleFileBytes,
+        long maximumRemainingBytes,
+        CancellationToken cancellationToken)
+    {
+        using var indexStream = indexEntry.Open();
+        using var document = await JsonDocument.ParseAsync(indexStream, cancellationToken: cancellationToken);
+        var root = document.RootElement;
+        if (!root.TryGetProperty("files", out var filesElement) ||
+            filesElement.ValueKind != JsonValueKind.Array)
+        {
+            throw new InvalidDataException("В Modrinth-сборке отсутствует список файлов.");
+        }
+
+        long downloadedBytes = 0;
+        var downloadedFiles = 0;
+        var downloadedMods = 0;
+        foreach (var fileElement in filesElement.EnumerateArray())
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var relativePath = fileElement.TryGetProperty("path", out var pathElement) &&
+                               pathElement.ValueKind == JsonValueKind.String
+                ? pathElement.GetString()
+                : null;
+            if (string.IsNullOrWhiteSpace(relativePath))
+                continue;
+
+            var normalizedPath = relativePath.Replace('\\', '/');
+            var pathParts = normalizedPath.Split('/', StringSplitOptions.RemoveEmptyEntries);
+            if (normalizedPath.StartsWith('/') ||
+                pathParts.Length < 2 ||
+                pathParts.Any(part => part is "." or ".." || part.Contains(':') || part.Contains('\\0')) ||
+                !allowedFolders.Contains(pathParts[0]))
+            {
+                throw new InvalidDataException($"Недопустимый путь файла Modrinth: {relativePath}");
+            }
+
+            if (fileElement.TryGetProperty("env", out var environment) &&
+                environment.ValueKind == JsonValueKind.Object &&
+                environment.TryGetProperty("client", out var clientEnvironment) &&
+                clientEnvironment.ValueKind == JsonValueKind.String &&
+                string.Equals(clientEnvironment.GetString(), "unsupported", StringComparison.OrdinalIgnoreCase))
+            {
+                continue;
+            }
+
+            if (!fileElement.TryGetProperty("downloads", out var downloads) ||
+                downloads.ValueKind != JsonValueKind.Array ||
+                downloads.GetArrayLength() == 0)
+            {
+                throw new InvalidDataException($"Для файла Modrinth «{relativePath}» не указана ссылка загрузки.");
+            }
+
+            var downloadUrl = downloads[0].GetString();
+            if (!Uri.TryCreate(downloadUrl, UriKind.Absolute, out var uri) ||
+                uri.Scheme != Uri.UriSchemeHttps ||
+                !string.Equals(uri.Host, "cdn.modrinth.com", StringComparison.OrdinalIgnoreCase))
+            {
+                throw new InvalidDataException($"Недопустимый адрес загрузки Modrinth для «{relativePath}».");
+            }
+
+            if (!fileElement.TryGetProperty("hashes", out var hashes) ||
+                hashes.ValueKind != JsonValueKind.Object)
+            {
+                throw new InvalidDataException($"Для файла Modrinth «{relativePath}» отсутствует контрольная сумма.");
+            }
+
+            var expectedSha1 = hashes.TryGetProperty("sha1", out var sha1Element)
+                ? sha1Element.GetString()
+                : null;
+            var expectedSha512 = hashes.TryGetProperty("sha512", out var sha512Element)
+                ? sha512Element.GetString()
+                : null;
+            if (string.IsNullOrWhiteSpace(expectedSha1) && string.IsNullOrWhiteSpace(expectedSha512))
+                throw new InvalidDataException($"Для файла Modrinth «{relativePath}» нет SHA-1/SHA-512.");
+
+            var destination = Path.GetFullPath(Path.Combine(gameRoot, Path.Combine(pathParts)));
+            if (!destination.StartsWith(gameRoot, StringComparison.OrdinalIgnoreCase))
+                throw new InvalidDataException("Путь файла Modrinth выходит за пределы игрового профиля.");
+
+            var directory = Path.GetDirectoryName(destination)
+                ?? throw new InvalidDataException("Не удалось определить папку файла Modrinth.");
+            Directory.CreateDirectory(directory);
+            var temporaryPath = destination + ".vector-download";
+            try
+            {
+                using var response = await ModrinthHttpClient.GetAsync(
+                    uri,
+                    HttpCompletionOption.ResponseHeadersRead,
+                    cancellationToken);
+                response.EnsureSuccessStatusCode();
+
+                if (response.Content.Headers.ContentLength is long announcedLength)
+                {
+                    if (announcedLength > maximumSingleFileBytes ||
+                        downloadedBytes + announcedLength > maximumRemainingBytes)
+                    {
+                        throw new InvalidDataException("Загрузка файлов Modrinth превышает допустимый размер сборки.");
+                    }
+                }
+
+                await using var input = await response.Content.ReadAsStreamAsync(cancellationToken);
+                await using var output = new FileStream(
+                    temporaryPath, FileMode.Create, FileAccess.Write, FileShare.None,
+                    bufferSize: 81920, useAsync: true);
+                using var sha1 = IncrementalHash.CreateHash(HashAlgorithmName.SHA1);
+                using var sha512 = IncrementalHash.CreateHash(HashAlgorithmName.SHA512);
+                var buffer = new byte[81920];
+                long currentFileBytes = 0;
+                while (true)
+                {
+                    var read = await input.ReadAsync(buffer, cancellationToken);
+                    if (read == 0)
+                        break;
+
+                    currentFileBytes += read;
+                    downloadedBytes += read;
+                    if (currentFileBytes > maximumSingleFileBytes ||
+                        downloadedBytes > maximumRemainingBytes)
+                    {
+                        throw new InvalidDataException("Загрузка файлов Modrinth превышает допустимый размер сборки.");
+                    }
+
+                    sha1.AppendData(buffer, 0, read);
+                    sha512.AppendData(buffer, 0, read);
+                    await output.WriteAsync(buffer.AsMemory(0, read), cancellationToken);
+                }
+
+                await output.FlushAsync(cancellationToken);
+                var actualSha1 = Convert.ToHexString(sha1.GetHashAndReset()).ToLowerInvariant();
+                var actualSha512 = Convert.ToHexString(sha512.GetHashAndReset()).ToLowerInvariant();
+                if ((!string.IsNullOrWhiteSpace(expectedSha1) &&
+                     !string.Equals(actualSha1, expectedSha1, StringComparison.OrdinalIgnoreCase)) ||
+                    (!string.IsNullOrWhiteSpace(expectedSha512) &&
+                     !string.Equals(actualSha512, expectedSha512, StringComparison.OrdinalIgnoreCase)))
+                {
+                    throw new InvalidDataException($"Контрольная сумма файла Modrinth «{relativePath}» не совпала.");
+                }
+            }
+            catch
+            {
+                if (File.Exists(temporaryPath))
+                    File.Delete(temporaryPath);
+                throw;
+            }
+
+            File.Move(temporaryPath, destination, true);
+            downloadedFiles++;
+            if (string.Equals(pathParts[0], "mods", StringComparison.OrdinalIgnoreCase) &&
+                destination.EndsWith(".jar", StringComparison.OrdinalIgnoreCase))
+            {
+                downloadedMods++;
+            }
+        }
+
+        return (downloadedFiles, downloadedMods);
     }
 
     private static async Task SaveEmbeddedPackMetadataAsync(
