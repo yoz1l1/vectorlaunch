@@ -5558,7 +5558,11 @@ public partial class MainWindow : Window
                         pack,
                         profile.GameDirectory);
                     profile.AppliedModpackUpdatedAtUtc = pack.UpdatedAtUtc;
-                    SetGameLaunchProgress($"Файлы сборки установлены: {extractedCount}. Готовлю запуск…", 100d);
+                    SetGameLaunchProgress(
+                        extractedCount > 0
+                            ? $"Файлы сборки установлены: {extractedCount}. Готовлю запуск…"
+                            : "В архиве пока нет файлов для копирования. Профиль готов к запуску.",
+                        100d);
                 }
             }
 
