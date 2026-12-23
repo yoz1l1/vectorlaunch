@@ -270,6 +270,7 @@ public sealed class LocalModpackService
         var temporaryArchive = archive + ".tmp";
         try
         {
+            await SaveEmbeddedPackMetadataAsync(pack, workspace, cancellationToken);
             await Task.Run(
                 () => ZipFile.CreateFromDirectory(workspace, temporaryArchive, CompressionLevel.Optimal, false),
                 cancellationToken);
@@ -370,7 +371,7 @@ public sealed class LocalModpackService
         var allowedFolders = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
         {
             "mods", "shaderpacks", "resourcepacks", "config", "defaultconfigs",
-            "scripts", "kubejs", "datapacks", "saves", "local"
+            "scripts", "kubejs", "datapacks"
         };
         var rootFiles = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "servers.dat" };
 
@@ -424,6 +425,19 @@ public sealed class LocalModpackService
             : null;
 
         var extractedFiles = 0;
+        // This profile is an exact copy of the selected build, not a merge.
+        // Remove managed folders first so mods deleted from an updated pack cannot remain active.
+        foreach (var folder in allowedFolders)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var managedDirectory = Path.GetFullPath(Path.Combine(gameRoot, folder));
+            if (!managedDirectory.StartsWith(gameRoot, StringComparison.OrdinalIgnoreCase))
+                throw new InvalidDataException("Путь папки сборки выходит за пределы игрового профиля.");
+
+            if (Directory.Exists(managedDirectory))
+                Directory.Delete(managedDirectory, recursive: true);
+        }
+
         foreach (var item in files)
         {
             cancellationToken.ThrowIfCancellationRequested();
@@ -479,6 +493,165 @@ public sealed class LocalModpackService
         return extractedFiles;
     }
 
+    private static async Task SaveEmbeddedPackMetadataAsync(
+        LocalModpack pack,
+        string workspaceDirectory,
+        CancellationToken cancellationToken)
+    {
+        var manifestPath = Path.Combine(workspaceDirectory, "vectorlaunch.modpack.json");
+        var metadata = new
+        {
+            format = "vectorlaunch-modpack",
+            formatVersion = 1,
+            name = pack.Name,
+            minecraftVersion = pack.MinecraftVersion,
+            loader = pack.Loader
+        };
+
+        await using var stream = new FileStream(
+            manifestPath,
+            FileMode.Create,
+            FileAccess.Write,
+            FileShare.None,
+            bufferSize: 4096,
+            useAsync: true);
+        await JsonSerializer.SerializeAsync(stream, metadata, JsonOptions, cancellationToken);
+        await stream.FlushAsync(cancellationToken);
+    }
+
+    private static (string MinecraftVersion, string Loader)? TryReadArchiveMetadata(string archivePath)
+    {
+        try
+        {
+            using var archive = ZipFile.OpenRead(archivePath);
+            var manifest = archive.GetEntry("vectorlaunch.modpack.json")
+                ?? archive.GetEntry("manifest.json")
+                ?? archive.GetEntry("modrinth.index.json")
+                ?? archive.GetEntry("mmc-pack.json");
+            if (manifest is null)
+                return null;
+
+            using var stream = manifest.Open();
+            using var document = JsonDocument.Parse(stream);
+            var root = document.RootElement;
+
+            static string ReadString(JsonElement element, string propertyName)
+            {
+                return element.ValueKind == JsonValueKind.Object &&
+                       element.TryGetProperty(propertyName, out var value) &&
+                       value.ValueKind == JsonValueKind.String
+                    ? value.GetString() ?? string.Empty
+                    : string.Empty;
+            }
+
+            static string NormalizeLoader(string identifier)
+            {
+                var value = identifier.Trim().ToLowerInvariant();
+                if (value.StartsWith("fabric", StringComparison.Ordinal))
+                    return "Fabric";
+                if (value.StartsWith("forge", StringComparison.Ordinal))
+                    return "Forge";
+                if (value.StartsWith("neoforge", StringComparison.Ordinal) ||
+                    value.StartsWith("net.neoforged", StringComparison.Ordinal))
+                    return "NeoForge";
+                if (value.StartsWith("quilt", StringComparison.Ordinal) ||
+                    value.StartsWith("org.quiltmc", StringComparison.Ordinal))
+                    return "Quilt";
+                if (value.StartsWith("vanilla", StringComparison.Ordinal))
+                    return "Vanilla";
+                return string.Empty;
+            }
+
+            var minecraftVersion = ReadString(root, "minecraftVersion");
+            var loader = NormalizeLoader(ReadString(root, "loader"));
+
+            if (root.TryGetProperty("minecraft", out var minecraft))
+            {
+                if (minecraft.ValueKind == JsonValueKind.Object)
+                {
+                    if (string.IsNullOrWhiteSpace(minecraftVersion))
+                        minecraftVersion = ReadString(minecraft, "version");
+
+                    if (minecraft.TryGetProperty("modLoaders", out var modLoaders) &&
+                        modLoaders.ValueKind == JsonValueKind.Array)
+                    {
+                        foreach (var item in modLoaders.EnumerateArray())
+                        {
+                            var id = ReadString(item, "id");
+                            var resolved = NormalizeLoader(id);
+                            if (!string.IsNullOrWhiteSpace(resolved))
+                            {
+                                loader = resolved;
+                                break;
+                            }
+                        }
+                    }
+                }
+                else if (minecraft.ValueKind == JsonValueKind.String &&
+                         string.IsNullOrWhiteSpace(minecraftVersion))
+                {
+                    minecraftVersion = minecraft.GetString() ?? string.Empty;
+                }
+            }
+
+            if (root.TryGetProperty("dependencies", out var dependencies) &&
+                dependencies.ValueKind == JsonValueKind.Object)
+            {
+                if (string.IsNullOrWhiteSpace(minecraftVersion))
+                    minecraftVersion = ReadString(dependencies, "minecraft");
+
+                foreach (var pair in new[]
+                         {
+                             ("fabric-loader", "Fabric"),
+                             ("forge", "Forge"),
+                             ("neoforge", "NeoForge"),
+                             ("quilt-loader", "Quilt")
+                         })
+                {
+                    if (dependencies.TryGetProperty(pair.Item1, out var dependency) &&
+                        dependency.ValueKind == JsonValueKind.String)
+                    {
+                        loader = pair.Item2;
+                        break;
+                    }
+                }
+            }
+
+            if (root.TryGetProperty("components", out var components) &&
+                components.ValueKind == JsonValueKind.Array)
+            {
+                foreach (var component in components.EnumerateArray())
+                {
+                    var uid = ReadString(component, "uid");
+                    var version = ReadString(component, "version");
+                    if (uid.Contains("minecraft", StringComparison.OrdinalIgnoreCase) &&
+                        string.IsNullOrWhiteSpace(minecraftVersion))
+                    {
+                        minecraftVersion = version;
+                    }
+
+                    var resolved = NormalizeLoader(uid);
+                    if (!string.IsNullOrWhiteSpace(resolved))
+                        loader = resolved;
+                }
+            }
+
+            if (string.IsNullOrWhiteSpace(minecraftVersion) ||
+                string.IsNullOrWhiteSpace(loader))
+            {
+                return null;
+            }
+
+            return (minecraftVersion.Trim(), loader);
+        }
+        catch (Exception ex) when (
+            ex is JsonException or InvalidDataException or IOException or
+            UnauthorizedAccessException or ArgumentException)
+        {
+            return null;
+        }
+    }
+
     public async Task<LocalModpack> ImportArchiveAsync(
         string archivePath,
         string? name = null,
@@ -512,6 +685,7 @@ public sealed class LocalModpackService
             // Opening the archive validates the ZIP container before it enters the local library.
             using (ZipFile.OpenRead(destination)) { }
 
+            var embeddedMetadata = TryReadArchiveMetadata(destination);
             var now = DateTimeOffset.UtcNow;
             var pack = new LocalModpack
             {
@@ -520,6 +694,8 @@ public sealed class LocalModpackService
                 Description = packDescription,
                 CreatedByNicknameSnapshot = creator,
                 ArchivePath = destination,
+                MinecraftVersion = embeddedMetadata?.MinecraftVersion ?? "1.20.1",
+                Loader = embeddedMetadata?.Loader ?? "Forge",
                 CreatedAtUtc = now,
                 UpdatedAtUtc = now,
                 SizeBytes = new FileInfo(destination).Length,
