@@ -371,7 +371,7 @@ public sealed class LocalModpackService
                 if (normalizedParts.Count > 1 &&
                     string.Equals(normalizedParts[0], "mods", StringComparison.OrdinalIgnoreCase))
                 {
-                    modPaths.Add(string.Join('/', normalizedParts));
+                    modPaths.Add(string.Join("/", normalizedParts));
                 }
             }
             else
@@ -422,7 +422,7 @@ public sealed class LocalModpackService
                         continue;
                     }
 
-                    modPaths.Add(string.Join('/', parts));
+                    modPaths.Add(string.Join("/", parts));
                 }
             }
         }
