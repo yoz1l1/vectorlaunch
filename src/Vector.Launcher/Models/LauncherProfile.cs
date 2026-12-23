@@ -37,6 +37,12 @@ public sealed class LauncherProfile
     [JsonPropertyName("maximumRamMb")]
     public int MaximumRamMb { get; set; } = 4096;
 
+    [JsonPropertyName("localModpackId")]
+    public string LocalModpackId { get; set; } = string.Empty;
+
+    [JsonPropertyName("appliedModpackUpdatedAtUtc")]
+    public DateTimeOffset AppliedModpackUpdatedAtUtc { get; set; }
+
     [JsonIgnore]
     public string DisplayCreatedAt => CreatedAtUtc.ToLocalTime().ToString("dd.MM.yyyy HH:mm");
 

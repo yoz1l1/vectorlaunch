@@ -908,8 +908,90 @@
                 </StackPanel>
             </Grid>
 
-            <!-- EMPTY CANVAS: wallpaper only -->
-            <Grid Grid.Row="1" />
+            <!-- HOME MASCOT -->
+            <Grid Grid.Row="1"
+                  HorizontalAlignment="Center"
+                  VerticalAlignment="Center"
+                  IsHitTestVisible="False"
+                  Opacity="0.62">
+                <Grid Width="154" Height="190">
+                    <Ellipse Width="8" Height="8"
+                             Stroke="#E5E5E5" StrokeThickness="1.3"
+                             HorizontalAlignment="Center"
+                             VerticalAlignment="Top" />
+                    <Border Width="2" Height="15"
+                            Background="#BEBEBE"
+                            HorizontalAlignment="Center"
+                            VerticalAlignment="Top"
+                            Margin="0,7,0,0" />
+                    <Border Width="112" Height="82"
+                            Background="#1B171717"
+                            BorderBrush="#C8C8C8"
+                            BorderThickness="1.3"
+                            CornerRadius="27"
+                            HorizontalAlignment="Center"
+                            VerticalAlignment="Top"
+                            Margin="0,21,0,0">
+                        <Grid>
+                            <StackPanel Orientation="Horizontal"
+                                        HorizontalAlignment="Center"
+                                        VerticalAlignment="Center"
+                                        Margin="0,-7,0,0">
+                                <Ellipse Width="10" Height="10"
+                                         Fill="#E8E8E8" Margin="0,0,21,0" />
+                                <Ellipse Width="10" Height="10" Fill="#E8E8E8" />
+                            </StackPanel>
+                            <Border Width="27" Height="2"
+                                    Background="#AFAFAF"
+                                    CornerRadius="1"
+                                    HorizontalAlignment="Center"
+                                    VerticalAlignment="Bottom"
+                                    Margin="0,0,0,15" />
+                        </Grid>
+                    </Border>
+                    <Border Width="3" Height="13"
+                            Background="#AFAFAF"
+                            HorizontalAlignment="Center"
+                            VerticalAlignment="Top"
+                            Margin="0,101,0,0" />
+                    <Border Width="94" Height="57"
+                            Background="#1A171717"
+                            BorderBrush="#C8C8C8"
+                            BorderThickness="1.3"
+                            CornerRadius="19"
+                            HorizontalAlignment="Center"
+                            VerticalAlignment="Bottom"
+                            Margin="0,0,0,18">
+                        <StackPanel Orientation="Horizontal"
+                                    HorizontalAlignment="Center"
+                                    VerticalAlignment="Center">
+                            <Border Width="11" Height="11"
+                                    CornerRadius="5.5"
+                                    Background="Transparent"
+                                    BorderBrush="#E0E0E0"
+                                    BorderThickness="1.2"
+                                    Margin="0,0,13,0" />
+                            <Border Width="11" Height="11"
+                                    CornerRadius="5.5"
+                                    Background="Transparent"
+                                    BorderBrush="#E0E0E0"
+                                    BorderThickness="1.2" />
+                        </StackPanel>
+                    </Border>
+                    <Border Width="25" Height="8"
+                            Background="#AFAFAF"
+                            CornerRadius="3"
+                            HorizontalAlignment="Left"
+                            VerticalAlignment="Bottom"
+                            Margin="45,0,0,5" />
+                    <Border Width="25" Height="8"
+                            Background="#AFAFAF"
+                            CornerRadius="3"
+                            HorizontalAlignment="Right"
+                            VerticalAlignment="Bottom"
+                            Margin="0,0,45,5" />
+                </Grid>
+            </Grid>
 
             <!-- MINECRAFT VERSION / LOADER ABOVE PLAY -->
             <Grid Grid.Row="2" Margin="26,0,24,32">
@@ -1003,7 +1085,7 @@
 
             <!-- QUICK PLAYER PROFILE: separate nickname pill + independent circular collection button -->
             <Grid x:Name="QuickProfileCard"
-                  Grid.Row="2" Width="370" Height="54"
+                  Grid.Row="2" Width="400" Height="54"
                   HorizontalAlignment="Left" VerticalAlignment="Bottom"
                   Margin="26,0,0,32" Panel.ZIndex="4">
                 <Grid.ColumnDefinitions>
@@ -1034,7 +1116,7 @@
                         Margin="10,0,0,0" Background="#262626"
                         BorderBrush="#777777"
                         Click="ToggleQuickModpackPicker_Click"
-                        ToolTip="Выбрать локальную сборку">
+                        ToolTip="Открыть игровые профили">
                     <Path Data="M3,5 L9,2 L15,5 L9,8 Z M3,5 V12 L9,15 V8 M15,5 V12 L9,15 M6,3.5 L12,6.5"
                           Stroke="#F3F3F3" StrokeThickness="1.25"
                           StrokeLineJoin="Round" StrokeStartLineCap="Round"
@@ -1043,61 +1125,84 @@
                 </Button>
             </Grid>
 
-            <!-- QUICK MODPACK PICKER -->
+            <!-- ACTIVE GAME PROFILE PICKER -->
             <Grid Grid.Row="2"
                   HorizontalAlignment="Left"
                   VerticalAlignment="Bottom"
                   Margin="26,0,0,96"
                   Panel.ZIndex="6">
                 <Border x:Name="QuickModpackPickerPanel"
-                        Width="370"
-                        MaxHeight="455"
+                        Width="410"
+                        MaxHeight="475"
                         Visibility="Collapsed"
                         Opacity="0"
-                        Background="#F0181818"
-                        BorderBrush="#5AFFFFFF"
+                        Background="#F20F0F0F"
+                        BorderBrush="#55FFFFFF"
                         BorderThickness="1"
-                        CornerRadius="24"
-                        Padding="14"
+                        CornerRadius="22"
+                        Padding="16"
                         RenderTransformOrigin="0.5,0.5">
                     <Border.RenderTransform>
                         <TranslateTransform x:Name="QuickModpackPickerTransform" Y="10" />
                     </Border.RenderTransform>
                     <Border.Effect>
-                        <DropShadowEffect Color="#000000" BlurRadius="24" ShadowDepth="2" Opacity="0.48" />
+                        <DropShadowEffect Color="#000000" BlurRadius="26" ShadowDepth="3" Opacity="0.44" />
                     </Border.Effect>
                     <StackPanel>
-                        <Grid Margin="1,0,0,12">
+                        <Grid Margin="1,0,0,13">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*" />
                                 <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="Auto" />
                             </Grid.ColumnDefinitions>
-                            <StackPanel>
-                                <TextBlock Text="МОИ СБОРКИ" FontSize="9" Foreground="#A8A8A8" />
-                                <TextBlock Text="Выбери активную сборку" FontSize="8"
-                                           Foreground="#E8E8E8" Margin="0,5,0,0" />
+                            <StackPanel VerticalAlignment="Center">
+                                <TextBlock Text="ИГРОВЫЕ ПРОФИЛИ"
+                                           FontSize="10" FontWeight="SemiBold"
+                                           Foreground="#AFAFAF" />
+                                <TextBlock Text="Выбери отдельную сборку Minecraft"
+                                           FontSize="9" Foreground="#E8E8E8"
+                                           Margin="0,5,0,0" />
                             </StackPanel>
                             <Button Grid.Column="1" Tag="NoMagnetic"
                                     Style="{StaticResource MagneticIconButtonStyle}"
-                                    Width="28" Height="28" MinWidth="28" MinHeight="28"
+                                    Width="31" Height="31" MinWidth="31" MinHeight="31"
+                                    Background="#292929" BorderBrush="#777777"
+                                    Margin="0,0,7,0"
+                                    Click="CreateInstance_Click"
+                                    ToolTip="Создать новый игровой профиль">
+                                <TextBlock Text="＋" FontFamily="Segoe UI Symbol"
+                                           FontSize="19" FontWeight="Light"
+                                           HorizontalAlignment="Center"
+                                           VerticalAlignment="Center" />
+                            </Button>
+                            <Button Grid.Column="2" Tag="NoMagnetic"
+                                    Style="{StaticResource MagneticIconButtonStyle}"
+                                    Width="31" Height="31" MinWidth="31" MinHeight="31"
                                     Background="#242424" BorderBrush="#585858"
                                     Click="CloseQuickModpackPicker_Click"
                                     ToolTip="Закрыть список">
-                                <TextBlock Text="×" FontFamily="Segoe UI Symbol" FontSize="14"
+                                <TextBlock Text="×" FontFamily="Segoe UI Symbol" FontSize="15"
                                            HorizontalAlignment="Center" VerticalAlignment="Center" />
                             </Button>
                         </Grid>
                         <ListBox x:Name="QuickModpackList"
                                  Background="Transparent"
                                  BorderThickness="0"
-                                 MaxHeight="315"
-                                 ScrollViewer.VerticalScrollBarVisibility="Visible"
+                                 MaxHeight="325"
+                                 ScrollViewer.VerticalScrollBarVisibility="Auto"
                                  ScrollViewer.HorizontalScrollBarVisibility="Disabled"
-                                 ScrollViewer.CanContentScroll="False"
+                                 ScrollViewer.CanContentScroll="True"
+                                 VirtualizingPanel.IsVirtualizing="True"
+                                 VirtualizingPanel.VirtualizationMode="Recycling"
                                  PreviewMouseWheel="QuickModpackList_PreviewMouseWheel"
                                  SelectionMode="Single"
                                  SelectionChanged="QuickModpackList_SelectionChanged"
                                  ItemContainerStyle="{StaticResource QuickModpackItemStyle}">
+                            <ListBox.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <VirtualizingStackPanel />
+                                </ItemsPanelTemplate>
+                            </ListBox.ItemsPanel>
                             <ListBox.ItemTemplate>
                                 <DataTemplate>
                                     <Grid>
@@ -1105,45 +1210,58 @@
                                             <ColumnDefinition Width="*" />
                                             <ColumnDefinition Width="Auto" />
                                         </Grid.ColumnDefinitions>
-                                        <StackPanel>
-                                            <TextBlock Text="{Binding Name}" FontSize="8"
+                                        <StackPanel VerticalAlignment="Center">
+                                            <TextBlock Text="{Binding Name}"
+                                                       FontSize="10.5" FontWeight="SemiBold"
                                                        Foreground="#F3F3F3"
                                                        TextTrimming="CharacterEllipsis" />
-                                            <TextBlock Text="{Binding DisplayFileName}" FontSize="7"
-                                                       Foreground="#8E8E8E"
-                                                       Margin="0,5,0,0"
-                                                       TextTrimming="CharacterEllipsis" />
+                                            <StackPanel Orientation="Horizontal" Margin="0,6,0,0">
+                                                <TextBlock Text="{Binding GameVersion}"
+                                                           FontSize="8.5" Foreground="#AFAFAF" />
+                                                <TextBlock Text="  ·  " FontSize="8.5"
+                                                           Foreground="#686868" />
+                                                <TextBlock Text="{Binding Loader}"
+                                                           FontSize="8.5" Foreground="#AFAFAF" />
+                                            </StackPanel>
                                         </StackPanel>
-                                        <TextBlock Grid.Column="1" Text="{Binding DisplaySize}"
-                                                   FontSize="7" Foreground="#B6B6B6"
-                                                   VerticalAlignment="Center"
-                                                   Margin="8,0,0,0" />
+                                        <Border Grid.Column="1"
+                                                Background="#262626"
+                                                BorderBrush="#444444"
+                                                BorderThickness="1"
+                                                CornerRadius="8"
+                                                Padding="8,4"
+                                                VerticalAlignment="Center"
+                                                Margin="10,0,0,0">
+                                            <TextBlock Text="{Binding DisplayStatus}"
+                                                       FontSize="7.5"
+                                                       Foreground="#C8C8C8" />
+                                        </Border>
                                     </Grid>
                                 </DataTemplate>
                             </ListBox.ItemTemplate>
                         </ListBox>
                         <TextBlock x:Name="QuickModpackEmptyText"
-                                   Text="Сборок пока нет. Создай или импортируй их в библиотеке."
-                                   FontSize="8"
+                                   Text="Профилей пока нет. Нажми +, чтобы создать экземпляр из скачанной сборки."
+                                   FontSize="9"
                                    Foreground="#A5A5A5"
                                    TextWrapping="Wrap"
-                                   Margin="2,7,2,4"
+                                   Margin="3,9,3,2"
                                    Visibility="Collapsed" />
-                        <Grid Margin="0,12,0,0">
+                        <Grid Margin="0,13,0,0">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*" />
                                 <ColumnDefinition Width="*" />
                             </Grid.ColumnDefinitions>
-                            <Button Content="Без сборки" Tag="NoMagnetic"
+                            <Button Content="БЕЗ ПРОФИЛЯ" Tag="NoMagnetic"
                                     Grid.Column="0"
                                     Style="{StaticResource DrawerSecondaryButtonStyle}"
-                                    MinHeight="38"
+                                    MinHeight="39"
                                     Margin="0,0,5,0"
                                     Click="ClearQuickModpackSelection_Click" />
-                            <Button Content="Библиотека" Tag="NoMagnetic"
+                            <Button Content="БИБЛИОТЕКА СБОРОК" Tag="NoMagnetic"
                                     Grid.Column="1"
                                     Style="{StaticResource DrawerSecondaryButtonStyle}"
-                                    MinHeight="38"
+                                    MinHeight="39"
                                     Margin="5,0,0,0"
                                     Click="OpenPacksFromQuickPicker_Click" />
                         </Grid>
@@ -1585,44 +1703,8 @@
                                     </Setter.Value>
                                 </Setter>
                             </Style>
-                            <Style TargetType="{x:Type ScrollBar}">
-                                <Setter Property="Width" Value="4" />
-                                <Setter Property="Background" Value="Transparent" />
-                                <Setter Property="Opacity" Value="0.58" />
-                                <Setter Property="Template">
-                                    <Setter.Value>
-                                        <ControlTemplate TargetType="ScrollBar">
-                                            <Grid Background="Transparent">
-                                                <Border Width="1"
-                                                        HorizontalAlignment="Center"
-                                                        Background="#20FFFFFF"
-                                                        CornerRadius="1"
-                                                        IsHitTestVisible="False" />
-                                                <Track x:Name="PART_Track"
-                                                       IsDirectionReversed="True"
-                                                       Orientation="{TemplateBinding Orientation}">
-                                                    <Track.DecreaseRepeatButton>
-                                                        <RepeatButton Command="ScrollBar.PageUpCommand"
-                                                                      Style="{StaticResource DrawerScrollPageButtonStyle}" />
-                                                    </Track.DecreaseRepeatButton>
-                                                    <Track.Thumb>
-                                                        <Thumb Style="{StaticResource DrawerScrollThumbStyle}" />
-                                                    </Track.Thumb>
-                                                    <Track.IncreaseRepeatButton>
-                                                        <RepeatButton Command="ScrollBar.PageDownCommand"
-                                                                      Style="{StaticResource DrawerScrollPageButtonStyle}" />
-                                                    </Track.IncreaseRepeatButton>
-                                                </Track>
-                                            </Grid>
-                                            <ControlTemplate.Triggers>
-                                                <Trigger Property="IsMouseOver" Value="True">
-                                                    <Setter Property="Opacity" Value="0.94" />
-                                                </Trigger>
-                                            </ControlTemplate.Triggers>
-                                        </ControlTemplate>
-                                    </Setter.Value>
-                                </Setter>
-                            </Style>
+                            <Style TargetType="{x:Type ScrollBar}"
+                                   BasedOn="{StaticResource VectorScrollBarStyle}" />
                         </Grid.Resources>
                         <!-- PLAYER PROFILE -->
                         <ScrollViewer x:Name="ProfilePanel" Visibility="Collapsed"
@@ -2003,12 +2085,9 @@
                                                           PreviewMouseWheel="DrawerScrollViewer_PreviewMouseWheel"
                                           PreviewKeyDown="BuildsContentScrollViewer_PreviewKeyDown">
                                                 <ScrollViewer.Resources>
-                                                    <Style TargetType="{x:Type ScrollBar}">
-                                                        <Setter Property="Width" Value="3" />
-                                                        <Setter Property="Opacity" Value="0.22" />
-                                                        <Setter Property="Background" Value="Transparent" />
-                                                    </Style>
-                                                </ScrollViewer.Resources>
+                                    <Style TargetType="{x:Type ScrollBar}"
+                                           BasedOn="{StaticResource VectorScrollBarStyle}" />
+                                </ScrollViewer.Resources>
                                                 <StackPanel>
                                 <Border Background="#191919"
                                         BorderBrush="#444444" BorderThickness="1" CornerRadius="12"
@@ -2291,7 +2370,7 @@
 
                                 <Border Background="#1D1D1D" BorderBrush="#393939" BorderThickness="1"
                                         CornerRadius="10" Padding="10" Margin="0,0,0,13">
-                                    <TextBlock Text="Своя сборка: создай папку → добавь моды → обнови ZIP → вставь ссылку Drive."
+                                    <TextBlock Text="Создай сборку и добавь файлы в mods, shaderpacks, resourcepacks и config. После изменений обнови ZIP."
                                                FontSize="10.5" Foreground="#BDBDBD" />
                                 </Border>
 
@@ -2308,11 +2387,8 @@
                                           PreviewKeyDown="BuildsContentScrollViewer_PreviewKeyDown"
                                           IsDeferredScrollingEnabled="False">
                                 <ScrollViewer.Resources>
-                                    <Style TargetType="{x:Type ScrollBar}">
-                                        <Setter Property="Width" Value="7" />
-                                        <Setter Property="Background" Value="Transparent" />
-                                        <Setter Property="Margin" Value="2,0,0,0" />
-                                    </Style>
+                                    <Style TargetType="{x:Type ScrollBar}"
+                                           BasedOn="{StaticResource VectorScrollBarStyle}" />
                                 </ScrollViewer.Resources>
                                 <StackPanel Margin="7,0,10,22">
                                 <StackPanel x:Name="CommunityCatalogPanel">
