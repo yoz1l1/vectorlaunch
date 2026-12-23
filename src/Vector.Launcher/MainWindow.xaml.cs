@@ -5728,6 +5728,17 @@ public partial class MainWindow : Window
                         "Локальная сборка этого профиля не найдена. Верни ZIP в библиотеку «Сборки» и обнови список.");
                 }
 
+                var workspaceFingerprint = _modpackService.GetWorkspaceFingerprint(pack);
+                if (!string.IsNullOrEmpty(workspaceFingerprint) &&
+                    !string.Equals(
+                        workspaceFingerprint,
+                        pack.WorkspaceFingerprint,
+                        StringComparison.Ordinal))
+                {
+                    SetGameLaunchProgress($"Обновляю архив сборки «{pack.Name}» из рабочей папки…", null);
+                    await _modpackService.RebuildArchiveAsync(pack);
+                }
+
                 if (profile.AppliedModpackUpdatedAtUtc < pack.UpdatedAtUtc)
                 {
                     SetGameLaunchProgress($"Устанавливаю содержимое «{pack.Name}» в отдельную папку профиля…", null);
