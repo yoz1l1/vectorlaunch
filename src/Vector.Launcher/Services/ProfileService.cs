@@ -128,15 +128,18 @@ public sealed class ProfileService
         string loader,
         string? loaderVersion,
         int maximumRamMb,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        string? localModpackId = null)
     {
         ArgumentNullException.ThrowIfNull(version);
+        var requestedModpackId = localModpackId?.Trim() ?? string.Empty;
 
         var profiles = await GetProfilesAsync(cancellationToken);
         var existing = profiles
             .Where(profile =>
                 string.Equals(profile.GameVersion, version.Id, StringComparison.OrdinalIgnoreCase) &&
-                string.Equals(profile.Loader, loader, StringComparison.OrdinalIgnoreCase))
+                string.Equals(profile.Loader, loader, StringComparison.OrdinalIgnoreCase) &&
+                string.Equals(profile.LocalModpackId ?? string.Empty, requestedModpackId, StringComparison.Ordinal))
             .OrderByDescending(profile => profile.CreatedAtUtc)
             .FirstOrDefault(profile =>
                 IsSafeProfileDirectory(profile.DirectoryPath) &&
@@ -157,7 +160,8 @@ public sealed class ProfileService
             loader,
             loaderVersion,
             maximumRamMb,
-            cancellationToken);
+            cancellationToken,
+            localModpackId: requestedModpackId);
     }
 
     private bool IsSafeProfileDirectory(string? directoryPath)

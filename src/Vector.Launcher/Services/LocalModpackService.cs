@@ -300,6 +300,143 @@ public sealed class LocalModpackService
         return Convert.ToHexString(SHA256.HashData(payload));
     }
 
+    public int GetInstalledModJarCount(string gameDirectory)
+    {
+        if (string.IsNullOrWhiteSpace(gameDirectory))
+            throw new ArgumentException("Не указана папка игрового профиля.", nameof(gameDirectory));
+
+        var modsDirectory = Path.Combine(Path.GetFullPath(gameDirectory), "mods");
+        if (!Directory.Exists(modsDirectory))
+            return 0;
+
+        var options = new EnumerationOptions
+        {
+            RecurseSubdirectories = true,
+            IgnoreInaccessible = false,
+            AttributesToSkip = FileAttributes.ReparsePoint,
+            MaxRecursionDepth = 32
+        };
+        return Directory.EnumerateFiles(modsDirectory, "*.jar", options)
+            .Take(10001)
+            .Count();
+    }
+
+    public async Task<int> GetArchiveModJarCountAsync(
+        LocalModpack pack,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(pack);
+        var archivePath = Path.GetFullPath(pack.ArchivePath);
+        if (!File.Exists(archivePath))
+            throw new FileNotFoundException("Архив выбранной сборки не найден.", archivePath);
+
+        var modPaths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        using var archive = ZipFile.OpenRead(archivePath);
+        if (archive.Entries.Count > 10000)
+            throw new InvalidDataException("В архиве слишком много файлов для безопасной установки.");
+
+        var managedFolders = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+        {
+            "mods", "shaderpacks", "resourcepacks", "config", "defaultconfigs",
+            "scripts", "kubejs", "datapacks"
+        };
+
+        foreach (var entry in archive.Entries)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            if (entry.Name.Length == 0 ||
+                !entry.Name.EndsWith(".jar", StringComparison.OrdinalIgnoreCase))
+            {
+                continue;
+            }
+
+            var parts = entry.FullName.Replace('\\', '/')
+                .Split('/', StringSplitOptions.RemoveEmptyEntries);
+            if (parts.Length == 0 ||
+                parts.Any(part => part is "." or ".." || part.Contains(':') || part.Contains('\0')))
+            {
+                continue;
+            }
+
+            var folderIndex = Array.FindIndex(parts, part =>
+                managedFolders.Contains(part) ||
+                string.Equals(part, "overrides", StringComparison.OrdinalIgnoreCase) ||
+                string.Equals(part, "client-overrides", StringComparison.OrdinalIgnoreCase) ||
+                string.Equals(part, ".minecraft", StringComparison.OrdinalIgnoreCase));
+
+            if (folderIndex >= 0)
+            {
+                var normalizedParts = parts.Skip(folderIndex).ToList();
+                while (normalizedParts.Count > 0 &&
+                       (string.Equals(normalizedParts[0], "overrides", StringComparison.OrdinalIgnoreCase) ||
+                        string.Equals(normalizedParts[0], "client-overrides", StringComparison.OrdinalIgnoreCase) ||
+                        string.Equals(normalizedParts[0], ".minecraft", StringComparison.OrdinalIgnoreCase)))
+                {
+                    normalizedParts.RemoveAt(0);
+                }
+
+                if (normalizedParts.Count > 1 &&
+                    string.Equals(normalizedParts[0], "mods", StringComparison.OrdinalIgnoreCase))
+                {
+                    modPaths.Add(string.Join("/", normalizedParts));
+                }
+            }
+            else
+            {
+                // A plain JAR at the archive root is installed into the mods directory.
+                modPaths.Add("mods/" + parts[^1]);
+            }
+        }
+
+        var indexEntry = archive.Entries.FirstOrDefault(entry =>
+            string.Equals(Path.GetFileName(entry.FullName), "modrinth.index.json",
+                StringComparison.OrdinalIgnoreCase));
+        if (indexEntry is not null)
+        {
+            await using var indexStream = indexEntry.Open();
+            using var document = await JsonDocument.ParseAsync(
+                indexStream, cancellationToken: cancellationToken);
+            var root = document.RootElement;
+            if (root.TryGetProperty("files", out var filesElement) &&
+                filesElement.ValueKind == JsonValueKind.Array)
+            {
+                foreach (var fileElement in filesElement.EnumerateArray())
+                {
+                    cancellationToken.ThrowIfCancellationRequested();
+                    var relativePath = fileElement.TryGetProperty("path", out var pathElement) &&
+                                       pathElement.ValueKind == JsonValueKind.String
+                        ? pathElement.GetString()
+                        : null;
+                    if (string.IsNullOrWhiteSpace(relativePath))
+                        continue;
+
+                    var normalized = relativePath.Replace('\\', '/');
+                    var parts = normalized.Split('/', StringSplitOptions.RemoveEmptyEntries);
+                    if (parts.Length < 2 ||
+                        !string.Equals(parts[0], "mods", StringComparison.OrdinalIgnoreCase) ||
+                        !parts[^1].EndsWith(".jar", StringComparison.OrdinalIgnoreCase) ||
+                        parts.Any(part => part is "." or ".." || part.Contains(':') || part.Contains('\0')))
+                    {
+                        continue;
+                    }
+
+                    if (fileElement.TryGetProperty("env", out var environment) &&
+                        environment.ValueKind == JsonValueKind.Object &&
+                        environment.TryGetProperty("client", out var clientEnvironment) &&
+                        clientEnvironment.ValueKind == JsonValueKind.String &&
+                        string.Equals(clientEnvironment.GetString(), "unsupported", StringComparison.OrdinalIgnoreCase))
+                    {
+                        continue;
+                    }
+
+                    modPaths.Add(string.Join("/", parts));
+                }
+            }
+        }
+
+        return modPaths.Count;
+    }
+
     public async Task<string> GetArchiveFingerprintAsync(
         LocalModpack pack,
         CancellationToken cancellationToken = default)
@@ -851,121 +988,131 @@ public sealed class LocalModpackService
                 ?? archive.GetEntry("manifest.json")
                 ?? archive.GetEntry("modrinth.index.json")
                 ?? archive.GetEntry("mmc-pack.json");
-            if (manifest is null)
-                return null;
 
-            using var stream = manifest.Open();
-            using var document = JsonDocument.Parse(stream);
-            var root = document.RootElement;
-
-            static string ReadString(JsonElement element, string propertyName)
+            var minecraftVersion = string.Empty;
+            var loader = string.Empty;
+            if (manifest is not null)
             {
-                return element.ValueKind == JsonValueKind.Object &&
-                       element.TryGetProperty(propertyName, out var value) &&
-                       value.ValueKind == JsonValueKind.String
-                    ? value.GetString() ?? string.Empty
-                    : string.Empty;
-            }
+                using var stream = manifest.Open();
+                using var document = JsonDocument.Parse(stream);
+                var root = document.RootElement;
 
-            static string NormalizeLoader(string identifier)
-            {
-                var value = identifier.Trim().ToLowerInvariant();
-                if (value.StartsWith("fabric", StringComparison.Ordinal) ||
-                    value.StartsWith("net.fabricmc", StringComparison.Ordinal))
-                    return "Fabric";
-                if (value.StartsWith("forge", StringComparison.Ordinal) ||
-                    value.StartsWith("net.minecraftforge", StringComparison.Ordinal))
-                    return "Forge";
-                if (value.StartsWith("neoforge", StringComparison.Ordinal) ||
-                    value.StartsWith("net.neoforged", StringComparison.Ordinal))
-                    return "NeoForge";
-                if (value.StartsWith("quilt", StringComparison.Ordinal) ||
-                    value.StartsWith("org.quiltmc", StringComparison.Ordinal))
-                    return "Quilt";
-                if (value.StartsWith("vanilla", StringComparison.Ordinal))
-                    return "Vanilla";
-                return string.Empty;
-            }
-
-            var minecraftVersion = ReadString(root, "minecraftVersion");
-            var loader = NormalizeLoader(ReadString(root, "loader"));
-
-            if (root.TryGetProperty("minecraft", out var minecraft))
-            {
-                if (minecraft.ValueKind == JsonValueKind.Object)
+                static string ReadString(JsonElement element, string propertyName)
                 {
-                    if (string.IsNullOrWhiteSpace(minecraftVersion))
-                        minecraftVersion = ReadString(minecraft, "version");
+                    return element.ValueKind == JsonValueKind.Object &&
+                           element.TryGetProperty(propertyName, out var value) &&
+                           value.ValueKind == JsonValueKind.String
+                        ? value.GetString() ?? string.Empty
+                        : string.Empty;
+                }
 
-                    if (minecraft.TryGetProperty("modLoaders", out var modLoaders) &&
-                        modLoaders.ValueKind == JsonValueKind.Array)
+                static string NormalizeLoader(string identifier)
+                {
+                    var value = identifier.Trim().ToLowerInvariant();
+                    if (value.StartsWith("fabric", StringComparison.Ordinal) ||
+                        value.StartsWith("net.fabricmc", StringComparison.Ordinal))
+                        return "Fabric";
+                    if (value.StartsWith("forge", StringComparison.Ordinal) ||
+                        value.StartsWith("net.minecraftforge", StringComparison.Ordinal))
+                        return "Forge";
+                    if (value.StartsWith("neoforge", StringComparison.Ordinal) ||
+                        value.StartsWith("net.neoforged", StringComparison.Ordinal))
+                        return "NeoForge";
+                    if (value.StartsWith("quilt", StringComparison.Ordinal) ||
+                        value.StartsWith("org.quiltmc", StringComparison.Ordinal))
+                        return "Quilt";
+                    if (value.StartsWith("vanilla", StringComparison.Ordinal))
+                        return "Vanilla";
+                    return string.Empty;
+                }
+
+                minecraftVersion = ReadString(root, "minecraftVersion");
+                loader = NormalizeLoader(ReadString(root, "loader"));
+
+                if (root.TryGetProperty("minecraft", out var minecraft))
+                {
+                    if (minecraft.ValueKind == JsonValueKind.Object)
                     {
-                        foreach (var item in modLoaders.EnumerateArray())
+                        if (string.IsNullOrWhiteSpace(minecraftVersion))
+                            minecraftVersion = ReadString(minecraft, "version");
+
+                        if (minecraft.TryGetProperty("modLoaders", out var modLoaders) &&
+                            modLoaders.ValueKind == JsonValueKind.Array)
                         {
-                            var id = ReadString(item, "id");
-                            var resolved = NormalizeLoader(id);
-                            if (!string.IsNullOrWhiteSpace(resolved))
+                            foreach (var item in modLoaders.EnumerateArray())
                             {
-                                loader = resolved;
-                                break;
+                                var id = ReadString(item, "id");
+                                var resolved = NormalizeLoader(id);
+                                if (!string.IsNullOrWhiteSpace(resolved))
+                                {
+                                    loader = resolved;
+                                    break;
+                                }
                             }
                         }
                     }
-                }
-                else if (minecraft.ValueKind == JsonValueKind.String &&
-                         string.IsNullOrWhiteSpace(minecraftVersion))
-                {
-                    minecraftVersion = minecraft.GetString() ?? string.Empty;
-                }
-            }
-
-            if (root.TryGetProperty("dependencies", out var dependencies) &&
-                dependencies.ValueKind == JsonValueKind.Object)
-            {
-                if (string.IsNullOrWhiteSpace(minecraftVersion))
-                    minecraftVersion = ReadString(dependencies, "minecraft");
-
-                foreach (var pair in new[]
-                         {
-                             ("fabric-loader", "Fabric"),
-                             ("forge", "Forge"),
-                             ("neoforge", "NeoForge"),
-                             ("quilt-loader", "Quilt")
-                         })
-                {
-                    if (dependencies.TryGetProperty(pair.Item1, out var dependency) &&
-                        dependency.ValueKind == JsonValueKind.String)
+                    else if (minecraft.ValueKind == JsonValueKind.String &&
+                             string.IsNullOrWhiteSpace(minecraftVersion))
                     {
-                        loader = pair.Item2;
-                        break;
+                        minecraftVersion = minecraft.GetString() ?? string.Empty;
+                    }
+                }
+
+                if (root.TryGetProperty("dependencies", out var dependencies) &&
+                    dependencies.ValueKind == JsonValueKind.Object)
+                {
+                    if (string.IsNullOrWhiteSpace(minecraftVersion))
+                        minecraftVersion = ReadString(dependencies, "minecraft");
+
+                    foreach (var pair in new[]
+                             {
+                                 ("fabric-loader", "Fabric"),
+                                 ("forge", "Forge"),
+                                 ("neoforge", "NeoForge"),
+                                 ("quilt-loader", "Quilt")
+                             })
+                    {
+                        if (dependencies.TryGetProperty(pair.Item1, out var dependency) &&
+                            dependency.ValueKind == JsonValueKind.String)
+                        {
+                            loader = pair.Item2;
+                            break;
+                        }
+                    }
+                }
+
+                if (root.TryGetProperty("components", out var components) &&
+                    components.ValueKind == JsonValueKind.Array)
+                {
+                    foreach (var component in components.EnumerateArray())
+                    {
+                        var uid = ReadString(component, "uid");
+                        var version = ReadString(component, "version");
+                        if (uid.Contains("minecraft", StringComparison.OrdinalIgnoreCase) &&
+                            string.IsNullOrWhiteSpace(minecraftVersion))
+                        {
+                            minecraftVersion = version;
+                        }
+
+                        var resolved = NormalizeLoader(uid);
+                        if (!string.IsNullOrWhiteSpace(resolved))
+                            loader = resolved;
                     }
                 }
             }
 
-            if (root.TryGetProperty("components", out var components) &&
-                components.ValueKind == JsonValueKind.Array)
-            {
-                foreach (var component in components.EnumerateArray())
-                {
-                    var uid = ReadString(component, "uid");
-                    var version = ReadString(component, "version");
-                    if (uid.Contains("minecraft", StringComparison.OrdinalIgnoreCase) &&
-                        string.IsNullOrWhiteSpace(minecraftVersion))
-                    {
-                        minecraftVersion = version;
-                    }
+            // Shared Drive folders often contain only mods/config folders and no manifest.
+            // Read a bounded number of small mod JARs to infer the required loader from their metadata.
+            if (string.IsNullOrWhiteSpace(loader))
+                loader = TryInferModLoaderFromJars(archive) ?? string.Empty;
 
-                    var resolved = NormalizeLoader(uid);
-                    if (!string.IsNullOrWhiteSpace(resolved))
-                        loader = resolved;
-                }
-            }
-
-            if (string.IsNullOrWhiteSpace(minecraftVersion) ||
-                string.IsNullOrWhiteSpace(loader))
-            {
+            if (string.IsNullOrWhiteSpace(loader))
                 return null;
-            }
+
+            // The folder upload format has no reliable Minecraft-version marker. Keep the existing
+            // launcher's default in that case, but do not guess the mod loader when JAR metadata exists.
+            if (string.IsNullOrWhiteSpace(minecraftVersion))
+                minecraftVersion = "1.20.1";
 
             return (minecraftVersion.Trim(), loader);
         }
@@ -977,6 +1124,69 @@ public sealed class LocalModpackService
         }
     }
 
+    private static string? TryInferModLoaderFromJars(ZipArchive archive)
+    {
+        const int maximumJarsToInspect = 40;
+        const long maximumJarBytes = 24L * 1024L * 1024L;
+        const long maximumTotalBytes = 96L * 1024L * 1024L;
+
+        var inspected = 0;
+        long totalBytes = 0;
+        var hasFabric = false;
+        var hasForge = false;
+        var hasNeoForge = false;
+        var hasQuilt = false;
+
+        foreach (var entry in archive.Entries)
+        {
+            if (!entry.FullName.EndsWith(".jar", StringComparison.OrdinalIgnoreCase))
+                continue;
+            if (entry.Length <= 0 || entry.Length > maximumJarBytes ||
+                totalBytes + entry.Length > maximumTotalBytes ||
+                inspected >= maximumJarsToInspect)
+            {
+                continue;
+            }
+
+            inspected++;
+            totalBytes += entry.Length;
+            try
+            {
+                using var source = entry.Open();
+                using var memory = new MemoryStream((int)entry.Length);
+                source.CopyTo(memory);
+                memory.Position = 0;
+
+                using var jar = new ZipArchive(memory, ZipArchiveMode.Read);
+                foreach (var jarEntry in jar.Entries)
+                {
+                    var name = jarEntry.FullName.Replace('\\', '/');
+                    hasFabric |= string.Equals(name, "fabric.mod.json", StringComparison.OrdinalIgnoreCase);
+                    hasQuilt |= string.Equals(name, "quilt.mod.json", StringComparison.OrdinalIgnoreCase);
+                    hasForge |= string.Equals(name, "META-INF/mods.toml", StringComparison.OrdinalIgnoreCase);
+                    hasNeoForge |= string.Equals(name, "META-INF/neoforge.mods.toml", StringComparison.OrdinalIgnoreCase);
+                }
+            }
+            catch (Exception ex) when (
+                ex is InvalidDataException or IOException or UnauthorizedAccessException)
+            {
+                // A non-mod JAR or a broken nested archive does not prevent inspecting other files.
+            }
+
+            if (hasNeoForge || hasQuilt || hasFabric || hasForge)
+                break;
+        }
+
+        if (hasNeoForge)
+            return "NeoForge";
+        if (hasQuilt)
+            return "Quilt";
+        if (hasFabric)
+            return "Fabric";
+        if (hasForge)
+            return "Forge";
+        return null;
+    }
 
     public async Task<LocalModpack> ImportFromGoogleDriveAsync(
         string shareUrl,
@@ -1347,23 +1557,53 @@ public sealed class LocalModpackService
         {
             if (IsGoogleDriveHtmlResponse(response))
             {
-                var html = await response.Content.ReadAsStringAsync(cancellationToken);
-                var confirmationUri = TryGetGoogleDriveConfirmationUri(html);
-                if (confirmationUri is null)
+                var responseHtml = await response.Content.ReadAsStringAsync(cancellationToken);
+                var candidateUris = new List<Uri>();
+                var parsedUri = TryGetGoogleDriveConfirmationUri(responseHtml);
+                if (parsedUri is not null)
+                    candidateUris.Add(EnsureGoogleDriveResourceKey(parsedUri, resourceKey));
+
+                candidateUris.Add(BuildGoogleDriveDirectDownloadUri(fileId, resourceKey));
+
+                var attemptedUris = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                var lastDiagnostic = BuildGoogleDriveHtmlDiagnostic(response, responseHtml);
+                for (var index = 0; index < candidateUris.Count && index < 4; index++)
                 {
-                    throw new InvalidOperationException(
-                        "Google Drive не отдал файл. Проверь публичный доступ, лимит скачиваний и ссылку на ZIP/MRPACK.");
+                    var candidateUri = candidateUris[index];
+                    if (!attemptedUris.Add(candidateUri.AbsoluteUri))
+                        continue;
+
+                    var attempt = await GoogleDriveHttpClient.GetAsync(
+                        candidateUri, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
+                    if (!attempt.IsSuccessStatusCode)
+                    {
+                        lastDiagnostic =
+                            $"Google Drive вернул HTTP {(int)attempt.StatusCode} при попытке получить файл.";
+                        attempt.Dispose();
+                        continue;
+                    }
+
+                    if (!IsGoogleDriveHtmlResponse(attempt))
+                    {
+                        confirmedResponse = attempt;
+                        finalResponse = attempt;
+                        break;
+                    }
+
+                    var attemptHtml = await attempt.Content.ReadAsStringAsync(cancellationToken);
+                    lastDiagnostic = BuildGoogleDriveHtmlDiagnostic(attempt, attemptHtml);
+                    var nestedUri = TryGetGoogleDriveConfirmationUri(attemptHtml);
+                    attempt.Dispose();
+
+                    if (nestedUri is not null)
+                        candidateUris.Add(EnsureGoogleDriveResourceKey(nestedUri, resourceKey));
                 }
 
-                confirmedResponse = await GoogleDriveHttpClient.GetAsync(
-                    confirmationUri, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
-                if (!confirmedResponse.IsSuccessStatusCode || IsGoogleDriveHtmlResponse(confirmedResponse))
+                if (confirmedResponse is null)
                 {
                     throw new InvalidOperationException(
-                        "Google Drive вернул страницу подтверждения вместо архива. Проверь доступ к файлу.");
+                        lastDiagnostic + " Проверь доступ «Все, у кого есть ссылка — Читатель», лимит скачиваний и правильность ссылки.");
                 }
-
-                finalResponse = confirmedResponse;
             }
 
             if (finalResponse.Content.Headers.ContentLength is long contentLength &&
@@ -1448,6 +1688,52 @@ public sealed class LocalModpackService
         }
     }
 
+    private static Uri BuildGoogleDriveDirectDownloadUri(string fileId, string resourceKey)
+    {
+        var query = $"id={Uri.EscapeDataString(fileId)}&export=download&confirm=t";
+        if (!string.IsNullOrWhiteSpace(resourceKey))
+            query += $"&resourcekey={Uri.EscapeDataString(resourceKey)}";
+        return new Uri("https://drive.usercontent.google.com/download?" + query);
+    }
+
+    private static Uri EnsureGoogleDriveResourceKey(Uri uri, string resourceKey)
+    {
+        if (string.IsNullOrWhiteSpace(resourceKey) ||
+            !string.IsNullOrWhiteSpace(GetGoogleDriveQueryParameter(uri, "resourcekey")))
+        {
+            return uri;
+        }
+
+        var builder = new UriBuilder(uri);
+        var query = builder.Query.TrimStart('?');
+        if (query.Length > 0)
+            query += "&";
+        builder.Query = query + "resourcekey=" + Uri.EscapeDataString(resourceKey);
+        return builder.Uri;
+    }
+
+    private static string BuildGoogleDriveHtmlDiagnostic(HttpResponseMessage response, string html)
+    {
+        var titleMatch = Regex.Match(
+            html, @"<title[^>]*>(?<title>.*?)</title>",
+            RegexOptions.IgnoreCase | RegexOptions.Singleline);
+        var title = titleMatch.Success
+            ? WebUtility.HtmlDecode(Regex.Replace(titleMatch.Groups["title"].Value, "<[^>]+>", " ")).Trim()
+            : string.Empty;
+        var body = Regex.Replace(html, @"<(script|style)\b[^>]*>.*?</\1>", " ",
+            RegexOptions.IgnoreCase | RegexOptions.Singleline);
+        body = WebUtility.HtmlDecode(Regex.Replace(body, "<[^>]+>", " "));
+        body = Regex.Replace(body, @"\s+", " ").Trim();
+        if (body.Length > 220)
+            body = body[..220] + "…";
+
+        var host = response.RequestMessage?.RequestUri?.Host ?? "unknown";
+        var details = string.IsNullOrWhiteSpace(body) ? title : body;
+        return string.IsNullOrWhiteSpace(details)
+            ? $"Google Drive вернул HTML вместо файла (HTTP {(int)response.StatusCode}, {host})."
+            : $"Google Drive вернул страницу вместо файла (HTTP {(int)response.StatusCode}, {host}): {details}";
+    }
+
     private static bool IsGoogleDriveHtmlResponse(HttpResponseMessage response)
     {
         var contentType = response.Content.Headers.ContentType?.MediaType ?? string.Empty;
@@ -1464,9 +1750,6 @@ public sealed class LocalModpackService
         foreach (Match form in forms)
         {
             var attrs = form.Groups["attrs"].Value;
-            if (!Regex.IsMatch(attrs, @"\bid\s*=\s*['""]download-form['""]", RegexOptions.IgnoreCase))
-                continue;
-
             var actionMatch = Regex.Match(
                 attrs, @"\baction\s*=\s*['""](?<action>[^'""]+)['""]",
                 RegexOptions.IgnoreCase);
@@ -1474,14 +1757,19 @@ public sealed class LocalModpackService
                 continue;
 
             var action = WebUtility.HtmlDecode(actionMatch.Groups["action"].Value);
-            if (!Uri.TryCreate(new Uri("https://drive.google.com/"), action, out var actionUri))
+            if (!Uri.TryCreate(new Uri("https://drive.google.com/"), action, out var actionUri) ||
+                !IsAllowedGoogleDriveDownloadHost(actionUri))
+            {
                 continue;
+            }
 
+            var formId = ReadHtmlAttribute(attrs, "id") ?? string.Empty;
             var queryParts = new List<string>();
             var existingQuery = actionUri.Query.TrimStart('?');
             if (existingQuery.Length > 0)
                 queryParts.Add(existingQuery);
 
+            var hasDownloadFields = formId.Equals("download-form", StringComparison.OrdinalIgnoreCase);
             foreach (Match input in Regex.Matches(
                          form.Groups["body"].Value,
                          @"<input\b[^>]*>",
@@ -1491,18 +1779,28 @@ public sealed class LocalModpackService
                 var type = ReadHtmlAttribute(inputTag, "type");
                 var name = ReadHtmlAttribute(inputTag, "name");
                 var value = ReadHtmlAttribute(inputTag, "value");
-                if (!string.Equals(type, "hidden", StringComparison.OrdinalIgnoreCase) ||
-                    string.IsNullOrWhiteSpace(name) || value is null)
+                if (string.IsNullOrWhiteSpace(name) || value is null)
                     continue;
 
-                queryParts.Add(Uri.EscapeDataString(WebUtility.HtmlDecode(name)) + "=" +
+                var decodedName = WebUtility.HtmlDecode(name);
+                var isDownloadField = decodedName.Equals("id", StringComparison.OrdinalIgnoreCase) ||
+                                      decodedName.Equals("export", StringComparison.OrdinalIgnoreCase) ||
+                                      decodedName.Equals("confirm", StringComparison.OrdinalIgnoreCase) ||
+                                      decodedName.Equals("uuid", StringComparison.OrdinalIgnoreCase) ||
+                                      decodedName.Equals("resourcekey", StringComparison.OrdinalIgnoreCase);
+                if (!string.Equals(type, "hidden", StringComparison.OrdinalIgnoreCase) && !isDownloadField)
+                    continue;
+
+                hasDownloadFields |= isDownloadField;
+                queryParts.Add(Uri.EscapeDataString(decodedName) + "=" +
                                Uri.EscapeDataString(WebUtility.HtmlDecode(value)));
             }
 
+            if (!hasDownloadFields)
+                continue;
+
             var builder = new UriBuilder(actionUri) { Query = string.Join("&", queryParts) };
-            if (builder.Scheme == Uri.UriSchemeHttps &&
-                (builder.Host.Equals("drive.google.com", StringComparison.OrdinalIgnoreCase) ||
-                 builder.Host.Equals("docs.google.com", StringComparison.OrdinalIgnoreCase)))
+            if (IsAllowedGoogleDriveDownloadHost(builder.Uri))
                 return builder.Uri;
         }
 
@@ -1514,26 +1812,37 @@ public sealed class LocalModpackService
             var rawUrl = downloadUrlMatch.Groups["url"].Value
                 .Replace("\\u003d", "=", StringComparison.OrdinalIgnoreCase)
                 .Replace("\\u0026", "&", StringComparison.OrdinalIgnoreCase)
-                .Replace("\\/", "/");
+                .Replace("\\/", "/")
+                .Replace("&amp;", "&", StringComparison.OrdinalIgnoreCase);
             if (Uri.TryCreate(rawUrl, UriKind.Absolute, out var directUri) &&
-                directUri.Scheme == Uri.UriSchemeHttps &&
-                (directUri.Host.Equals("drive.google.com", StringComparison.OrdinalIgnoreCase) ||
-                 directUri.Host.Equals("drive.usercontent.google.com", StringComparison.OrdinalIgnoreCase)))
+                IsAllowedGoogleDriveDownloadHost(directUri))
+            {
                 return directUri;
+            }
         }
 
         var hrefMatch = Regex.Match(
-            html, @"href\s*=\s*['""](?<href>/uc\?export=download[^'""]+)['""]",
+            html,
+            @"href\s*=\s*['""](?<href>(?:https://(?:drive\.google\.com|drive\.usercontent\.google\.com)|/)(?:uc\?|download\?)[^'""]+)['""]",
             RegexOptions.IgnoreCase);
         if (hrefMatch.Success)
         {
             var href = WebUtility.HtmlDecode(hrefMatch.Groups["href"].Value);
-            if (Uri.TryCreate(new Uri("https://drive.google.com/"), href, out var hrefUri))
+            if (Uri.TryCreate(new Uri("https://drive.google.com/"), href, out var hrefUri) &&
+                IsAllowedGoogleDriveDownloadHost(hrefUri))
+            {
                 return hrefUri;
+            }
         }
 
         return null;
     }
+
+    private static bool IsAllowedGoogleDriveDownloadHost(Uri uri) =>
+        uri.Scheme == Uri.UriSchemeHttps &&
+        (uri.Host.Equals("drive.google.com", StringComparison.OrdinalIgnoreCase) ||
+         uri.Host.Equals("docs.google.com", StringComparison.OrdinalIgnoreCase) ||
+         uri.Host.Equals("drive.usercontent.google.com", StringComparison.OrdinalIgnoreCase));
 
     private static string? ReadHtmlAttribute(string tag, string attributeName)
     {

@@ -139,10 +139,16 @@ public sealed class MinecraftGameService
             FullScreen = fullscreen
         };
 
-        return await launcher.BuildProcessAsync(
+        var process = await launcher.BuildProcessAsync(
             profile.InstalledVersionId,
             launchOptions,
             cancellationToken);
+
+        // CmlLib receives the isolated game folder through MinecraftPath. Set the process
+        // working directory to the same folder as well so relative paths never fall back
+        // to the launcher's current directory.
+        process.StartInfo.WorkingDirectory = profile.GameDirectory;
+        return process;
     }
 
     private static void ValidateProfile(LauncherProfile profile)
