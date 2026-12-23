@@ -1,9 +1,11 @@
 using System.IO;
 using System.IO.Compression;
 using System.Net.Http;
+using System.Net;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using Vector.Launcher.Models;
 
 namespace Vector.Launcher.Services;
@@ -20,6 +22,26 @@ public sealed class LocalModpackService
     {
         Timeout = TimeSpan.FromMinutes(3)
     };
+
+    private static readonly HttpClient GoogleDriveHttpClient = new(new HttpClientHandler
+    {
+        AllowAutoRedirect = true,
+        AutomaticDecompression = DecompressionMethods.All,
+        UseCookies = true,
+        CookieContainer = new CookieContainer()
+    })
+    {
+        Timeout = TimeSpan.FromMinutes(15)
+    };
+
+    private sealed record GoogleDriveEntry(string Id, string Name, bool IsFolder, string ResourceKey);
+
+    private sealed class GoogleDriveDownloadState
+    {
+        public int EntryCount { get; set; }
+        public long TotalBytes { get; set; }
+        public HashSet<string> VisitedFolders { get; } = new(StringComparer.Ordinal);
+    }
 
     private readonly string _rootDirectory;
     private readonly string _workspaceRootDirectory;
@@ -934,6 +956,549 @@ public sealed class LocalModpackService
         {
             return null;
         }
+    }
+
+
+    public async Task<LocalModpack> ImportFromGoogleDriveAsync(
+        string shareUrl,
+        string? name = null,
+        string? description = null,
+        string? creatorNicknameSnapshot = null,
+        CancellationToken cancellationToken = default)
+    {
+        if (!TryParseGoogleDriveShareUrl(shareUrl, out var itemId, out var isFolder, out var resourceKey))
+            throw new ArgumentException(
+                "Вставь ссылку Google Drive на файл ZIP/MRPACK или на общедоступную папку.",
+                nameof(shareUrl));
+
+        var temporaryRoot = Path.Combine(
+            Path.GetTempPath(), "VectorLauncher", "GoogleDriveImport", Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(temporaryRoot);
+
+        try
+        {
+            if (isFolder)
+            {
+                var downloadDirectory = Path.Combine(temporaryRoot, "folder");
+                Directory.CreateDirectory(downloadDirectory);
+                var state = new GoogleDriveDownloadState();
+                var folderName = await DownloadGoogleDriveFolderAsync(
+                    itemId,
+                    resourceKey,
+                    downloadDirectory,
+                    depth: 0,
+                    state,
+                    cancellationToken);
+
+                if (state.EntryCount == 0)
+                    throw new InvalidDataException(
+                        "Папка Google Drive пуста или не содержит файлов, доступных по ссылке.");
+
+                var importedPack = await CreateFromFolderAsync(
+                    downloadDirectory,
+                    name ?? folderName,
+                    description,
+                    creatorNicknameSnapshot,
+                    cancellationToken);
+
+                var metadata = TryReadArchiveMetadata(importedPack.ArchivePath);
+                if (metadata is not null)
+                {
+                    importedPack.MinecraftVersion = metadata.MinecraftVersion;
+                    importedPack.Loader = metadata.Loader;
+                    await UpdateMetadataAsync(importedPack, cancellationToken);
+                }
+
+                return importedPack;
+            }
+
+            var archivePath = Path.Combine(temporaryRoot, "google-drive-pack.zip");
+            var remoteFileName = await DownloadGoogleDriveFileAsync(
+                itemId,
+                resourceKey,
+                archivePath,
+                maximumBytes: 2L * 1024L * 1024L * 1024L,
+                cancellationToken);
+
+            var extension = Path.GetExtension(remoteFileName);
+            if (!string.Equals(extension, ".zip", StringComparison.OrdinalIgnoreCase) &&
+                !string.Equals(extension, ".mrpack", StringComparison.OrdinalIgnoreCase))
+            {
+                throw new InvalidDataException(
+                    $"Файл Google Drive «{remoteFileName}» не похож на ZIP/MRPACK. Загрузи архив сборки.");
+            }
+
+            return await ImportArchiveAsync(
+                archivePath,
+                name ?? Path.GetFileNameWithoutExtension(remoteFileName),
+                description,
+                creatorNicknameSnapshot,
+                cancellationToken);
+        }
+        finally
+        {
+            try
+            {
+                if (Directory.Exists(temporaryRoot))
+                    Directory.Delete(temporaryRoot, recursive: true);
+            }
+            catch (IOException) { }
+            catch (UnauthorizedAccessException) { }
+        }
+    }
+
+    private static bool TryParseGoogleDriveShareUrl(
+        string? value,
+        out string id,
+        out bool isFolder,
+        out string resourceKey)
+    {
+        id = string.Empty;
+        resourceKey = string.Empty;
+        isFolder = false;
+
+        if (!Uri.TryCreate(value?.Trim(), UriKind.Absolute, out var uri) ||
+            uri.Scheme != Uri.UriSchemeHttps ||
+            !string.Equals(uri.Host, "drive.google.com", StringComparison.OrdinalIgnoreCase))
+        {
+            return false;
+        }
+
+        var folderMatch = Regex.Match(
+            uri.AbsolutePath,
+            @"/folders/([A-Za-z0-9_-]+)",
+            RegexOptions.IgnoreCase);
+        if (folderMatch.Success)
+        {
+            id = folderMatch.Groups[1].Value;
+            isFolder = true;
+        }
+        else
+        {
+            var fileMatch = Regex.Match(
+                uri.AbsolutePath,
+                @"/(?:file/d|uc/|document/d|spreadsheets/d|presentation/d)/?([A-Za-z0-9_-]+)",
+                RegexOptions.IgnoreCase);
+            if (fileMatch.Success)
+                id = fileMatch.Groups[1].Value;
+            else
+                id = GetGoogleDriveQueryParameter(uri, "id") ?? string.Empty;
+        }
+
+        resourceKey = GetGoogleDriveQueryParameter(uri, "resourcekey") ?? string.Empty;
+        return Regex.IsMatch(id, @"^[A-Za-z0-9_-]{10,}$");
+    }
+
+    private static string? GetGoogleDriveQueryParameter(Uri uri, string parameterName)
+    {
+        foreach (var part in uri.Query.TrimStart('?').Split('&', StringSplitOptions.RemoveEmptyEntries))
+        {
+            var pair = part.Split('=', 2);
+            if (pair.Length > 0 &&
+                string.Equals(Uri.UnescapeDataString(pair[0].Replace('+', ' ')), parameterName,
+                    StringComparison.OrdinalIgnoreCase))
+            {
+                return pair.Length == 2
+                    ? Uri.UnescapeDataString(pair[1].Replace('+', ' '))
+                    : string.Empty;
+            }
+        }
+
+        return null;
+    }
+
+    private static async Task<string> DownloadGoogleDriveFolderAsync(
+        string folderId,
+        string resourceKey,
+        string destinationDirectory,
+        int depth,
+        GoogleDriveDownloadState state,
+        CancellationToken cancellationToken)
+    {
+        const int maximumDepth = 12;
+        const int maximumEntries = 10000;
+        const long maximumSingleFileBytes = 512L * 1024L * 1024L;
+        const long maximumTotalBytes = 2L * 1024L * 1024L * 1024L;
+
+        cancellationToken.ThrowIfCancellationRequested();
+        if (depth > maximumDepth)
+            throw new InvalidDataException("Вложенность папок Google Drive слишком большая.");
+        if (!state.VisitedFolders.Add(folderId))
+            return "Папка";
+
+        var folder = await ListGoogleDriveFolderAsync(folderId, resourceKey, cancellationToken);
+        Directory.CreateDirectory(destinationDirectory);
+
+        var usedNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var entry in folder.Entries)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            state.EntryCount++;
+            if (state.EntryCount > maximumEntries)
+                throw new InvalidDataException("В папке Google Drive слишком много файлов.");
+
+            var safeName = MakeSafeDriveEntryName(entry.Name);
+            safeName = MakeUniqueDriveEntryName(safeName, usedNames);
+            var destinationPath = Path.Combine(destinationDirectory, safeName);
+
+            if (entry.IsFolder)
+            {
+                Directory.CreateDirectory(destinationPath);
+                await DownloadGoogleDriveFolderAsync(
+                    entry.Id,
+                    entry.ResourceKey.Length > 0 ? entry.ResourceKey : resourceKey,
+                    destinationPath,
+                    depth + 1,
+                    state,
+                    cancellationToken);
+                continue;
+            }
+
+            var downloadedBytes = await DownloadGoogleDriveFileAsync(
+                entry.Id,
+                entry.ResourceKey.Length > 0 ? entry.ResourceKey : resourceKey,
+                destinationPath,
+                maximumSingleFileBytes,
+                cancellationToken);
+
+            state.TotalBytes = checked(state.TotalBytes + downloadedBytes);
+            if (state.TotalBytes > maximumTotalBytes)
+                throw new InvalidDataException("Общий размер файлов в папке Google Drive превышает 2 ГБ.");
+        }
+
+        return folder.Name;
+    }
+
+    private static async Task<(string Name, List<GoogleDriveEntry> Entries)> ListGoogleDriveFolderAsync(
+        string folderId,
+        string resourceKey,
+        CancellationToken cancellationToken)
+    {
+        var query = $"id={Uri.EscapeDataString(folderId)}";
+        if (!string.IsNullOrWhiteSpace(resourceKey))
+            query += $"&resourcekey={Uri.EscapeDataString(resourceKey)}";
+
+        var requestUri = new Uri("https://drive.google.com/embeddedfolderview?" + query);
+        using var response = await GoogleDriveHttpClient.GetAsync(
+            requestUri, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
+
+        if (!response.IsSuccessStatusCode)
+        {
+            throw new InvalidOperationException(
+                $"Google Drive не открыл папку (HTTP {(int)response.StatusCode}). Проверь доступ «Все, у кого есть ссылка — Читатель».");
+        }
+
+        if (response.Content.Headers.ContentLength is long htmlLength && htmlLength > 15L * 1024L * 1024L)
+            throw new InvalidDataException("Страница папки Google Drive слишком большая.");
+
+        var html = await response.Content.ReadAsStringAsync(cancellationToken);
+        var titleMatch = Regex.Match(
+            html, @"<title[^>]*>(?<title>.*?)</title>",
+            RegexOptions.IgnoreCase | RegexOptions.Singleline);
+        var folderName = titleMatch.Success
+            ? WebUtility.HtmlDecode(Regex.Replace(titleMatch.Groups["title"].Value, "<[^>]+>", " ")).Trim()
+            : "Google Drive сборка";
+        folderName = Regex.Replace(folderName, @"\s*-\s*Google Drive\s*$", string.Empty, RegexOptions.IgnoreCase).Trim();
+        if (string.IsNullOrWhiteSpace(folderName))
+            folderName = "Google Drive сборка";
+
+        var entries = new List<GoogleDriveEntry>();
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        var anchorMatches = Regex.Matches(
+            html,
+            @"<a\b(?<attrs>[^>]*)>(?<body>.*?)</a>",
+            RegexOptions.IgnoreCase | RegexOptions.Singleline);
+
+        foreach (Match anchor in anchorMatches)
+        {
+            var hrefMatch = Regex.Match(
+                anchor.Groups["attrs"].Value,
+                @"\bhref\s*=\s*['""](?<href>[^'""]+)['""]",
+                RegexOptions.IgnoreCase);
+            if (!hrefMatch.Success)
+                continue;
+
+            var href = WebUtility.HtmlDecode(hrefMatch.Groups["href"].Value);
+            if (!Uri.TryCreate(requestUri, href, out var target) ||
+                target.Scheme != Uri.UriSchemeHttps ||
+                !string.Equals(target.Host, "drive.google.com", StringComparison.OrdinalIgnoreCase))
+            {
+                continue;
+            }
+
+            var childFolder = Regex.Match(target.AbsolutePath, @"/folders/([A-Za-z0-9_-]+)", RegexOptions.IgnoreCase);
+            var childFile = Regex.Match(target.AbsolutePath, @"/file/d/([A-Za-z0-9_-]+)", RegexOptions.IgnoreCase);
+            var isFolder = childFolder.Success;
+            var id = isFolder
+                ? childFolder.Groups[1].Value
+                : childFile.Success
+                    ? childFile.Groups[1].Value
+                    : GetGoogleDriveQueryParameter(target, "id") ?? string.Empty;
+
+            if (!Regex.IsMatch(id, @"^[A-Za-z0-9_-]{10,}$") ||
+                string.Equals(id, folderId, StringComparison.Ordinal) ||
+                !seen.Add(id))
+            {
+                continue;
+            }
+
+            var visibleName = Regex.Replace(anchor.Groups["body"].Value, "<[^>]+>", " ");
+            visibleName = WebUtility.HtmlDecode(visibleName);
+            visibleName = Regex.Replace(visibleName, @"\s+", " ").Trim();
+            if (string.IsNullOrWhiteSpace(visibleName))
+            {
+                var titleAttribute = Regex.Match(
+                    anchor.Groups["attrs"].Value,
+                    @"\b(?:title|aria-label|data-tooltip)\s*=\s*['""](?<value>[^'""]+)['""]",
+                    RegexOptions.IgnoreCase);
+                visibleName = titleAttribute.Success
+                    ? WebUtility.HtmlDecode(titleAttribute.Groups["value"].Value).Trim()
+                    : id;
+            }
+
+            var childResourceKey = GetGoogleDriveQueryParameter(target, "resourcekey") ?? string.Empty;
+            entries.Add(new GoogleDriveEntry(id, visibleName, isFolder, childResourceKey));
+        }
+
+        if (entries.Count == 0 &&
+            html.Contains("Sign in", StringComparison.OrdinalIgnoreCase) &&
+            !html.Contains("folderview", StringComparison.OrdinalIgnoreCase))
+        {
+            throw new InvalidOperationException(
+                "Google Drive требует входа. Открой доступ к папке: «Все, у кого есть ссылка — Читатель».");
+        }
+
+        return (folderName, entries);
+    }
+
+    private static async Task<string> DownloadGoogleDriveFileAsync(
+        string fileId,
+        string resourceKey,
+        string destinationPath,
+        long maximumBytes,
+        CancellationToken cancellationToken)
+    {
+        var query = $"export=download&id={Uri.EscapeDataString(fileId)}";
+        if (!string.IsNullOrWhiteSpace(resourceKey))
+            query += $"&resourcekey={Uri.EscapeDataString(resourceKey)}";
+
+        var downloadUri = new Uri("https://drive.google.com/uc?" + query);
+        using var response = await GoogleDriveHttpClient.GetAsync(
+            downloadUri, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
+
+        if (!response.IsSuccessStatusCode)
+        {
+            throw new InvalidOperationException(
+                $"Не удалось скачать файл с Google Drive (HTTP {(int)response.StatusCode}). Проверь доступ по ссылке.");
+        }
+
+        HttpResponseMessage finalResponse = response;
+        HttpResponseMessage? confirmedResponse = null;
+        try
+        {
+            if (IsGoogleDriveHtmlResponse(response))
+            {
+                var html = await response.Content.ReadAsStringAsync(cancellationToken);
+                var confirmationUri = TryGetGoogleDriveConfirmationUri(html);
+                if (confirmationUri is null)
+                {
+                    throw new InvalidOperationException(
+                        "Google Drive не отдал файл. Проверь публичный доступ, лимит скачиваний и ссылку на ZIP/MRPACK.");
+                }
+
+                confirmedResponse = await GoogleDriveHttpClient.GetAsync(
+                    confirmationUri, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
+                if (!confirmedResponse.IsSuccessStatusCode || IsGoogleDriveHtmlResponse(confirmedResponse))
+                {
+                    throw new InvalidOperationException(
+                        "Google Drive вернул страницу подтверждения вместо архива. Проверь доступ к файлу.");
+                }
+
+                finalResponse = confirmedResponse;
+            }
+
+            if (finalResponse.Content.Headers.ContentLength is long contentLength &&
+                contentLength > maximumBytes)
+            {
+                throw new InvalidDataException("Размер файла Google Drive превышает допустимый лимит 2 ГБ.");
+            }
+
+            var directory = Path.GetDirectoryName(destinationPath)
+                ?? throw new InvalidOperationException("Не удалось определить временную папку загрузки.");
+            Directory.CreateDirectory(directory);
+
+            await using var source = await finalResponse.Content.ReadAsStreamAsync(cancellationToken);
+            await using var target = new FileStream(
+                destinationPath,
+                FileMode.Create,
+                FileAccess.Write,
+                FileShare.None,
+                bufferSize: 81920,
+                useAsync: true);
+
+            var buffer = new byte[81920];
+            long totalBytes = 0;
+            while (true)
+            {
+                var read = await source.ReadAsync(buffer.AsMemory(0, buffer.Length), cancellationToken);
+                if (read == 0)
+                    break;
+
+                totalBytes = checked(totalBytes + read);
+                if (totalBytes > maximumBytes)
+                    throw new InvalidDataException("Размер файла Google Drive превышает допустимый лимит 2 ГБ.");
+
+                await target.WriteAsync(buffer.AsMemory(0, read), cancellationToken);
+            }
+
+            await target.FlushAsync(cancellationToken);
+            if (totalBytes == 0)
+                throw new InvalidDataException("Google Drive вернул пустой файл.");
+
+            var remoteName = finalResponse.Content.Headers.ContentDisposition?.FileNameStar
+                ?? finalResponse.Content.Headers.ContentDisposition?.FileName
+                ?? "Google Drive сборка.zip";
+            remoteName = WebUtility.UrlDecode(remoteName.Trim('"'));
+            remoteName = Path.GetFileName(remoteName);
+            return string.IsNullOrWhiteSpace(remoteName) ? "Google Drive сборка.zip" : remoteName;
+        }
+        catch
+        {
+            if (File.Exists(destinationPath))
+                File.Delete(destinationPath);
+            throw;
+        }
+        finally
+        {
+            confirmedResponse?.Dispose();
+        }
+    }
+
+    private static bool IsGoogleDriveHtmlResponse(HttpResponseMessage response)
+    {
+        var contentType = response.Content.Headers.ContentType?.MediaType ?? string.Empty;
+        return contentType.Contains("html", StringComparison.OrdinalIgnoreCase);
+    }
+
+    private static Uri? TryGetGoogleDriveConfirmationUri(string html)
+    {
+        var forms = Regex.Matches(
+            html,
+            @"<form\b(?<attrs>[^>]*)>(?<body>.*?)</form>",
+            RegexOptions.IgnoreCase | RegexOptions.Singleline);
+
+        foreach (Match form in forms)
+        {
+            var attrs = form.Groups["attrs"].Value;
+            if (!Regex.IsMatch(attrs, @"\bid\s*=\s*['""]download-form['""]", RegexOptions.IgnoreCase))
+                continue;
+
+            var actionMatch = Regex.Match(
+                attrs, @"\baction\s*=\s*['""](?<action>[^'""]+)['""]",
+                RegexOptions.IgnoreCase);
+            if (!actionMatch.Success)
+                continue;
+
+            var action = WebUtility.HtmlDecode(actionMatch.Groups["action"].Value);
+            if (!Uri.TryCreate(new Uri("https://drive.google.com/"), action, out var actionUri))
+                continue;
+
+            var queryParts = new List<string>();
+            var existingQuery = actionUri.Query.TrimStart('?');
+            if (existingQuery.Length > 0)
+                queryParts.Add(existingQuery);
+
+            foreach (Match input in Regex.Matches(
+                         form.Groups["body"].Value,
+                         @"<input\b[^>]*>",
+                         RegexOptions.IgnoreCase | RegexOptions.Singleline))
+            {
+                var inputTag = input.Value;
+                var type = ReadHtmlAttribute(inputTag, "type");
+                var name = ReadHtmlAttribute(inputTag, "name");
+                var value = ReadHtmlAttribute(inputTag, "value");
+                if (!string.Equals(type, "hidden", StringComparison.OrdinalIgnoreCase) ||
+                    string.IsNullOrWhiteSpace(name) || value is null)
+                    continue;
+
+                queryParts.Add(Uri.EscapeDataString(WebUtility.HtmlDecode(name)) + "=" +
+                               Uri.EscapeDataString(WebUtility.HtmlDecode(value)));
+            }
+
+            var builder = new UriBuilder(actionUri) { Query = string.Join("&", queryParts) };
+            if (builder.Scheme == Uri.UriSchemeHttps &&
+                (builder.Host.Equals("drive.google.com", StringComparison.OrdinalIgnoreCase) ||
+                 builder.Host.Equals("docs.google.com", StringComparison.OrdinalIgnoreCase)))
+                return builder.Uri;
+        }
+
+        var downloadUrlMatch = Regex.Match(
+            html, @"""downloadUrl""\s*:\s*""(?<url>[^""]+)""",
+            RegexOptions.IgnoreCase);
+        if (downloadUrlMatch.Success)
+        {
+            var rawUrl = downloadUrlMatch.Groups["url"].Value
+                .Replace("\\u003d", "=", StringComparison.OrdinalIgnoreCase)
+                .Replace("\\u0026", "&", StringComparison.OrdinalIgnoreCase)
+                .Replace("\\/", "/");
+            if (Uri.TryCreate(rawUrl, UriKind.Absolute, out var directUri) &&
+                directUri.Scheme == Uri.UriSchemeHttps &&
+                (directUri.Host.Equals("drive.google.com", StringComparison.OrdinalIgnoreCase) ||
+                 directUri.Host.Equals("drive.usercontent.google.com", StringComparison.OrdinalIgnoreCase)))
+                return directUri;
+        }
+
+        var hrefMatch = Regex.Match(
+            html, @"href\s*=\s*['""](?<href>/uc\?export=download[^'""]+)['""]",
+            RegexOptions.IgnoreCase);
+        if (hrefMatch.Success)
+        {
+            var href = WebUtility.HtmlDecode(hrefMatch.Groups["href"].Value);
+            if (Uri.TryCreate(new Uri("https://drive.google.com/"), href, out var hrefUri))
+                return hrefUri;
+        }
+
+        return null;
+    }
+
+    private static string? ReadHtmlAttribute(string tag, string attributeName)
+    {
+        var match = Regex.Match(
+            tag,
+            @"\b" + Regex.Escape(attributeName) + @"\s*=\s*(['""])(?<value>.*?)\1",
+            RegexOptions.IgnoreCase | RegexOptions.Singleline);
+        return match.Success ? match.Groups["value"].Value : null;
+    }
+
+    private static string MakeSafeDriveEntryName(string value)
+    {
+        var name = WebUtility.HtmlDecode(value ?? string.Empty).Trim();
+        foreach (var invalid in Path.GetInvalidFileNameChars())
+            name = name.Replace(invalid, '_');
+        foreach (var invalid in new[] { '<', '>', ':', '"', '/', '\\', '|', '?', '*' })
+            name = name.Replace(invalid, '_');
+        name = name.Trim().TrimEnd('.', ' ');
+        if (string.IsNullOrWhiteSpace(name) || name is "." or "..")
+            return "drive-entry";
+        return name.Length > 180 ? name[..180] : name;
+    }
+
+    private static string MakeUniqueDriveEntryName(string candidate, HashSet<string> usedNames)
+    {
+        if (usedNames.Add(candidate))
+            return candidate;
+
+        var extension = Path.GetExtension(candidate);
+        var stem = Path.GetFileNameWithoutExtension(candidate);
+        for (var index = 2; index < 10000; index++)
+        {
+            var suffix = $" ({index})";
+            var unique = stem + suffix + extension;
+            if (usedNames.Add(unique))
+                return unique;
+        }
+
+        throw new InvalidDataException("В папке Google Drive есть слишком много файлов с одинаковыми именами.");
     }
 
     public async Task<LocalModpack> ImportArchiveAsync(
