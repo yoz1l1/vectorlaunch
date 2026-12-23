@@ -140,9 +140,17 @@ public sealed class LocalModpackService
         var packDescription = NormalizeDescription(description);
         var creator = NormalizeNickname(creatorNicknameSnapshot);
         var id = Guid.NewGuid().ToString("N");
-        var workspaceDirectory = Path.Combine(_workspaceRootDirectory, id, "mods");
+        var workspaceDirectory = Path.Combine(_workspaceRootDirectory, id);
         var packDirectory = Path.Combine(_rootDirectory, id);
         Directory.CreateDirectory(workspaceDirectory);
+        foreach (var folder in new[]
+                 {
+                     "mods", "shaderpacks", "resourcepacks", "config",
+                     "defaultconfigs", "scripts", "kubejs", "datapacks"
+                 })
+        {
+            Directory.CreateDirectory(Path.Combine(workspaceDirectory, folder));
+        }
         Directory.CreateDirectory(packDirectory);
 
         var archive = Path.Combine(packDirectory, "pack.zip");
@@ -174,9 +182,8 @@ public sealed class LocalModpackService
         {
             if (Directory.Exists(packDirectory))
                 Directory.Delete(packDirectory, true);
-            var workspaceContainer = Path.GetDirectoryName(workspaceDirectory);
-            if (!string.IsNullOrWhiteSpace(workspaceContainer) && Directory.Exists(workspaceContainer))
-                Directory.Delete(workspaceContainer, true);
+            if (Directory.Exists(workspaceDirectory))
+                Directory.Delete(workspaceDirectory, true);
             throw;
         }
     }
@@ -203,7 +210,10 @@ public sealed class LocalModpackService
 
         if (workspace is not null)
         {
-            foreach (var file in Directory.EnumerateFiles(workspace, "*.jar", SearchOption.TopDirectoryOnly).Take(200))
+            var modsDirectory = Directory.Exists(Path.Combine(workspace, "mods"))
+                ? Path.Combine(workspace, "mods")
+                : workspace; // Legacy workspaces stored their mods directly in this folder.
+            foreach (var file in Directory.EnumerateFiles(modsDirectory, "*.jar", SearchOption.TopDirectoryOnly).Take(200))
             {
                 var name = Path.GetFileNameWithoutExtension(file);
                 if (!string.IsNullOrWhiteSpace(name))
@@ -334,6 +344,140 @@ public sealed class LocalModpackService
                 Directory.Delete(directory, true);
             throw;
         }
+    }
+
+    public async Task<int> ApplyArchiveToGameDirectoryAsync(
+        LocalModpack pack,
+        string gameDirectory,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(pack);
+        if (string.IsNullOrWhiteSpace(gameDirectory))
+            throw new ArgumentException("Не указана папка игрового профиля.", nameof(gameDirectory));
+
+        var archivePath = Path.GetFullPath(pack.ArchivePath);
+        if (!File.Exists(archivePath))
+            throw new FileNotFoundException("Архив выбранной сборки не найден.", archivePath);
+
+        var gameRoot = Path.GetFullPath(gameDirectory)
+            .TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar)
+            + Path.DirectorySeparatorChar;
+        Directory.CreateDirectory(gameRoot);
+
+        const int maximumEntries = 10000;
+        const long maximumSingleFileBytes = 512L * 1024L * 1024L;
+        const long maximumTotalBytes = 2L * 1024L * 1024L * 1024L;
+        var allowedFolders = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+        {
+            "mods", "shaderpacks", "resourcepacks", "config", "defaultconfigs",
+            "scripts", "kubejs", "datapacks", "saves", "local"
+        };
+        var rootFiles = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "servers.dat" };
+
+        using var archive = ZipFile.OpenRead(archivePath);
+        if (archive.Entries.Count > maximumEntries)
+            throw new InvalidDataException("В архиве слишком много файлов для безопасной установки.");
+
+        var files = new List<(ZipArchiveEntry Entry, string[] Parts)>();
+        long totalBytes = 0;
+        foreach (var entry in archive.Entries)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            if (entry.Name.Length == 0)
+                continue;
+
+            if (entry.Length > maximumSingleFileBytes)
+                throw new InvalidDataException($"Файл «{entry.Name}» слишком большой.");
+
+            totalBytes = checked(totalBytes + entry.Length);
+            if (totalBytes > maximumTotalBytes)
+                throw new InvalidDataException("Распакованный размер сборки превышает 2 ГБ.");
+
+            var rawPath = entry.FullName.Replace('\\', '/');
+            if (rawPath.StartsWith('/') || rawPath.Contains(':'))
+                throw new InvalidDataException("В архиве обнаружен недопустимый путь.");
+
+            var parts = rawPath.Split('/', StringSplitOptions.RemoveEmptyEntries);
+            if (parts.Length == 0 ||
+                parts.Any(part => part is "." or ".." || part.Contains('\0')))
+                throw new InvalidDataException("В архиве обнаружен небезопасный путь.");
+
+            if (((entry.ExternalAttributes >> 16) & 0xF000) == 0xA000)
+                throw new InvalidDataException("Символические ссылки в сборках не поддерживаются.");
+
+            files.Add((entry, parts));
+        }
+
+        // Many CurseForge and Modrinth exports wrap the game files in one top-level folder.
+        var commonRoots = files.Where(item => item.Parts.Length > 1)
+            .Select(item => item.Parts[0])
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToArray();
+        var hasRootFiles = files.Any(item => item.Parts.Length == 1);
+        var standardRoots = new HashSet<string>(allowedFolders, StringComparer.OrdinalIgnoreCase)
+        {
+            ".minecraft", "overrides", "client-overrides"
+        };
+        var wrapper = !hasRootFiles && commonRoots.Length == 1 &&
+                      !standardRoots.Contains(commonRoots[0])
+            ? commonRoots[0]
+            : null;
+
+        var extractedFiles = 0;
+        foreach (var item in files)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var parts = item.Parts.ToList();
+            if (wrapper is not null && parts.Count > 1 &&
+                string.Equals(parts[0], wrapper, StringComparison.OrdinalIgnoreCase))
+            {
+                parts.RemoveAt(0);
+            }
+
+            while (parts.Count > 0 &&
+                   (string.Equals(parts[0], "overrides", StringComparison.OrdinalIgnoreCase) ||
+                    string.Equals(parts[0], "client-overrides", StringComparison.OrdinalIgnoreCase) ||
+                    string.Equals(parts[0], ".minecraft", StringComparison.OrdinalIgnoreCase)))
+            {
+                parts.RemoveAt(0);
+            }
+
+            if (parts.Count == 0)
+                continue;
+
+            string relativePath;
+            if (parts.Count == 1 && parts[0].EndsWith(".jar", StringComparison.OrdinalIgnoreCase))
+                relativePath = Path.Combine("mods", parts[0]);
+            else if (allowedFolders.Contains(parts[0]))
+                relativePath = Path.Combine(parts.ToArray());
+            else if (parts.Count == 1 &&
+                     (rootFiles.Contains(parts[0]) ||
+                      parts[0].StartsWith("options", StringComparison.OrdinalIgnoreCase) &&
+                      parts[0].EndsWith(".txt", StringComparison.OrdinalIgnoreCase)))
+                relativePath = parts[0];
+            else
+                continue; // Ignore launcher manifests, readme files, and unrelated archive payloads.
+
+            var destination = Path.GetFullPath(Path.Combine(gameRoot, relativePath));
+            if (!destination.StartsWith(gameRoot, StringComparison.OrdinalIgnoreCase))
+                throw new InvalidDataException("Путь файла выходит за пределы игрового профиля.");
+
+            var destinationDirectory = Path.GetDirectoryName(destination)
+                ?? throw new InvalidDataException("Не удалось определить папку файла сборки.");
+            Directory.CreateDirectory(destinationDirectory);
+
+            await using var source = item.Entry.Open();
+            await using var target = new FileStream(
+                destination, FileMode.Create, FileAccess.Write, FileShare.None,
+                bufferSize: 81920, useAsync: true);
+            await source.CopyToAsync(target, 81920, cancellationToken);
+            extractedFiles++;
+        }
+
+        if (extractedFiles == 0)
+            throw new InvalidDataException("В ZIP не найдены папки mods, shaderpacks, resourcepacks, config и другие поддерживаемые файлы.");
+
+        return extractedFiles;
     }
 
     public async Task<LocalModpack> ImportArchiveAsync(
