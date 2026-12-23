@@ -988,121 +988,131 @@ public sealed class LocalModpackService
                 ?? archive.GetEntry("manifest.json")
                 ?? archive.GetEntry("modrinth.index.json")
                 ?? archive.GetEntry("mmc-pack.json");
-            if (manifest is null)
-                return null;
 
-            using var stream = manifest.Open();
-            using var document = JsonDocument.Parse(stream);
-            var root = document.RootElement;
-
-            static string ReadString(JsonElement element, string propertyName)
+            var minecraftVersion = string.Empty;
+            var loader = string.Empty;
+            if (manifest is not null)
             {
-                return element.ValueKind == JsonValueKind.Object &&
-                       element.TryGetProperty(propertyName, out var value) &&
-                       value.ValueKind == JsonValueKind.String
-                    ? value.GetString() ?? string.Empty
-                    : string.Empty;
-            }
+                using var stream = manifest.Open();
+                using var document = JsonDocument.Parse(stream);
+                var root = document.RootElement;
 
-            static string NormalizeLoader(string identifier)
-            {
-                var value = identifier.Trim().ToLowerInvariant();
-                if (value.StartsWith("fabric", StringComparison.Ordinal) ||
-                    value.StartsWith("net.fabricmc", StringComparison.Ordinal))
-                    return "Fabric";
-                if (value.StartsWith("forge", StringComparison.Ordinal) ||
-                    value.StartsWith("net.minecraftforge", StringComparison.Ordinal))
-                    return "Forge";
-                if (value.StartsWith("neoforge", StringComparison.Ordinal) ||
-                    value.StartsWith("net.neoforged", StringComparison.Ordinal))
-                    return "NeoForge";
-                if (value.StartsWith("quilt", StringComparison.Ordinal) ||
-                    value.StartsWith("org.quiltmc", StringComparison.Ordinal))
-                    return "Quilt";
-                if (value.StartsWith("vanilla", StringComparison.Ordinal))
-                    return "Vanilla";
-                return string.Empty;
-            }
-
-            var minecraftVersion = ReadString(root, "minecraftVersion");
-            var loader = NormalizeLoader(ReadString(root, "loader"));
-
-            if (root.TryGetProperty("minecraft", out var minecraft))
-            {
-                if (minecraft.ValueKind == JsonValueKind.Object)
+                static string ReadString(JsonElement element, string propertyName)
                 {
-                    if (string.IsNullOrWhiteSpace(minecraftVersion))
-                        minecraftVersion = ReadString(minecraft, "version");
+                    return element.ValueKind == JsonValueKind.Object &&
+                           element.TryGetProperty(propertyName, out var value) &&
+                           value.ValueKind == JsonValueKind.String
+                        ? value.GetString() ?? string.Empty
+                        : string.Empty;
+                }
 
-                    if (minecraft.TryGetProperty("modLoaders", out var modLoaders) &&
-                        modLoaders.ValueKind == JsonValueKind.Array)
+                static string NormalizeLoader(string identifier)
+                {
+                    var value = identifier.Trim().ToLowerInvariant();
+                    if (value.StartsWith("fabric", StringComparison.Ordinal) ||
+                        value.StartsWith("net.fabricmc", StringComparison.Ordinal))
+                        return "Fabric";
+                    if (value.StartsWith("forge", StringComparison.Ordinal) ||
+                        value.StartsWith("net.minecraftforge", StringComparison.Ordinal))
+                        return "Forge";
+                    if (value.StartsWith("neoforge", StringComparison.Ordinal) ||
+                        value.StartsWith("net.neoforged", StringComparison.Ordinal))
+                        return "NeoForge";
+                    if (value.StartsWith("quilt", StringComparison.Ordinal) ||
+                        value.StartsWith("org.quiltmc", StringComparison.Ordinal))
+                        return "Quilt";
+                    if (value.StartsWith("vanilla", StringComparison.Ordinal))
+                        return "Vanilla";
+                    return string.Empty;
+                }
+
+                minecraftVersion = ReadString(root, "minecraftVersion");
+                loader = NormalizeLoader(ReadString(root, "loader"));
+
+                if (root.TryGetProperty("minecraft", out var minecraft))
+                {
+                    if (minecraft.ValueKind == JsonValueKind.Object)
                     {
-                        foreach (var item in modLoaders.EnumerateArray())
+                        if (string.IsNullOrWhiteSpace(minecraftVersion))
+                            minecraftVersion = ReadString(minecraft, "version");
+
+                        if (minecraft.TryGetProperty("modLoaders", out var modLoaders) &&
+                            modLoaders.ValueKind == JsonValueKind.Array)
                         {
-                            var id = ReadString(item, "id");
-                            var resolved = NormalizeLoader(id);
-                            if (!string.IsNullOrWhiteSpace(resolved))
+                            foreach (var item in modLoaders.EnumerateArray())
                             {
-                                loader = resolved;
-                                break;
+                                var id = ReadString(item, "id");
+                                var resolved = NormalizeLoader(id);
+                                if (!string.IsNullOrWhiteSpace(resolved))
+                                {
+                                    loader = resolved;
+                                    break;
+                                }
                             }
                         }
                     }
-                }
-                else if (minecraft.ValueKind == JsonValueKind.String &&
-                         string.IsNullOrWhiteSpace(minecraftVersion))
-                {
-                    minecraftVersion = minecraft.GetString() ?? string.Empty;
-                }
-            }
-
-            if (root.TryGetProperty("dependencies", out var dependencies) &&
-                dependencies.ValueKind == JsonValueKind.Object)
-            {
-                if (string.IsNullOrWhiteSpace(minecraftVersion))
-                    minecraftVersion = ReadString(dependencies, "minecraft");
-
-                foreach (var pair in new[]
-                         {
-                             ("fabric-loader", "Fabric"),
-                             ("forge", "Forge"),
-                             ("neoforge", "NeoForge"),
-                             ("quilt-loader", "Quilt")
-                         })
-                {
-                    if (dependencies.TryGetProperty(pair.Item1, out var dependency) &&
-                        dependency.ValueKind == JsonValueKind.String)
+                    else if (minecraft.ValueKind == JsonValueKind.String &&
+                             string.IsNullOrWhiteSpace(minecraftVersion))
                     {
-                        loader = pair.Item2;
-                        break;
+                        minecraftVersion = minecraft.GetString() ?? string.Empty;
+                    }
+                }
+
+                if (root.TryGetProperty("dependencies", out var dependencies) &&
+                    dependencies.ValueKind == JsonValueKind.Object)
+                {
+                    if (string.IsNullOrWhiteSpace(minecraftVersion))
+                        minecraftVersion = ReadString(dependencies, "minecraft");
+
+                    foreach (var pair in new[]
+                             {
+                                 ("fabric-loader", "Fabric"),
+                                 ("forge", "Forge"),
+                                 ("neoforge", "NeoForge"),
+                                 ("quilt-loader", "Quilt")
+                             })
+                    {
+                        if (dependencies.TryGetProperty(pair.Item1, out var dependency) &&
+                            dependency.ValueKind == JsonValueKind.String)
+                        {
+                            loader = pair.Item2;
+                            break;
+                        }
+                    }
+                }
+
+                if (root.TryGetProperty("components", out var components) &&
+                    components.ValueKind == JsonValueKind.Array)
+                {
+                    foreach (var component in components.EnumerateArray())
+                    {
+                        var uid = ReadString(component, "uid");
+                        var version = ReadString(component, "version");
+                        if (uid.Contains("minecraft", StringComparison.OrdinalIgnoreCase) &&
+                            string.IsNullOrWhiteSpace(minecraftVersion))
+                        {
+                            minecraftVersion = version;
+                        }
+
+                        var resolved = NormalizeLoader(uid);
+                        if (!string.IsNullOrWhiteSpace(resolved))
+                            loader = resolved;
                     }
                 }
             }
 
-            if (root.TryGetProperty("components", out var components) &&
-                components.ValueKind == JsonValueKind.Array)
-            {
-                foreach (var component in components.EnumerateArray())
-                {
-                    var uid = ReadString(component, "uid");
-                    var version = ReadString(component, "version");
-                    if (uid.Contains("minecraft", StringComparison.OrdinalIgnoreCase) &&
-                        string.IsNullOrWhiteSpace(minecraftVersion))
-                    {
-                        minecraftVersion = version;
-                    }
+            // Shared Drive folders often contain only mods/config folders and no manifest.
+            // Read a bounded number of small mod JARs to infer the required loader from their metadata.
+            if (string.IsNullOrWhiteSpace(loader))
+                loader = TryInferModLoaderFromJars(archive) ?? string.Empty;
 
-                    var resolved = NormalizeLoader(uid);
-                    if (!string.IsNullOrWhiteSpace(resolved))
-                        loader = resolved;
-                }
-            }
-
-            if (string.IsNullOrWhiteSpace(minecraftVersion) ||
-                string.IsNullOrWhiteSpace(loader))
-            {
+            if (string.IsNullOrWhiteSpace(loader))
                 return null;
-            }
+
+            // The folder upload format has no reliable Minecraft-version marker. Keep the existing
+            // launcher's default in that case, but do not guess the mod loader when JAR metadata exists.
+            if (string.IsNullOrWhiteSpace(minecraftVersion))
+                minecraftVersion = "1.20.1";
 
             return (minecraftVersion.Trim(), loader);
         }
@@ -1114,6 +1124,69 @@ public sealed class LocalModpackService
         }
     }
 
+    private static string? TryInferModLoaderFromJars(ZipArchive archive)
+    {
+        const int maximumJarsToInspect = 40;
+        const long maximumJarBytes = 24L * 1024L * 1024L;
+        const long maximumTotalBytes = 96L * 1024L * 1024L;
+
+        var inspected = 0;
+        long totalBytes = 0;
+        var hasFabric = false;
+        var hasForge = false;
+        var hasNeoForge = false;
+        var hasQuilt = false;
+
+        foreach (var entry in archive.Entries)
+        {
+            if (!entry.FullName.EndsWith(".jar", StringComparison.OrdinalIgnoreCase))
+                continue;
+            if (entry.Length <= 0 || entry.Length > maximumJarBytes ||
+                totalBytes + entry.Length > maximumTotalBytes ||
+                inspected >= maximumJarsToInspect)
+            {
+                continue;
+            }
+
+            inspected++;
+            totalBytes += entry.Length;
+            try
+            {
+                using var source = entry.Open();
+                using var memory = new MemoryStream((int)entry.Length);
+                source.CopyTo(memory);
+                memory.Position = 0;
+
+                using var jar = new ZipArchive(memory, ZipArchiveMode.Read);
+                foreach (var jarEntry in jar.Entries)
+                {
+                    var name = jarEntry.FullName.Replace('\\', '/');
+                    hasFabric |= string.Equals(name, "fabric.mod.json", StringComparison.OrdinalIgnoreCase);
+                    hasQuilt |= string.Equals(name, "quilt.mod.json", StringComparison.OrdinalIgnoreCase);
+                    hasForge |= string.Equals(name, "META-INF/mods.toml", StringComparison.OrdinalIgnoreCase);
+                    hasNeoForge |= string.Equals(name, "META-INF/neoforge.mods.toml", StringComparison.OrdinalIgnoreCase);
+                }
+            }
+            catch (Exception ex) when (
+                ex is InvalidDataException or IOException or UnauthorizedAccessException)
+            {
+                // A non-mod JAR or a broken nested archive does not prevent inspecting other files.
+            }
+
+            if (hasNeoForge || hasQuilt || hasFabric || hasForge)
+                break;
+        }
+
+        if (hasNeoForge)
+            return "NeoForge";
+        if (hasQuilt)
+            return "Quilt";
+        if (hasFabric)
+            return "Fabric";
+        if (hasForge)
+            return "Forge";
+        return null;
+    }
 
     public async Task<LocalModpack> ImportFromGoogleDriveAsync(
         string shareUrl,
