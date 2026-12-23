@@ -3016,6 +3016,7 @@
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="*" />
                         <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="Auto" />
                     </Grid.ColumnDefinitions>
                     <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                         <Ellipse x:Name="AiChatStatusIndicator" Width="7" Height="7"
@@ -3025,10 +3026,15 @@
                                    FontSize="9.5" Foreground="#B8B8B8"
                                    VerticalAlignment="Center" />
                     </StackPanel>
-                    <Button x:Name="AiChatInstallButton" Grid.Column="1"
-                            Content="Установить Qwen" Tag="NoMagnetic"
+                    <Button x:Name="AiChatOllamaButton" Grid.Column="1"
+                            Content="Ollama" Tag="NoMagnetic"
                             Style="{StaticResource DrawerSecondaryButtonStyle}"
-                            MinHeight="30" Padding="9,3"
+                            MinHeight="30" Padding="8,3" Margin="0,0,6,0"
+                            Click="OpenOllamaDownload_Click" />
+                    <Button x:Name="AiChatInstallButton" Grid.Column="2"
+                            Content="Скачать Qwen" Tag="NoMagnetic"
+                            Style="{StaticResource DrawerSecondaryButtonStyle}"
+                            MinHeight="30" Padding="8,3"
                             Click="InstallQwen_Click" />
                 </Grid>
 
