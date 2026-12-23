@@ -300,6 +300,136 @@ public sealed class LocalModpackService
         return Convert.ToHexString(SHA256.HashData(payload));
     }
 
+    public int GetInstalledModJarCount(string gameDirectory)
+    {
+        if (string.IsNullOrWhiteSpace(gameDirectory))
+            throw new ArgumentException("Не указана папка игрового профиля.", nameof(gameDirectory));
+
+        var modsDirectory = Path.Combine(Path.GetFullPath(gameDirectory), "mods");
+        if (!Directory.Exists(modsDirectory))
+            return 0;
+
+        return Directory.EnumerateFiles(modsDirectory, "*.jar", SearchOption.AllDirectories)
+            .Take(10001)
+            .Count();
+    }
+
+    public async Task<int> GetArchiveModJarCountAsync(
+        LocalModpack pack,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(pack);
+        var archivePath = Path.GetFullPath(pack.ArchivePath);
+        if (!File.Exists(archivePath))
+            throw new FileNotFoundException("Архив выбранной сборки не найден.", archivePath);
+
+        var modPaths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        using var archive = ZipFile.OpenRead(archivePath);
+        if (archive.Entries.Count > 10000)
+            throw new InvalidDataException("В архиве слишком много файлов для безопасной установки.");
+
+        var managedFolders = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+        {
+            "mods", "shaderpacks", "resourcepacks", "config", "defaultconfigs",
+            "scripts", "kubejs", "datapacks"
+        };
+
+        foreach (var entry in archive.Entries)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            if (entry.Name.Length == 0 ||
+                !entry.Name.EndsWith(".jar", StringComparison.OrdinalIgnoreCase))
+            {
+                continue;
+            }
+
+            var parts = entry.FullName.Replace('\\', '/')
+                .Split('/', StringSplitOptions.RemoveEmptyEntries);
+            if (parts.Length == 0 ||
+                parts.Any(part => part is "." or ".." || part.Contains(':') || part.Contains('\0')))
+            {
+                continue;
+            }
+
+            var folderIndex = Array.FindIndex(parts, part =>
+                managedFolders.Contains(part) ||
+                string.Equals(part, "overrides", StringComparison.OrdinalIgnoreCase) ||
+                string.Equals(part, "client-overrides", StringComparison.OrdinalIgnoreCase) ||
+                string.Equals(part, ".minecraft", StringComparison.OrdinalIgnoreCase));
+
+            if (folderIndex >= 0)
+            {
+                var normalizedParts = parts.Skip(folderIndex).ToList();
+                while (normalizedParts.Count > 0 &&
+                       (string.Equals(normalizedParts[0], "overrides", StringComparison.OrdinalIgnoreCase) ||
+                        string.Equals(normalizedParts[0], "client-overrides", StringComparison.OrdinalIgnoreCase) ||
+                        string.Equals(normalizedParts[0], ".minecraft", StringComparison.OrdinalIgnoreCase)))
+                {
+                    normalizedParts.RemoveAt(0);
+                }
+
+                if (normalizedParts.Count > 1 &&
+                    string.Equals(normalizedParts[0], "mods", StringComparison.OrdinalIgnoreCase))
+                {
+                    modPaths.Add(string.Join('/', normalizedParts));
+                }
+            }
+            else
+            {
+                // A plain JAR at the archive root is installed into the mods directory.
+                modPaths.Add("mods/" + parts[^1]);
+            }
+        }
+
+        var indexEntry = archive.Entries.FirstOrDefault(entry =>
+            string.Equals(Path.GetFileName(entry.FullName), "modrinth.index.json",
+                StringComparison.OrdinalIgnoreCase));
+        if (indexEntry is not null)
+        {
+            await using var indexStream = indexEntry.Open();
+            using var document = await JsonDocument.ParseAsync(
+                indexStream, cancellationToken: cancellationToken);
+            var root = document.RootElement;
+            if (root.TryGetProperty("files", out var filesElement) &&
+                filesElement.ValueKind == JsonValueKind.Array)
+            {
+                foreach (var fileElement in filesElement.EnumerateArray())
+                {
+                    cancellationToken.ThrowIfCancellationRequested();
+                    var relativePath = fileElement.TryGetProperty("path", out var pathElement) &&
+                                       pathElement.ValueKind == JsonValueKind.String
+                        ? pathElement.GetString()
+                        : null;
+                    if (string.IsNullOrWhiteSpace(relativePath))
+                        continue;
+
+                    var normalized = relativePath.Replace('\\', '/');
+                    var parts = normalized.Split('/', StringSplitOptions.RemoveEmptyEntries);
+                    if (parts.Length < 2 ||
+                        !string.Equals(parts[0], "mods", StringComparison.OrdinalIgnoreCase) ||
+                        !parts[^1].EndsWith(".jar", StringComparison.OrdinalIgnoreCase) ||
+                        parts.Any(part => part is "." or ".." || part.Contains(':') || part.Contains('\0')))
+                    {
+                        continue;
+                    }
+
+                    if (fileElement.TryGetProperty("env", out var environment) &&
+                        environment.ValueKind == JsonValueKind.Object &&
+                        environment.TryGetProperty("client", out var clientEnvironment) &&
+                        clientEnvironment.ValueKind == JsonValueKind.String &&
+                        string.Equals(clientEnvironment.GetString(), "unsupported", StringComparison.OrdinalIgnoreCase))
+                    {
+                        continue;
+                    }
+
+                    modPaths.Add(string.Join('/', parts));
+                }
+            }
+        }
+
+        return modPaths.Count;
+    }
+
     public async Task<string> GetArchiveFingerprintAsync(
         LocalModpack pack,
         CancellationToken cancellationToken = default)
