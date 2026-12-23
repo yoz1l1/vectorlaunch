@@ -883,7 +883,7 @@
                                        VerticalAlignment="Center" />
                         </StackPanel>
                     </Button>
-                    <Button x:Name="TopAiButton" Tag="AI"
+                    <Button x:Name="TopAiButton" Tag="AI" Visibility="Collapsed"
                             Style="{StaticResource MagneticTabButtonStyle}"
                             Width="96" MinWidth="96"
                             Click="TopNavigation_Click" Margin="0,0,12,0">
@@ -2852,63 +2852,55 @@
                         <GradientStop Color="#00FFFFFF" Offset="1" />
                     </RadialGradientBrush>
                 </Ellipse.Fill>
-                <Ellipse.Effect>
-                    <DropShadowEffect Color="#FFFFFF" BlurRadius="29"
-                                      ShadowDepth="0" Opacity="0.27" />
-                </Ellipse.Effect>
                 <Ellipse.RenderTransform>
                     <ScaleTransform x:Name="CursorGlowAuraScale" ScaleX="1" ScaleY="1" />
                 </Ellipse.RenderTransform>
             </Ellipse>
-            <Path x:Name="CursorGlowRibbon"
+            <Path x:Name="CursorGlowRibbon" Visibility="Collapsed"
                   Fill="#55FFFFFF" Stroke="Transparent" StrokeThickness="0"
                   Opacity="0" IsHitTestVisible="False">
-                <Path.Effect>
-                    <DropShadowEffect Color="#FFFFFF" BlurRadius="22"
-                                      ShadowDepth="0" Opacity="0.52" />
-                </Path.Effect>
             </Path>
             <Ellipse x:Name="CursorGlowTrailDot0" Width="22.00" Height="22.00"
-                     Style="{StaticResource CursorGlowTrailDotStyle}" Opacity="0" />
+                     Style="{StaticResource CursorGlowTrailDotStyle}" Opacity="0" Visibility="Collapsed" />
             <Ellipse x:Name="CursorGlowTrailDot1" Width="21.28" Height="21.28"
-                     Style="{StaticResource CursorGlowTrailDotStyle}" Opacity="0" />
+                     Style="{StaticResource CursorGlowTrailDotStyle}" Opacity="0" Visibility="Collapsed" />
             <Ellipse x:Name="CursorGlowTrailDot2" Width="20.56" Height="20.56"
-                     Style="{StaticResource CursorGlowTrailDotStyle}" Opacity="0" />
+                     Style="{StaticResource CursorGlowTrailDotStyle}" Opacity="0" Visibility="Collapsed" />
             <Ellipse x:Name="CursorGlowTrailDot3" Width="19.84" Height="19.84"
-                     Style="{StaticResource CursorGlowTrailDotStyle}" Opacity="0" />
+                     Style="{StaticResource CursorGlowTrailDotStyle}" Opacity="0" Visibility="Collapsed" />
             <Ellipse x:Name="CursorGlowTrailDot4" Width="19.12" Height="19.12"
-                     Style="{StaticResource CursorGlowTrailDotStyle}" Opacity="0" />
+                     Style="{StaticResource CursorGlowTrailDotStyle}" Opacity="0" Visibility="Collapsed" />
             <Ellipse x:Name="CursorGlowTrailDot5" Width="18.40" Height="18.40"
-                     Style="{StaticResource CursorGlowTrailDotStyle}" Opacity="0" />
+                     Style="{StaticResource CursorGlowTrailDotStyle}" Opacity="0" Visibility="Collapsed" />
             <Ellipse x:Name="CursorGlowTrailDot6" Width="17.68" Height="17.68"
-                     Style="{StaticResource CursorGlowTrailDotStyle}" Opacity="0" />
+                     Style="{StaticResource CursorGlowTrailDotStyle}" Opacity="0" Visibility="Collapsed" />
             <Ellipse x:Name="CursorGlowTrailDot7" Width="16.96" Height="16.96"
-                     Style="{StaticResource CursorGlowTrailDotStyle}" Opacity="0" />
+                     Style="{StaticResource CursorGlowTrailDotStyle}" Opacity="0" Visibility="Collapsed" />
             <Ellipse x:Name="CursorGlowTrailDot8" Width="16.24" Height="16.24"
-                     Style="{StaticResource CursorGlowTrailDotStyle}" Opacity="0" />
+                     Style="{StaticResource CursorGlowTrailDotStyle}" Opacity="0" Visibility="Collapsed" />
             <Ellipse x:Name="CursorGlowTrailDot9" Width="15.52" Height="15.52"
-                     Style="{StaticResource CursorGlowTrailDotStyle}" Opacity="0" />
+                     Style="{StaticResource CursorGlowTrailDotStyle}" Opacity="0" Visibility="Collapsed" />
             <Ellipse x:Name="CursorGlowTrailDot10" Width="14.80" Height="14.80"
-                     Style="{StaticResource CursorGlowTrailDotStyle}" Opacity="0" />
+                     Style="{StaticResource CursorGlowTrailDotStyle}" Opacity="0" Visibility="Collapsed" />
             <Ellipse x:Name="CursorGlowTrailDot11" Width="14.08" Height="14.08"
-                     Style="{StaticResource CursorGlowTrailDotStyle}" Opacity="0" />
+                     Style="{StaticResource CursorGlowTrailDotStyle}" Opacity="0" Visibility="Collapsed" />
             <Ellipse x:Name="CursorGlowTrailDot12" Width="13.36" Height="13.36"
-                     Style="{StaticResource CursorGlowTrailDotStyle}" Opacity="0" />
+                     Style="{StaticResource CursorGlowTrailDotStyle}" Opacity="0" Visibility="Collapsed" />
             <Ellipse x:Name="CursorGlowTrailDot13" Width="12.64" Height="12.64"
-                     Style="{StaticResource CursorGlowTrailDotStyle}" Opacity="0" />
+                     Style="{StaticResource CursorGlowTrailDotStyle}" Opacity="0" Visibility="Collapsed" />
             <Ellipse x:Name="CursorGlowTrailDot14" Width="11.92" Height="11.92"
-                     Style="{StaticResource CursorGlowTrailDotStyle}" Opacity="0" />
+                     Style="{StaticResource CursorGlowTrailDotStyle}" Opacity="0" Visibility="Collapsed" />
             <Ellipse x:Name="CursorGlowTrailDot15" Width="11.20" Height="11.20"
-                     Style="{StaticResource CursorGlowTrailDotStyle}" Opacity="0" />
+                     Style="{StaticResource CursorGlowTrailDotStyle}" Opacity="0" Visibility="Collapsed" />
             <Ellipse x:Name="CursorGlowTrailDot16" Width="10.48" Height="10.48"
-                     Style="{StaticResource CursorGlowTrailDotStyle}" Opacity="0" />
+                     Style="{StaticResource CursorGlowTrailDotStyle}" Opacity="0" Visibility="Collapsed" />
             <Ellipse x:Name="CursorGlowTrailDot17" Width="9.76" Height="9.76"
-                     Style="{StaticResource CursorGlowTrailDotStyle}" Opacity="0" />
+                     Style="{StaticResource CursorGlowTrailDotStyle}" Opacity="0" Visibility="Collapsed" />
             <Ellipse x:Name="CursorGlowTrailDot18" Width="9.04" Height="9.04"
-                     Style="{StaticResource CursorGlowTrailDotStyle}" Opacity="0" />
+                     Style="{StaticResource CursorGlowTrailDotStyle}" Opacity="0" Visibility="Collapsed" />
             <Ellipse x:Name="CursorGlowTrailDot19" Width="8.32" Height="8.32"
-                     Style="{StaticResource CursorGlowTrailDotStyle}" Opacity="0" />
-            <Ellipse x:Name="CursorGlowHalo" Width="62" Height="62" Opacity="0.84">
+                     Style="{StaticResource CursorGlowTrailDotStyle}" Opacity="0" Visibility="Collapsed" />
+            <Ellipse x:Name="CursorGlowHalo" Width="62" Height="62" Opacity="0.84" Visibility="Collapsed">
                 <Ellipse.Fill>
                     <RadialGradientBrush>
                         <GradientStop Color="#36FFFFFF" Offset="0" />
@@ -2916,12 +2908,8 @@
                         <GradientStop Color="#00FFFFFF" Offset="1" />
                     </RadialGradientBrush>
                 </Ellipse.Fill>
-                <Ellipse.Effect>
-                    <DropShadowEffect Color="#FFFFFF" BlurRadius="25"
-                                      ShadowDepth="0" Opacity="0.28" />
-                </Ellipse.Effect>
             </Ellipse>
-            <Ellipse x:Name="CursorGlowCore" Width="30" Height="30">
+            <Ellipse x:Name="CursorGlowCore" Width="30" Height="30" Visibility="Collapsed">
                 <Ellipse.Fill>
                     <RadialGradientBrush>
                         <GradientStop Color="#56FFFFFF" Offset="0" />
@@ -2929,12 +2917,180 @@
                         <GradientStop Color="#00FFFFFF" Offset="1" />
                     </RadialGradientBrush>
                 </Ellipse.Fill>
-                <Ellipse.Effect>
-                    <DropShadowEffect Color="#FFFFFF" BlurRadius="14"
-                                      ShadowDepth="0" Opacity="0.34" />
-                </Ellipse.Effect>
             </Ellipse>
         </Canvas>
+        <!-- Floating local AI chat: kept below the Vector logo and above the nickname area. -->
+        <Button x:Name="AiChatLauncherButton"
+                Panel.ZIndex="42"
+                Width="46" Height="46"
+                HorizontalAlignment="Left" VerticalAlignment="Top"
+                Margin="22,91,0,0"
+                Background="#E51A1A1A" BorderBrush="#80FFFFFF" BorderThickness="1"
+                Foreground="#F3F3F3"
+                Style="{StaticResource MagneticIconButtonStyle}"
+                Click="ToggleAiChat_Click"
+                ToolTip="Открыть Vector AI">
+            <Path Width="25" Height="25" Stretch="Uniform"
+                  Stroke="#F5F5F5" StrokeThickness="1.65"
+                  StrokeStartLineCap="Round" StrokeEndLineCap="Round"
+                  StrokeLineJoin="Round" Fill="Transparent"
+                  Data="M12,2.5 V5 M9,2.5 H15 M6,8 C6,6.35 7.35,5 9,5 H15 C16.65,5 18,6.35 18,8 V15 C18,16.65 16.65,18 15,18 H9 C7.35,18 6,16.65 6,15 Z M9,10 H9.1 M14.9,10 H15 M9,14 H15 M3.5,10 V14 M20.5,10 V14" />
+        </Button>
+
+        <Border x:Name="AiChatPanel"
+                Panel.ZIndex="41"
+                Width="410" MinHeight="390" MaxHeight="540"
+                Margin="22,84,0,202"
+                HorizontalAlignment="Left" VerticalAlignment="Stretch"
+                Background="#EF171717"
+                BorderBrush="#5EFFFFFF" BorderThickness="1"
+                CornerRadius="22" Padding="14"
+                Visibility="Collapsed" Opacity="0"
+                IsHitTestVisible="False">
+            <Border.RenderTransform>
+                <TranslateTransform x:Name="AiChatPanelTransform" X="-22" />
+            </Border.RenderTransform>
+            <Border.Effect>
+                <DropShadowEffect Color="#000000" BlurRadius="26" ShadowDepth="3" Opacity="0.42" />
+            </Border.Effect>
+            <Border.Resources>
+                <Style x:Key="AiChatBubbleStyle" TargetType="{x:Type Border}">
+                    <Setter Property="HorizontalAlignment" Value="Left" />
+                    <Setter Property="Background" Value="#252525" />
+                    <Setter Property="BorderBrush" Value="#424242" />
+                    <Setter Property="BorderThickness" Value="1" />
+                    <Setter Property="CornerRadius" Value="13" />
+                    <Style.Triggers>
+                        <DataTrigger Binding="{Binding IsUser}" Value="True">
+                            <Setter Property="HorizontalAlignment" Value="Right" />
+                            <Setter Property="Background" Value="#363636" />
+                            <Setter Property="BorderBrush" Value="#626262" />
+                        </DataTrigger>
+                    </Style.Triggers>
+                </Style>
+            </Border.Resources>
+            <Grid>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+
+                <Grid Grid.Row="0" Margin="1,0,0,12">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                        <Border Width="38" Height="38" CornerRadius="12"
+                                Background="#303030" BorderBrush="#545454" BorderThickness="1"
+                                Margin="0,0,10,0">
+                            <Path Width="22" Height="22" Stretch="Uniform"
+                                  Stroke="#EEEEEE" StrokeThickness="1.6"
+                                  StrokeStartLineCap="Round" StrokeEndLineCap="Round"
+                                  StrokeLineJoin="Round" Fill="Transparent"
+                                  Data="M11,2 V4.5 M8.5,2 H13.5 M5.5,7 C5.5,5.6 6.6,4.5 8,4.5 H14 C15.4,4.5 16.5,5.6 16.5,7 V14 C16.5,15.4 15.4,16.5 14,16.5 H8 C6.6,16.5 5.5,15.4 5.5,14 Z M8.5,9 H8.6 M13.4,9 H13.5 M8.5,13 H13.5" />
+                        </Border>
+                        <StackPanel VerticalAlignment="Center">
+                            <TextBlock Text="VECTOR AI" FontSize="13" FontWeight="SemiBold"
+                                       Foreground="#F3F3F3" />
+                            <TextBlock Text="Локальный помощник" FontSize="10"
+                                       Foreground="#999999" Margin="0,3,0,0" />
+                        </StackPanel>
+                    </StackPanel>
+                    <Button x:Name="AiChatAnalyzeLogButton" Grid.Column="1"
+                            Content="Разобрать лог" Tag="NoMagnetic"
+                            Style="{StaticResource DrawerSecondaryButtonStyle}"
+                            MinHeight="34" Padding="10,4" Margin="0,0,8,0"
+                            Click="AnalyzeLog_Click" ToolTip="Выбрать latest.log или crash-report" />
+                    <Button Grid.Column="2" Content="×" Tag="NoMagnetic"
+                            Style="{StaticResource MagneticIconButtonStyle}"
+                            Width="32" Height="32" MinWidth="32" MinHeight="32"
+                            Background="#292929" BorderBrush="#555555"
+                            Click="CloseAiChat_Click" ToolTip="Закрыть чат" />
+                </Grid>
+
+                <Grid Grid.Row="1" Margin="0,0,0,10">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                        <Ellipse x:Name="AiChatStatusIndicator" Width="7" Height="7"
+                                 Fill="#858585" Margin="1,0,7,0" />
+                        <TextBlock x:Name="AiChatStatusText"
+                                   Text="Проверяю локальную модель…"
+                                   FontSize="9.5" Foreground="#B8B8B8"
+                                   VerticalAlignment="Center" />
+                    </StackPanel>
+                    <Button x:Name="AiChatOllamaButton" Grid.Column="1"
+                            Content="Ollama" Tag="NoMagnetic"
+                            Style="{StaticResource DrawerSecondaryButtonStyle}"
+                            MinHeight="30" Padding="8,3" Margin="0,0,6,0"
+                            Click="OpenOllamaDownload_Click" />
+                    <Button x:Name="AiChatInstallButton" Grid.Column="2"
+                            Content="Скачать Qwen" Tag="NoMagnetic"
+                            Style="{StaticResource DrawerSecondaryButtonStyle}"
+                            MinHeight="30" Padding="8,3"
+                            Click="InstallQwen_Click" />
+                </Grid>
+
+                <ScrollViewer x:Name="AiChatMessagesScrollViewer" Grid.Row="2"
+                              VerticalScrollBarVisibility="Auto"
+                              HorizontalScrollBarVisibility="Disabled"
+                              CanContentScroll="False"
+                              Background="#161616"
+                              Padding="10"
+                              Margin="0,0,0,11">
+                    <ItemsControl x:Name="AiChatMessagesItems">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Border Style="{StaticResource AiChatBubbleStyle}"
+                                        MaxWidth="330" Padding="10" Margin="0,0,0,9">
+                                    <StackPanel>
+                                        <TextBlock Text="{Binding Author}" FontSize="9"
+                                                   FontWeight="SemiBold" Foreground="#AFAFAF"
+                                                   Margin="0,0,0,5" />
+                                        <TextBlock Text="{Binding Content}" FontSize="11.5"
+                                                   Foreground="#EEEEEE" TextWrapping="Wrap" />
+                                    </StackPanel>
+                                </Border>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </ScrollViewer>
+
+                <Grid Grid.Row="3">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <Border Background="#222222" BorderBrush="#4B4B4B"
+                            BorderThickness="1" CornerRadius="13"
+                            Padding="9,5" Margin="0,0,8,0">
+                        <TextBox x:Name="AiChatInputBox"
+                                 Background="Transparent" BorderThickness="0"
+                                 Foreground="#F4F4F4" CaretBrush="White"
+                                 FontFamily="Segoe UI" FontSize="12"
+                                 Padding="3,5" Height="54"
+                                 AcceptsReturn="True" TextWrapping="Wrap"
+                                 VerticalScrollBarVisibility="Auto"
+                                 ToolTip="Напиши сообщение. Enter — отправить, Shift+Enter — новая строка."
+                                 KeyDown="AiChatInput_KeyDown" />
+                    </Border>
+                    <Button x:Name="AiChatSendButton" Grid.Column="1"
+                            Content="➤" Tag="NoMagnetic"
+                            Style="{StaticResource DrawerPrimaryButtonStyle}"
+                            Width="44" Height="44" MinWidth="44" MinHeight="44"
+                            VerticalAlignment="Bottom"
+                            Click="AiChatSend_Click" ToolTip="Отправить сообщение" />
+                </Grid>
+            </Grid>
+        </Border>
+
         <Border x:Name="ShutdownOverlay"
                 Panel.ZIndex="1000"
                 Background="#FF000000"
