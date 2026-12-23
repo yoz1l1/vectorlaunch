@@ -47,7 +47,8 @@ public sealed class InstanceCreationDialog : Window
             BorderBrush = Brush("#4A4A4A"),
             BorderThickness = new Thickness(1),
             FontSize = 13,
-            ItemsSource = new[] { "Vanilla", "Fabric", "Forge", "NeoForge", "Quilt" }
+            ItemsSource = new[] { "Vanilla", "Fabric", "Forge", "NeoForge", "Quilt" },
+            ItemContainerStyle = MakeComboItemStyle()
         };
         _packBox = new ComboBox
         {
@@ -59,7 +60,8 @@ public sealed class InstanceCreationDialog : Window
             BorderThickness = new Thickness(1),
             FontSize = 13,
             ItemsSource = packs,
-            DisplayMemberPath = "Name"
+            DisplayMemberPath = "Name",
+            ItemContainerStyle = MakeComboItemStyle()
         };
         _packInfoText = new TextBlock
         {
@@ -200,6 +202,23 @@ public sealed class InstanceCreationDialog : Window
         DialogResult = true;
     }
 
+    private static Style MakeComboItemStyle()
+    {
+        var style = new Style(typeof(ComboBoxItem));
+        style.Setters.Add(new Setter(Control.ForegroundProperty, Brush("#F0F0F0")));
+        style.Setters.Add(new Setter(Control.BackgroundProperty, Brush("#222222")));
+        style.Setters.Add(new Setter(Control.PaddingProperty, new Thickness(10, 8, 10, 8)));
+        style.Setters.Add(new Setter(Control.BorderThicknessProperty, new Thickness(0)));
+        var highlighted = new Trigger
+        {
+            Property = ComboBoxItem.IsHighlightedProperty,
+            Value = true
+        };
+        highlighted.Setters.Add(new Setter(Control.BackgroundProperty, Brush("#3A3A3A")));
+        style.Triggers.Add(highlighted);
+        return style;
+    }
+
     private static TextBox MakeTextBox(int maxLength) => new()
     {
         MaxLength = maxLength,
@@ -237,5 +256,5 @@ public sealed class InstanceCreationDialog : Window
     };
 
     private static SolidColorBrush Brush(string value) =>
-        new((Color)ColorConverter.ConvertFromString(value));
+        new((Color)ColorConverter.ConvertFromString(value)!);
 }
