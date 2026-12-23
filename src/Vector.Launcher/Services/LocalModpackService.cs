@@ -1,5 +1,7 @@
 using System.IO;
 using System.IO.Compression;
+using System.Security.Cryptography;
+using System.Text;
 using System.Text.Json;
 using Vector.Launcher.Models;
 
@@ -202,6 +204,47 @@ public sealed class LocalModpackService
         return Directory.Exists(workspace) ? workspace : null;
     }
 
+    public string GetWorkspaceFingerprint(LocalModpack pack)
+    {
+        ArgumentNullException.ThrowIfNull(pack);
+        var workspace = GetWorkspaceDirectory(pack);
+        if (workspace is null)
+            return string.Empty;
+
+        var records = new List<string>();
+        var pendingDirectories = new Stack<string>();
+        pendingDirectories.Push(workspace);
+
+        while (pendingDirectories.Count > 0)
+        {
+            var currentDirectory = pendingDirectories.Pop();
+
+            foreach (var filePath in Directory.EnumerateFiles(currentDirectory))
+            {
+                var info = new FileInfo(filePath);
+                if ((info.Attributes & FileAttributes.ReparsePoint) != 0)
+                    continue;
+
+                var relativePath = Path.GetRelativePath(workspace, filePath)
+                    .Replace(Path.DirectorySeparatorChar, '/');
+                records.Add($"{relativePath}\0{info.Length}\0{info.LastWriteTimeUtc.Ticks}");
+                if (records.Count > 10000)
+                    throw new InvalidDataException("В рабочей папке сборки слишком много файлов.");
+            }
+
+            foreach (var directoryPath in Directory.EnumerateDirectories(currentDirectory))
+            {
+                var info = new DirectoryInfo(directoryPath);
+                if ((info.Attributes & FileAttributes.ReparsePoint) == 0)
+                    pendingDirectories.Push(directoryPath);
+            }
+        }
+
+        records.Sort(StringComparer.OrdinalIgnoreCase);
+        var payload = Encoding.UTF8.GetBytes(string.Join("\n", records));
+        return Convert.ToHexString(SHA256.HashData(payload));
+    }
+
     public string GetModList(LocalModpack pack)
     {
         ArgumentNullException.ThrowIfNull(pack);
@@ -271,6 +314,7 @@ public sealed class LocalModpackService
         try
         {
             await SaveEmbeddedPackMetadataAsync(pack, workspace, cancellationToken);
+            var workspaceFingerprint = GetWorkspaceFingerprint(pack);
             await Task.Run(
                 () => ZipFile.CreateFromDirectory(workspace, temporaryArchive, CompressionLevel.Optimal, false),
                 cancellationToken);
@@ -278,6 +322,7 @@ public sealed class LocalModpackService
 
             File.Move(temporaryArchive, archive, true);
             pack.SizeBytes = new FileInfo(archive).Length;
+            pack.WorkspaceFingerprint = workspaceFingerprint;
             await UpdateMetadataAsync(pack, cancellationToken);
         }
         finally
@@ -435,7 +480,12 @@ public sealed class LocalModpackService
                 throw new InvalidDataException("Путь папки сборки выходит за пределы игрового профиля.");
 
             if (Directory.Exists(managedDirectory))
+            {
+                if ((File.GetAttributes(managedDirectory) & FileAttributes.ReparsePoint) != 0)
+                    throw new InvalidDataException($"Папка «{folder}» является ссылкой и не может быть заменена сборкой.");
+
                 Directory.Delete(managedDirectory, recursive: true);
+            }
         }
 
         foreach (var item in files)
@@ -508,15 +558,19 @@ public sealed class LocalModpackService
             loader = pack.Loader
         };
 
-        await using var stream = new FileStream(
+        var manifestJson = JsonSerializer.Serialize(metadata, JsonOptions);
+        if (File.Exists(manifestPath))
+        {
+            var existing = await File.ReadAllTextAsync(manifestPath, cancellationToken);
+            if (string.Equals(existing, manifestJson, StringComparison.Ordinal))
+                return;
+        }
+
+        await File.WriteAllTextAsync(
             manifestPath,
-            FileMode.Create,
-            FileAccess.Write,
-            FileShare.None,
-            bufferSize: 4096,
-            useAsync: true);
-        await JsonSerializer.SerializeAsync(stream, metadata, JsonOptions, cancellationToken);
-        await stream.FlushAsync(cancellationToken);
+            manifestJson,
+            new UTF8Encoding(encoderShouldEmitUTF8Identifier: false),
+            cancellationToken);
     }
 
     private static (string MinecraftVersion, string Loader)? TryReadArchiveMetadata(string archivePath)
@@ -732,6 +786,10 @@ public sealed class LocalModpackService
         pack.Name = NormalizeName(pack.Name, pack.Name);
         pack.Description = NormalizeDescription(pack.Description);
         pack.CreatedByNicknameSnapshot = NormalizeNickname(pack.CreatedByNicknameSnapshot);
+        var workspace = GetWorkspaceDirectory(pack);
+        if (workspace is not null)
+            await SaveEmbeddedPackMetadataAsync(pack, workspace, cancellationToken);
+
         pack.UpdatedAtUtc = DateTimeOffset.UtcNow;
 
         var temporaryPath = metadataPath + ".tmp";
