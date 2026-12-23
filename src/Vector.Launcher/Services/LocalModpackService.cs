@@ -309,7 +309,14 @@ public sealed class LocalModpackService
         if (!Directory.Exists(modsDirectory))
             return 0;
 
-        return Directory.EnumerateFiles(modsDirectory, "*.jar", SearchOption.AllDirectories)
+        var options = new EnumerationOptions
+        {
+            RecurseSubdirectories = true,
+            IgnoreInaccessible = false,
+            AttributesToSkip = FileAttributes.ReparsePoint,
+            MaxRecursionDepth = 32
+        };
+        return Directory.EnumerateFiles(modsDirectory, "*.jar", options)
             .Take(10001)
             .Count();
     }
