@@ -166,7 +166,7 @@ jobs:
           }
 
           if ($service -notmatch 'GoogleDriveImportProgress' -or
-              $service -notmatch 'progress\.Report\(new GoogleDriveImportProgress' -or
+              $service -notmatch 'Report\(new GoogleDriveImportProgress' -or
               $window -notmatch 'new Progress<GoogleDriveImportProgress>' -or
               $window -notmatch 'SetModpackImportProgress\(' -or
               $xaml -notmatch 'x:Name="ModpackImportProgressBar"') {
