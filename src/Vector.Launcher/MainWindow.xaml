@@ -995,6 +995,7 @@
                             <ComboBoxItem Content="Fabric" Tag="Fabric" />
                             <ComboBoxItem Content="Forge" Tag="Forge" />
                             <ComboBoxItem Content="NeoForge" Tag="NeoForge" />
+                            <ComboBoxItem Content="Quilt" Tag="Quilt" />
                         </ComboBox>
                         <Button x:Name="OpenMinecraftFolderButton"
                                 Grid.Column="2"
