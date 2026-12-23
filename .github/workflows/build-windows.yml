@@ -144,11 +144,11 @@ jobs:
               $service -notmatch 'TryReadArchiveMetadata') {
             throw "Build exports must carry version/loader metadata and replace outdated managed mod folders."
           }
-          if ($xaml -notmatch 'x:Name="QuickModpackPickerPanel"[\s\S]{0,300}MaxHeight="580"' -or
-              $xaml -notmatch 'x:Name="QuickModpackList"[\s\S]{0,300}MaxHeight="430"' -or
+          if ($xaml -notmatch 'Grid.Row="0"\s+Grid.RowSpan="3"[\s\S]{0,250}x:Name="QuickModpackPickerPanel"[\s\S]{0,100}MaxHeight="640"' -or
+              $xaml -notmatch 'x:Name="QuickModpackList"[\s\S]{0,300}MaxHeight="500"' -or
               $xaml -notmatch 'ScrollViewer\.VerticalScrollBarVisibility="Visible"' -or
               $xaml -notmatch 'Setter Property="Width" Value="12"') {
-            throw "The game profile picker must have a larger visible graphite scrollbar."
+            throw "The game profile picker must span the main window and show a larger visible graphite scrollbar."
           }
           if ($window -notmatch 'SyncMainControlsToProfile\(profile\)' -or
               $window -notmatch 'SyncMainControlsToProfile\(selectedProfile\)' -or
@@ -163,12 +163,12 @@ jobs:
         run: dotnet build src/Vector.Launcher/Vector.Launcher.csproj --configuration Release --no-restore
 
       - name: Publish self-contained single-file app
-        run: dotnet publish src/Vector.Launcher/Vector.Launcher.csproj --configuration Release --runtime win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:DebugType=None -p:DebugSymbols=false --output publish/VectorLauncher-1.0.64-win-x64
+        run: dotnet publish src/Vector.Launcher/Vector.Launcher.csproj --configuration Release --runtime win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:DebugType=None -p:DebugSymbols=false --output publish/VectorLauncher-1.0.65-win-x64
 
       - name: Stage exactly one executable
         shell: pwsh
         run: |
-          $publishDir = "publish/VectorLauncher-1.0.64-win-x64"
+          $publishDir = "publish/VectorLauncher-1.0.65-win-x64"
           $exe = Join-Path $publishDir "Vector.Launcher.exe"
           if (!(Test-Path $exe)) {
             Write-Error "Single-file executable was not produced: $exe"
@@ -176,7 +176,7 @@ jobs:
             exit 1
           }
 
-          $stageDir = "artifacts/VectorLauncher-1.0.64-win-x64"
+          $stageDir = "artifacts/VectorLauncher-1.0.65-win-x64"
           New-Item -ItemType Directory -Force $stageDir | Out-Null
           Copy-Item $exe (Join-Path $stageDir "Vector.Launcher.exe") -Force
 
@@ -191,7 +191,7 @@ jobs:
       - name: Upload single EXE
         uses: actions/upload-artifact@v4
         with:
-          name: VectorLauncher-1.0.64-ONE-FILE-win-x64
-          path: artifacts/VectorLauncher-1.0.64-win-x64/Vector.Launcher.exe
+          name: VectorLauncher-1.0.65-ONE-FILE-win-x64
+          path: artifacts/VectorLauncher-1.0.65-win-x64/Vector.Launcher.exe
           if-no-files-found: error
           retention-days: 30

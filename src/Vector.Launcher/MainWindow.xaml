@@ -1085,14 +1085,15 @@
             </Grid>
 
             <!-- ACTIVE GAME PROFILE PICKER -->
-            <Grid Grid.Row="2"
+            <Grid Grid.Row="0"
+                  Grid.RowSpan="3"
                   HorizontalAlignment="Left"
                   VerticalAlignment="Bottom"
                   Margin="26,0,0,96"
                   Panel.ZIndex="6">
                 <Border x:Name="QuickModpackPickerPanel"
                         Width="456"
-                        MaxHeight="580"
+                        MaxHeight="640"
                         Visibility="Collapsed"
                         Opacity="0"
                         Background="#F20F0F0F"
@@ -1147,7 +1148,7 @@
                         <ListBox x:Name="QuickModpackList"
                                  Background="Transparent"
                                  BorderThickness="0"
-                                 MaxHeight="430"
+                                 MaxHeight="500"
                                  ScrollViewer.VerticalScrollBarVisibility="Visible"
                                  ScrollViewer.HorizontalScrollBarVisibility="Disabled"
                                  ScrollViewer.CanContentScroll="True"
