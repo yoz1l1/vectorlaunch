@@ -2794,7 +2794,23 @@
         <!-- The native Windows pointer stays untouched. This transparent canvas only hosts thin trail strokes. -->
         <Canvas x:Name="CursorGlowCanvas" Panel.ZIndex="30"
                 IsHitTestVisible="False" Opacity="1" ClipToBounds="True"
-                HorizontalAlignment="Stretch" VerticalAlignment="Stretch" />
+                HorizontalAlignment="Stretch" VerticalAlignment="Stretch">
+            <Ellipse x:Name="CursorPointerGlow"
+                     Width="28" Height="28" Opacity="0"
+                     IsHitTestVisible="False">
+                <Ellipse.Fill>
+                    <RadialGradientBrush GradientOrigin="0.5,0.5">
+                        <GradientStop Color="#55FFFFFF" Offset="0" />
+                        <GradientStop Color="#24FFFFFF" Offset="0.42" />
+                        <GradientStop Color="#00FFFFFF" Offset="1" />
+                    </RadialGradientBrush>
+                </Ellipse.Fill>
+                <Ellipse.Effect>
+                    <DropShadowEffect Color="#FFFFFF" BlurRadius="16"
+                                      ShadowDepth="0" Opacity="0.26" />
+                </Ellipse.Effect>
+            </Ellipse>
+        </Canvas>
         <!-- Floating local AI chat: kept below the Vector logo and above the nickname area. -->
         <Button x:Name="AiChatLauncherButton"
                 Panel.ZIndex="42"
@@ -2807,49 +2823,18 @@
                 Click="ToggleAiChat_Click"
                 ToolTip="Открыть Vector AI">
             <Grid Width="30" Height="30">
-                <Rectangle Width="2.4" Height="5" RadiusX="1.2" RadiusY="1.2"
-                           Fill="#A9E8F4" VerticalAlignment="Top"
-                           HorizontalAlignment="Center" Margin="0,0,0,0" />
-                <Ellipse Width="6" Height="6" Fill="#63D7EA"
-                         Stroke="#D5FBFF" StrokeThickness="0.8"
-                         VerticalAlignment="Top" HorizontalAlignment="Center"
-                         Margin="0,0,0,0" />
-                <Border Width="25" Height="21" Margin="0,7,0,0"
-                        CornerRadius="8" Background="#E7EDF0"
-                        BorderBrush="#AFC2CB" BorderThickness="1"
-                        VerticalAlignment="Top">
-                    <Grid Margin="4,4,4,3">
-                        <Grid.RowDefinitions>
-                            <RowDefinition Height="*" />
-                            <RowDefinition Height="4" />
-                        </Grid.RowDefinitions>
-                        <Grid Grid.Row="0">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*" />
-                                <ColumnDefinition Width="*" />
-                            </Grid.ColumnDefinitions>
-                            <Ellipse Width="4.3" Height="5.2" Fill="#20333D"
-                                     HorizontalAlignment="Center" VerticalAlignment="Center" />
-                            <Ellipse Grid.Column="1" Width="4.3" Height="5.2" Fill="#20333D"
-                                     HorizontalAlignment="Center" VerticalAlignment="Center" />
-                            <Ellipse Width="1.7" Height="1.7" Fill="#8AF1FF"
-                                     HorizontalAlignment="Center" VerticalAlignment="Center"
-                                     Margin="0,0,0,1" />
-                            <Ellipse Grid.Column="1" Width="1.7" Height="1.7" Fill="#8AF1FF"
-                                     HorizontalAlignment="Center" VerticalAlignment="Center"
-                                     Margin="0,0,0,1" />
-                        </Grid>
-                        <Border Grid.Row="1" Width="8" Height="2.2"
-                                Background="#477A88" CornerRadius="1.1"
-                                HorizontalAlignment="Center" VerticalAlignment="Center" />
-                    </Grid>
-                </Border>
-                <Border Width="3.5" Height="8" CornerRadius="2"
-                        Background="#B9D2DA" HorizontalAlignment="Left"
-                        VerticalAlignment="Center" Margin="0,5,0,0" />
-                <Border Width="3.5" Height="8" CornerRadius="2"
-                        Background="#B9D2DA" HorizontalAlignment="Right"
-                        VerticalAlignment="Center" Margin="0,5,0,0" />
+                <Rectangle Width="2" Height="5" Fill="#D8D8D8"
+                           HorizontalAlignment="Center" VerticalAlignment="Top" />
+                <Border Width="23" Height="20" Margin="0,7,0,0"
+                        CornerRadius="7" Background="#242424"
+                        BorderBrush="#E0E0E0" BorderThickness="1.2"
+                        VerticalAlignment="Top" />
+                <Border Width="4" Height="8" Margin="0,5,0,0"
+                        Background="#C8C8C8" CornerRadius="1.5"
+                        HorizontalAlignment="Left" VerticalAlignment="Center" />
+                <Border Width="4" Height="8" Margin="0,5,0,0"
+                        Background="#C8C8C8" CornerRadius="1.5"
+                        HorizontalAlignment="Right" VerticalAlignment="Center" />
             </Grid>
         </Button>
 
@@ -2904,41 +2889,23 @@
                                 Background="#303030" BorderBrush="#545454" BorderThickness="1"
                                 Margin="0,0,10,0">
                             <Grid Width="25" Height="25">
-                                <Rectangle Width="2" Height="4" Fill="#A9E8F4"
-                                           HorizontalAlignment="Center" VerticalAlignment="Top"
-                                           Margin="0,3,0,0" />
-                                <Ellipse Width="5" Height="5" Fill="#63D7EA"
-                                         Stroke="#D5FBFF" StrokeThickness="0.7"
-                                         HorizontalAlignment="Center" VerticalAlignment="Top" />
-                                <Border Width="21" Height="17" Margin="0,6,0,0"
-                                        CornerRadius="6" Background="#E7EDF0"
-                                        BorderBrush="#AFC2CB" BorderThickness="1"
-                                        VerticalAlignment="Top">
-                                    <Grid Margin="3,3,3,2">
-                                        <Grid.RowDefinitions>
-                                            <RowDefinition Height="*" />
-                                            <RowDefinition Height="3" />
-                                        </Grid.RowDefinitions>
-                                        <Grid Grid.Row="0">
-                                            <Grid.ColumnDefinitions>
-                                                <ColumnDefinition Width="*" />
-                                                <ColumnDefinition Width="*" />
-                                            </Grid.ColumnDefinitions>
-                                            <Ellipse Width="3.5" Height="4.3" Fill="#20333D"
-                                                     HorizontalAlignment="Center" VerticalAlignment="Center" />
-                                            <Ellipse Grid.Column="1" Width="3.5" Height="4.3" Fill="#20333D"
-                                                     HorizontalAlignment="Center" VerticalAlignment="Center" />
-                                        </Grid>
-                                        <Border Grid.Row="1" Width="7" Height="2"
-                                                Background="#477A88" CornerRadius="1"
-                                                HorizontalAlignment="Center" />
-                                    </Grid>
-                                </Border>
+                                <Rectangle Width="2" Height="4" Fill="#D8D8D8"
+                                           HorizontalAlignment="Center" VerticalAlignment="Top" />
+                                <Border Width="19" Height="16" Margin="0,6,0,0"
+                                        CornerRadius="6" Background="#242424"
+                                        BorderBrush="#E0E0E0" BorderThickness="1.1"
+                                        VerticalAlignment="Top" />
+                                <Border Width="3" Height="7" Margin="0,4,0,0"
+                                        Background="#C8C8C8" CornerRadius="1"
+                                        HorizontalAlignment="Left" VerticalAlignment="Center" />
+                                <Border Width="3" Height="7" Margin="0,4,0,0"
+                                        Background="#C8C8C8" CornerRadius="1"
+                                        HorizontalAlignment="Right" VerticalAlignment="Center" />
                             </Grid>
                         </Border>
                         <StackPanel VerticalAlignment="Center">
-                            <TextBlock Text="VECTOR AI" FontSize="11.5" FontWeight="SemiBold"
-                                       Foreground="#F3F3F3" />
+                            <TextBlock Text="VECTOR AI" FontFamily="pack://application:,,,/Vector.Launcher;component/Fonts/#Press Start 2P"
+                                       FontSize="8.5" FontWeight="Normal" Foreground="#F3F3F3" />
                             <TextBlock Text="Локальный помощник" FontSize="9"
                                        Foreground="#999999" Margin="0,3,0,0" />
                         </StackPanel>
