@@ -31,6 +31,9 @@ public sealed class LocalModpack
     [JsonPropertyName("loader")]
     public string Loader { get; set; } = "Forge";
 
+    [JsonPropertyName("workspaceFingerprint")]
+    public string WorkspaceFingerprint { get; set; } = string.Empty;
+
     // Public catalogue identifiers are paired with a per-publication DPAPI-protected owner key.
     [JsonPropertyName("communityDriveUrl")]
     public string CommunityDriveUrl { get; set; } = string.Empty;
