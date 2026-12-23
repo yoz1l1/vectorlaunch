@@ -34,6 +34,14 @@ public sealed class LocalModpackService
         Timeout = TimeSpan.FromMinutes(15)
     };
 
+    static LocalModpackService()
+    {
+        GoogleDriveHttpClient.DefaultRequestHeaders.UserAgent.ParseAdd(
+            "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36");
+        GoogleDriveHttpClient.DefaultRequestHeaders.Accept.ParseAdd(
+            "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8");
+    }
+
     private sealed record GoogleDriveEntry(string Id, string Name, bool IsFolder, string ResourceKey);
     private sealed record GoogleDriveDownloadResult(string FileName, long Bytes);
 
@@ -988,8 +996,8 @@ public sealed class LocalModpackService
                     resourceKey,
                     downloadDirectory,
                     depth: 0,
-                    state,
-                    cancellationToken);
+                    state: state,
+                    cancellationToken: cancellationToken);
 
                 if (state.EntryCount == 0)
                     throw new InvalidDataException(
@@ -1019,10 +1027,16 @@ public sealed class LocalModpackService
                 resourceKey,
                 archivePath,
                 maximumBytes: 2L * 1024L * 1024L * 1024L,
-                cancellationToken);
+                cancellationToken: cancellationToken);
             var remoteFileName = remoteFile.FileName;
 
             var extension = Path.GetExtension(remoteFileName);
+            if (string.IsNullOrWhiteSpace(extension))
+            {
+                remoteFileName += ".zip";
+                extension = ".zip";
+            }
+
             if (!string.Equals(extension, ".zip", StringComparison.OrdinalIgnoreCase) &&
                 !string.Equals(extension, ".mrpack", StringComparison.OrdinalIgnoreCase))
             {
