@@ -89,6 +89,8 @@ public partial class MainWindow : Window
     private bool _isApplyingSettings;
     private bool _isDrawerOpen;
     private bool _isInstallingProfile;
+    private bool _isLaunchingGame;
+    private Process? _activeGameProcess;
     private bool _renderSubscribed;
     private string _activeDrawerPage = "Profile";
     private string _topNavigationActivePage = string.Empty;
@@ -2742,7 +2744,7 @@ public partial class MainWindow : Window
 
     private async void CreateProfile_Click(object sender, RoutedEventArgs e)
     {
-        if (_isInstallingProfile)
+        if (_isInstallingProfile || _isLaunchingGame)
             return;
 
         if (MainVersionCombo.SelectedItem is not MinecraftVersion version)
@@ -2751,7 +2753,6 @@ public partial class MainWindow : Window
             return;
         }
 
-        // Creating a game profile uses the current draft values, but does not save launcher settings.
         var loader = GetSelectedMainLoader();
         var maximumRamMb = Math.Clamp(
             (int)Math.Round(RamSlider.Value / 512d) * 512,
@@ -2761,11 +2762,11 @@ public partial class MainWindow : Window
         _isInstallingProfile = true;
         ProfileInstallProgressBar.Value = 0;
         ProfileInstallProgressBar.IsIndeterminate = true;
-        GameSettingsStatusText.Text = $"Создаю профиль {loader} для Minecraft {version.Id}...";
+        GameSettingsStatusText.Text = $"Устанавливаю {loader} для Minecraft {version.Id}...";
 
         try
         {
-            var profile = await _profileService.CreateProfileAsync(
+            var profile = await _profileService.GetOrCreateProfileAsync(
                 version,
                 loader,
                 loaderVersion: string.Empty,
@@ -2774,35 +2775,25 @@ public partial class MainWindow : Window
             var progress = new Progress<GameInstallProgress>(update =>
             {
                 GameSettingsStatusText.Text = update.Message;
-
+                ProfileInstallProgressBar.IsIndeterminate = !update.Percentage.HasValue;
                 if (update.Percentage.HasValue)
-                {
-                    ProfileInstallProgressBar.IsIndeterminate = false;
                     ProfileInstallProgressBar.Value = update.Percentage.Value;
-                }
-                else
-                {
-                    ProfileInstallProgressBar.IsIndeterminate = true;
-                }
             });
 
             var installedId = await _gameService.InstallProfileAsync(profile, progress);
             profile.InstalledVersionId = installedId;
             profile.IsInstalled = true;
             profile.MaximumRamMb = maximumRamMb;
-
             await _profileService.SaveAsync(profile);
 
             ProfileInstallProgressBar.IsIndeterminate = false;
             ProfileInstallProgressBar.Value = 100;
-            GameSettingsStatusText.Text =
-                $"{profile.Name} установлен. Настройки лаунчера не изменены.";
+            GameSettingsStatusText.Text = $"{profile.Name} установлен и готов к запуску.";
         }
         catch (Exception ex)
         {
             ProfileInstallProgressBar.IsIndeterminate = false;
-            GameSettingsStatusText.Text =
-                "Не удалось установить профиль: " + ex.Message;
+            GameSettingsStatusText.Text = "Не удалось установить профиль: " + ex.Message;
         }
         finally
         {
@@ -4654,12 +4645,12 @@ public partial class MainWindow : Window
     private Task SaveQuickNicknameAsync()
     {
         var nickname = QuickNicknameBox.Text.Trim();
-        if (nickname.Length is < 3 or > 25 ||
+        if (nickname.Length is < 3 or > 16 ||
             nickname.Any(c => !char.IsAsciiLetterOrDigit(c) && c != '_'))
         {
             QuickNicknameBox.Text = _draftPlayerNickname;
             QuickNicknameBox.ToolTip =
-                "Ник должен содержать 3–25 символов: латинские буквы, цифры и подчёркивание.";
+                "Игровой ник должен содержать 3–16 символов: латинские буквы, цифры и подчёркивание.";
             return Task.CompletedTask;
         }
 
@@ -5339,14 +5330,171 @@ public partial class MainWindow : Window
         }
     }
 
-    private void Play_Click(object sender, RoutedEventArgs e)
+    private async void Play_Click(object sender, RoutedEventArgs e)
     {
-        SetStatus("Игровой запуск пока не подключён. Локальный никнейм не является игровой сессией Minecraft.");
-        MessageBox.Show(
-            "Профили и игровые файлы можно подготовить, но запуск Minecraft пока отключён. Локальный никнейм не заменяет поддерживаемую игровую авторизацию.",
-            "Vector — запуск игры",
-            MessageBoxButton.OK,
-            MessageBoxImage.Information);
+        if (_isLaunchingGame || _isInstallingProfile)
+            return;
+
+        if (_activeGameProcess is { } activeProcess)
+        {
+            try
+            {
+                if (!activeProcess.HasExited)
+                {
+                    SetGameLaunchProgress("Minecraft уже запущен.", 100d);
+                    return;
+                }
+            }
+            catch (InvalidOperationException)
+            {
+                // A just-started or already-disposed process is treated as no longer active.
+            }
+
+            activeProcess.Dispose();
+            _activeGameProcess = null;
+        }
+
+        if (MainVersionCombo.SelectedItem is not MinecraftVersion version)
+        {
+            SetGameLaunchProgress("Сначала выбери версию Minecraft.", 0d);
+            return;
+        }
+
+        var nickname = QuickNicknameBox.Text.Trim();
+        if (nickname.Length is < 3 or > 16 ||
+            nickname.Any(character =>
+                !char.IsAsciiLetterOrDigit(character) && character != '_'))
+        {
+            SetGameLaunchProgress(
+                "Исправь игровой ник: нужно 3–16 латинских символов, цифр или _.",
+                0d);
+            QuickNicknameBox.Focus();
+            return;
+        }
+
+        var loader = GetSelectedMainLoader();
+        var maximumRamMb = Math.Clamp(
+            (int)Math.Round(RamSlider.Value / 512d) * 512,
+            1024,
+            16384);
+        var resolutionIndex = Math.Clamp(
+            (int)Math.Round(ResolutionSlider.Value),
+            0,
+            ResolutionPresets.Length - 1);
+        var resolution = ResolutionPresets[resolutionIndex];
+
+        _isLaunchingGame = true;
+        PlayButton.IsEnabled = false;
+        GameLaunchProgressPanel.Visibility = Visibility.Visible;
+        SetGameLaunchProgress($"Подготавливаю Minecraft {version.Id} · {loader}…", null);
+
+        try
+        {
+            var profile = await _profileService.GetOrCreateProfileAsync(
+                version,
+                loader,
+                loaderVersion: string.Empty,
+                maximumRamMb: maximumRamMb);
+
+            profile.MaximumRamMb = maximumRamMb;
+
+            if (!profile.IsInstalled || string.IsNullOrWhiteSpace(profile.InstalledVersionId))
+            {
+                SetGameLaunchProgress(
+                    "Первичная установка. Для загрузки Minecraft нужен интернет.",
+                    null);
+
+                var progress = new Progress<GameInstallProgress>(update =>
+                    SetGameLaunchProgress(update.Message, update.Percentage));
+
+                var installedId = await _gameService.InstallProfileAsync(profile, progress);
+                profile.InstalledVersionId = installedId;
+                profile.IsInstalled = true;
+            }
+
+            await _profileService.SaveAsync(profile);
+
+            SetGameLaunchProgress("Подготавливаю запуск и проверяю локальную Java…", null);
+            var gameProcess = await _gameService.BuildLaunchProcessAsync(
+                profile,
+                nickname,
+                resolution.Width,
+                resolution.Height,
+                FullscreenCheckBox.IsChecked == true);
+
+            gameProcess.EnableRaisingEvents = true;
+            _activeGameProcess = gameProcess;
+            gameProcess.Exited += (_, _) =>
+            {
+                int? exitCode = null;
+                try
+                {
+                    exitCode = gameProcess.ExitCode;
+                }
+                catch (InvalidOperationException)
+                {
+                    // The launcher is already closing or the process handle is unavailable.
+                }
+
+                _ = Dispatcher.BeginInvoke(new Action(() =>
+                {
+                    if (ReferenceEquals(_activeGameProcess, gameProcess))
+                        _activeGameProcess = null;
+
+                    if (!_isShuttingDown)
+                        SetGameLaunchProgress(
+                            exitCode.HasValue
+                                ? $"Minecraft закрыта · код {exitCode.Value}."
+                                : "Minecraft закрыта.",
+                            100d);
+
+                    gameProcess.Dispose();
+                }));
+            };
+
+            if (!gameProcess.Start())
+            {
+                _activeGameProcess = null;
+                gameProcess.Dispose();
+                throw new InvalidOperationException("Windows не смогла запустить игровой процесс Minecraft.");
+            }
+
+            SetGameLaunchProgress(
+                $"Minecraft {version.Id} · {loader} запущена. Можно играть без интернета.",
+                100d);
+            SetStatus($"Запущено: Minecraft {version.Id} · {loader} · {nickname}");
+        }
+        catch (Exception ex)
+        {
+            SetGameLaunchProgress("Не удалось запустить Minecraft: " + ex.Message, 0d);
+            MessageBox.Show(
+                "Не удалось запустить Minecraft.\n\n" + ex.Message +
+                "\n\nДля первого запуска нужно подключение к интернету, чтобы скачать игровые файлы и Java. После установки можно играть офлайн.",
+                "Vector — ошибка запуска",
+                MessageBoxButton.OK,
+                MessageBoxImage.Error);
+        }
+        finally
+        {
+            _isLaunchingGame = false;
+            PlayButton.IsEnabled = true;
+        }
+    }
+
+    private void SetGameLaunchProgress(string message, double? percentage)
+    {
+        GameLaunchProgressPanel.Visibility = Visibility.Visible;
+        GameLaunchStatusText.Text = message;
+
+        if (percentage.HasValue)
+        {
+            GameLaunchProgressBar.IsIndeterminate = false;
+            GameLaunchProgressBar.Value = Math.Clamp(percentage.Value, 0d, 100d);
+        }
+        else
+        {
+            GameLaunchProgressBar.IsIndeterminate = true;
+        }
     }
 
     private void UpdateMainSummary()

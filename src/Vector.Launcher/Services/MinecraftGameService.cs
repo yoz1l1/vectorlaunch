@@ -1,6 +1,9 @@
+using System.Diagnostics;
 using System.IO;
 using System.Net.Http;
 using CmlLib.Core;
+using CmlLib.Core.Auth;
+using CmlLib.Core.ProcessBuilder;
 using CmlLib.Core.Installer.Forge;
 using CmlLib.Core.Installer.NeoForge;
 using CmlLib.Core.ModLoaders.FabricMC;
@@ -95,6 +98,51 @@ public sealed class MinecraftGameService
 
         await launcher.InstallAsync(installedVersionId, cancellationToken);
         return installedVersionId;
+    }
+
+    public async Task<Process> BuildLaunchProcessAsync(
+        LauncherProfile profile,
+        string playerNickname,
+        int screenWidth,
+        int screenHeight,
+        bool fullscreen,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(profile);
+        ValidateProfile(profile);
+
+        if (!profile.IsInstalled || string.IsNullOrWhiteSpace(profile.InstalledVersionId))
+        {
+            throw new InvalidOperationException(
+                "Профиль ещё не установлен. Для первого запуска подключись к интернету и нажми «Играть».");
+        }
+
+        if (playerNickname.Length is < 3 or > 16 ||
+            playerNickname.Any(character =>
+                !char.IsAsciiLetterOrDigit(character) && character != '_'))
+        {
+            throw new ArgumentException(
+                "Игровой ник должен содержать 3–16 символов: латинские буквы, цифры и подчёркивание.",
+                nameof(playerNickname));
+        }
+
+        var path = new MinecraftPath(profile.GameDirectory);
+        var launcher = new MinecraftLauncher(path);
+        var maximumRamMb = Math.Clamp(profile.MaximumRamMb, 1024, 16384);
+        var launchOptions = new MLaunchOption
+        {
+            Session = MSession.CreateOfflineSession(playerNickname),
+            MaximumRamMb = maximumRamMb,
+            MinimumRamMb = Math.Min(1024, maximumRamMb),
+            ScreenWidth = Math.Clamp(screenWidth, 640, 7680),
+            ScreenHeight = Math.Clamp(screenHeight, 480, 4320),
+            FullScreen = fullscreen
+        };
+
+        return await launcher.BuildProcessAsync(
+            profile.InstalledVersionId,
+            launchOptions,
+            cancellationToken);
     }
 
     private static void ValidateProfile(LauncherProfile profile)

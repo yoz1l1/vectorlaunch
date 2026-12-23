@@ -118,6 +118,81 @@ public sealed class ProfileService
         return profile;
     }
 
+    public async Task<LauncherProfile> GetOrCreateProfileAsync(
+        MinecraftVersion version,
+        string loader,
+        string? loaderVersion,
+        int maximumRamMb,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(version);
+
+        var profiles = await GetProfilesAsync(cancellationToken);
+        var existing = profiles
+            .Where(profile =>
+                string.Equals(profile.GameVersion, version.Id, StringComparison.OrdinalIgnoreCase) &&
+                string.Equals(profile.Loader, loader, StringComparison.OrdinalIgnoreCase))
+            .OrderByDescending(profile => profile.CreatedAtUtc)
+            .FirstOrDefault(profile =>
+                IsSafeProfileDirectory(profile.DirectoryPath) &&
+                IsPathWithin(profile.DirectoryPath, profile.GameDirectory));
+
+        if (existing is not null)
+        {
+            existing.MaximumRamMb = Math.Clamp(maximumRamMb, 1024, 16384);
+            if (!string.IsNullOrWhiteSpace(loaderVersion))
+                existing.LoaderVersion = loaderVersion;
+
+            Directory.CreateDirectory(existing.GameDirectory);
+            return existing;
+        }
+
+        return await CreateProfileAsync(
+            version,
+            loader,
+            loaderVersion,
+            maximumRamMb,
+            cancellationToken);
+    }
+
+    private bool IsSafeProfileDirectory(string? directoryPath)
+    {
+        if (string.IsNullOrWhiteSpace(directoryPath))
+            return false;
+
+        try
+        {
+            var root = Path.GetFullPath(_instancesRoot)
+                .TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar)
+                + Path.DirectorySeparatorChar;
+            var candidate = Path.GetFullPath(directoryPath);
+            return candidate.StartsWith(root, StringComparison.OrdinalIgnoreCase);
+        }
+        catch (Exception ex) when (ex is ArgumentException or IOException or NotSupportedException)
+        {
+            return false;
+        }
+    }
+
+    private static bool IsPathWithin(string? rootDirectory, string? candidatePath)
+    {
+        if (string.IsNullOrWhiteSpace(rootDirectory) || string.IsNullOrWhiteSpace(candidatePath))
+            return false;
+
+        try
+        {
+            var root = Path.GetFullPath(rootDirectory)
+                .TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar)
+                + Path.DirectorySeparatorChar;
+            var candidate = Path.GetFullPath(candidatePath);
+            return candidate.StartsWith(root, StringComparison.OrdinalIgnoreCase);
+        }
+        catch (Exception ex) when (ex is ArgumentException or IOException or NotSupportedException)
+        {
+            return false;
+        }
+    }
+
     public async Task SaveAsync(
         LauncherProfile profile,
         CancellationToken cancellationToken = default)
