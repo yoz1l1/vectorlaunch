@@ -5177,36 +5177,42 @@ public partial class MainWindow : Window
                 ? logText[^60000..]
                 : logText;
 
+            _aiChatMessages.Add(new AiChatMessage(
+                "Ты",
+                "Разбери журнал Minecraft: " + Path.GetFileName(dialog.FileName),
+                true));
+            ScrollAiChatToEnd();
+
             SetAiBusy(true);
-            AiWorkingText.Text = "Анализирую журнал…";
-            AiStatusIndicator.Fill = new SolidColorBrush(Color.FromRgb(232, 183, 105));
+            SetAiChatStatus("Анализирую журнал локально…", Color.FromRgb(232, 183, 105));
 
             try
             {
-                AiResultText.Text = await _qwenAgent.AskAsync(
+                var answer = await _qwenAgent.AskAsync(
                     "Проанализируй журнал Minecraft. Найди наиболее вероятную причину сбоя и дай конкретные шаги исправления. Не выдумывай факты.",
                     context);
 
-                AiStatusText.Text = "Журнал обработан локальной моделью Qwen.";
-                AiStatusIndicator.Fill = new SolidColorBrush(Color.FromRgb(92, 207, 159));
+                _aiChatMessages.Add(new AiChatMessage("VECTOR", answer, false));
+                SetAiChatStatus("Журнал обработан локальной Qwen", Color.FromRgb(92, 207, 159));
             }
             catch
             {
-                AiResultText.Text = _assistantService.Diagnose(context, dialog.FileName) +
-                                    Environment.NewLine + Environment.NewLine +
-                                    "Для более подробного анализа установи Ollama и модель Qwen.";
-                AiStatusText.Text = "Журнал разобран локальным резервным анализатором.";
-                AiStatusIndicator.Fill = new SolidColorBrush(Color.FromRgb(119, 125, 141));
+                var answer = _assistantService.Diagnose(context, dialog.FileName) +
+                             Environment.NewLine + Environment.NewLine +
+                             "Для более подробного анализа установи Ollama и модель Qwen.";
+                _aiChatMessages.Add(new AiChatMessage("VECTOR", answer, false));
+                SetAiChatStatus("Журнал разобран базовым локальным анализатором", Color.FromRgb(119, 125, 141));
             }
         }
         catch (Exception ex)
         {
-            ShowError("Не удалось проанализировать журнал", ex);
+            _aiChatMessages.Add(new AiChatMessage("VECTOR", "Не удалось прочитать журнал: " + ex.Message, false));
+            SetAiChatStatus("Не удалось открыть журнал", Color.FromRgb(218, 112, 112));
         }
         finally
         {
             SetAiBusy(false);
-            AiWorkingText.Text = string.Empty;
+            ScrollAiChatToEnd();
         }
     }
 
@@ -5216,21 +5222,28 @@ public partial class MainWindow : Window
             return;
 
         SetAiBusy(true);
-        AiStatusText.Text = "Подготовка загрузки модели…";
-        AiStatusIndicator.Fill = new SolidColorBrush(Color.FromRgb(232, 183, 105));
+        SetAiChatStatus("Подготовка загрузки модели…", Color.FromRgb(232, 183, 105));
 
         try
         {
-            var progress = new Progress<string>(message => AiStatusText.Text = message);
+            var progress = new Progress<string>(message =>
+                SetAiChatStatus(message, Color.FromRgb(232, 183, 105)));
             await _qwenAgent.InstallModelAsync(progress);
 
-            AiStatusText.Text = "Qwen установлена. Она будет запускаться только по твоему запросу.";
-            AiStatusIndicator.Fill = new SolidColorBrush(Color.FromRgb(92, 207, 159));
+            SetAiChatStatus(
+                "Qwen установлена. Она будет запускаться только по твоему запросу.",
+                Color.FromRgb(92, 207, 159));
+            _aiChatMessages.Add(new AiChatMessage(
+                "VECTOR",
+                "Модель Qwen готова. Теперь можешь задавать вопросы прямо здесь.",
+                false));
+            ScrollAiChatToEnd();
         }
         catch (Exception ex)
         {
-            AiStatusText.Text = ex.Message;
-            AiStatusIndicator.Fill = new SolidColorBrush(Color.FromRgb(218, 112, 112));
+            SetAiChatStatus(ex.Message, Color.FromRgb(218, 112, 112));
+            _aiChatMessages.Add(new AiChatMessage("VECTOR", ex.Message, false));
+            ScrollAiChatToEnd();
         }
         finally
         {
@@ -5247,10 +5260,13 @@ public partial class MainWindow : Window
                 FileName = "https://ollama.com/download/windows",
                 UseShellExecute = true
             });
+            SetAiChatStatus("Открой Ollama и установи её, затем нажми «Скачать Qwen».",
+                Color.FromRgb(214, 174, 105));
         }
         catch (Exception ex)
         {
-            AiStatusText.Text = "Не удалось открыть сайт Ollama: " + ex.Message;
+            SetAiChatStatus("Не удалось открыть сайт Ollama: " + ex.Message,
+                Color.FromRgb(218, 112, 112));
         }
     }
 
@@ -5767,84 +5783,11 @@ public partial class MainWindow : Window
 
     private void RebuildCursorTrailVisuals()
     {
-        var availableLength = GetCursorTrailLength();
-        var ribbonLength = Math.Min(CursorTrailRibbonLength, availableLength);
-        var centerline = new List<Point>();
-
-        for (var distance = 0d; distance <= ribbonLength; distance += CursorTrailRibbonPointSpacing)
-        {
-            if (TryGetCursorTrailPoint(distance, out var point))
-                centerline.Add(point);
-        }
-
-        if (centerline.Count >= 2)
-        {
-            var leftEdge = new Point[centerline.Count];
-            var rightEdge = new Point[centerline.Count];
-
-            for (var index = 0; index < centerline.Count; index++)
-            {
-                var previous = centerline[Math.Max(0, index - 1)];
-                var next = centerline[Math.Min(centerline.Count - 1, index + 1)];
-                var tangentX = next.X - previous.X;
-                var tangentY = next.Y - previous.Y;
-                var tangentLength = Math.Sqrt(tangentX * tangentX + tangentY * tangentY);
-
-                if (tangentLength < 0.001d)
-                    tangentLength = 1d;
-
-                var normalX = -tangentY / tangentLength;
-                var normalY = tangentX / tangentLength;
-                var along = index / (double)(centerline.Count - 1);
-                var taper = Math.Pow(1d - along, 1.55d);
-                var halfWidth = 0.35d + 3.15d * taper;
-                var point = centerline[index];
-
-                leftEdge[index] = new Point(
-                    point.X + normalX * halfWidth,
-                    point.Y + normalY * halfWidth);
-                rightEdge[index] = new Point(
-                    point.X - normalX * halfWidth,
-                    point.Y - normalY * halfWidth);
-            }
-
-            var geometry = new StreamGeometry { FillRule = FillRule.Nonzero };
-            using (var context = geometry.Open())
-            {
-                context.BeginFigure(leftEdge[0], isFilled: true, isClosed: true);
-                context.PolyLineTo(leftEdge.Skip(1).ToArray(), isStroked: true, isSmoothJoin: true);
-                context.LineTo(rightEdge[^1], isStroked: true, isSmoothJoin: true);
-                context.PolyLineTo(rightEdge.Reverse().Skip(1).ToArray(), isStroked: true, isSmoothJoin: true);
-            }
-
-            geometry.Freeze();
-            CursorGlowRibbon.Data = geometry;
-        }
-        else
-        {
-            CursorGlowRibbon.Data = Geometry.Empty;
-        }
-
-        for (var index = 0; index < _cursorGlowTrailDots.Length; index++)
-        {
-            if (TryGetCursorTrailPoint(index * CursorTrailDotSpacing, out var dotPoint))
-            {
-                _cursorTrailDotValid[index] = true;
-                var taper = 1d - index / (double)_cursorGlowTrailDots.Length;
-                var diameter = 1.4d + 13.2d * Math.Pow(taper, 1.28d);
-                var dot = _cursorGlowTrailDots[index];
-                dot.Width = diameter;
-                dot.Height = diameter;
-                Canvas.SetLeft(dot, dotPoint.X - diameter / 2d);
-                Canvas.SetTop(dot, dotPoint.Y - diameter / 2d);
-            }
-            else
-            {
-                _cursorTrailDotValid[index] = false;
-            }
-        }
-
-        CursorGlowRibbon.Opacity = centerline.Count >= 2 ? 0.96d : 0d;
+        // The old blurred ribbon/dot trail could expose a rectangular effect surface
+        // over transparent wallpaper. Keep only the clean radial cursor aura.
+        CursorGlowRibbon.Opacity = 0d;
+        foreach (var dot in _cursorGlowTrailDots)
+            dot.Opacity = 0d;
     }
 
     private void UpdateCursorGlowVisuals()
