@@ -5730,6 +5730,9 @@ public partial class MainWindow : Window
 
         var selectedProfile = _launcherProfiles.FirstOrDefault(profile =>
             string.Equals(profile.Id, _settings.SelectedProfileId, StringComparison.Ordinal));
+        if (selectedProfile is not null)
+            SyncMainControlsToProfile(selectedProfile);
+
         var version = selectedProfile is not null
             ? new MinecraftVersion { Id = selectedProfile.GameVersion, Type = "release" }
             : MainVersionCombo.SelectedItem as MinecraftVersion;
