@@ -2820,7 +2820,7 @@
                                             <TextBlock Text="Для папки: mods, config, shaderpacks, resourcepacks. После импорта выбери сборку в игровом профиле и нажми «Играть»."
                                                        FontSize="9.5" Foreground="#B8B8B8"
                                                        TextWrapping="Wrap" Margin="0,3,0,0" />
-                                            <TextBlock Text="Лимиты загрузки: до 512 МБ на файл и до 2 ГБ на папку."
+                                            <TextBlock Text="Архив ZIP/MRPACK: до 2 ГБ. В папке: до 512 МБ на файл и до 2 ГБ суммарно."
                                                        FontSize="9" Foreground="#858585"
                                                        TextWrapping="Wrap" Margin="0,4,0,0" />
                                         </StackPanel>
