@@ -137,43 +137,27 @@ public partial class MainWindow : Window
     private bool _cursorGlowNeedsRendering;
     private bool _cursorGlowInitialized;
     private const int CursorTrailHistoryCapacity = 72;
+    private const int CursorTrailVisualSegmentCount = 16;
     private const double DrawerDropMorphPhase = 0.26d;
-    private const double CursorTrailDotSpacing = 5d;
-    private const double CursorTrailRibbonLength = 100d;
-    private const double CursorTrailRibbonPointSpacing = 4d;
+    private const double CursorTrailRibbonLength = 58d;
+    private const double CursorTrailIdleFadeSpeed = 300d;
 
-    private Point _cursorGlowTarget;
     private Point _cursorGlowLastPosition;
-    private double _cursorGlowOpacity;
-    private double _cursorGlowTargetOpacity;
-    private double _cursorGlowAngle;
-    private double _cursorGlowTargetAngle;
-    private double _cursorGlowStretch = 1;
-    private double _cursorGlowTargetStretch = 1;
     private bool _cursorGlowHasLastPosition;
     private bool _cursorGlowEnabled = true;
-    private Ellipse[] _cursorGlowTrailDots = [];
     private readonly Point[] _cursorTrailHistory = new Point[CursorTrailHistoryCapacity];
-    private readonly bool[] _cursorTrailDotValid = new bool[20];
+    private readonly System.Windows.Media.LineGeometry[] _cursorTrailGlowGeometries =
+        new System.Windows.Media.LineGeometry[CursorTrailVisualSegmentCount];
+    private readonly System.Windows.Media.LineGeometry[] _cursorTrailCoreGeometries =
+        new System.Windows.Media.LineGeometry[CursorTrailVisualSegmentCount];
+    private readonly System.Windows.Shapes.Path[] _cursorTrailGlowPaths =
+        new System.Windows.Shapes.Path[CursorTrailVisualSegmentCount];
+    private readonly System.Windows.Shapes.Path[] _cursorTrailCorePaths =
+        new System.Windows.Shapes.Path[CursorTrailVisualSegmentCount];
     private int _cursorTrailHistoryStart;
     private int _cursorTrailHistoryCount;
-    private readonly PointCollection _cursorTrailRibbonPoints = new();
-    private readonly PathGeometry _cursorTrailGeometry = new();
-    private readonly PathFigure _cursorTrailFigure = new();
-    private readonly PolyLineSegment _cursorTrailSegment = new();
-    private readonly PathGeometry _drawerLiquidGeometry = new();
-    private readonly PathFigure _drawerLiquidFigure = new();
-    private readonly BezierSegment[] _drawerLiquidSegments = new BezierSegment[8];
-    private readonly List<MagneticButtonState> _settledMagneticStates = [];
-    private readonly ScaleTransform _drawerHostScale = new(1d, 1d);
-    private readonly TranslateTransform _drawerHostTranslation = new();
-    private readonly TransformGroup _drawerHostTransform = new();
+    private double _cursorTrailVisibleLength;
 
-    private readonly BlurEffect _mainScreenBlur = new() { Radius = 0d };
-    private double _drawerSourceScaleX = 0.18d;
-    private double _drawerSourceScaleY = 0.06d;
-    private double _cursorGlowTrailOpacity;
-    private double _cursorGlowTrailTargetOpacity;
 
     // Drawing mode owns a separate Ink Serialized Format file. It never writes launcher settings.
     private readonly DropShadowEffect _drawingGlowEffect = new()
@@ -219,17 +203,7 @@ public partial class MainWindow : Window
         MainScreenLayer.Effect = _mainScreenBlur;
         DrawingCanvas.Effect = _drawingGlowEffect;
 
-        _cursorGlowTrailDots =
-        [
-            CursorGlowTrailDot0, CursorGlowTrailDot1, CursorGlowTrailDot2,
-            CursorGlowTrailDot3, CursorGlowTrailDot4, CursorGlowTrailDot5,
-            CursorGlowTrailDot6, CursorGlowTrailDot7, CursorGlowTrailDot8,
-            CursorGlowTrailDot9, CursorGlowTrailDot10, CursorGlowTrailDot11,
-            CursorGlowTrailDot12, CursorGlowTrailDot13, CursorGlowTrailDot14,
-            CursorGlowTrailDot15, CursorGlowTrailDot16, CursorGlowTrailDot17,
-            CursorGlowTrailDot18, CursorGlowTrailDot19
-        ];
-        InitializeCursorTrailGeometry();
+        InitializeCursorTrailVisuals();
         InitializeDrawerLiquidGeometry();
 
         try
@@ -5533,92 +5507,53 @@ public partial class MainWindow : Window
         if (IsCursorOverElement(pointerSource, VectorLogoImage) ||
             IsCursorOverElement(pointerSource, DrawingDockPanel))
         {
-            _cursorGlowTargetOpacity = 0d;
-            _cursorGlowTargetStretch = 1d;
-            _cursorGlowTrailTargetOpacity = 0d;
-            _cursorGlowHasLastPosition = false;
             ClearCursorTrailHistory();
-            _cursorGlowNeedsRendering = true;
-            StartMagneticRenderLoop();
+            _cursorGlowHasLastPosition = false;
+            _cursorGlowInitialized = true;
+            _cursorGlowNeedsRendering = false;
+            CursorGlowCanvas.Opacity = 1d;
             return;
         }
 
         var moveTimestamp = Stopwatch.GetTimestamp();
         var movementPaused = _cursorLastMoveTimestamp != 0 &&
-            Stopwatch.GetElapsedTime(_cursorLastMoveTimestamp, moveTimestamp).TotalMilliseconds >= 32d;
+            Stopwatch.GetElapsedTime(_cursorLastMoveTimestamp, moveTimestamp).TotalMilliseconds >= 72d;
         _cursorLastMoveTimestamp = moveTimestamp;
-        _cursorGlowTarget = position;
-        _cursorGlowTargetOpacity = 0.70d;
 
-        if (IsCursorOverInteractiveControl(e.OriginalSource as DependencyObject))
+        if (IsCursorOverInteractiveControl(pointerSource))
         {
-            _cursorGlowHasLastPosition = false;
-            _cursorGlowTargetStretch = 1d;
-            _cursorGlowTrailOpacity = 0d;
-            _cursorGlowTrailTargetOpacity = 0d;
             ClearCursorTrailHistory();
-            _cursorGlowNeedsRendering = true;
-
-            if (!_cursorGlowInitialized)
-            {
-                _cursorGlowInitialized = true;
-                UpdateCursorGlowVisuals();
-            }
-
-            StartMagneticRenderLoop();
+            _cursorGlowHasLastPosition = false;
+            _cursorGlowInitialized = true;
+            _cursorGlowNeedsRendering = false;
+            CursorGlowCanvas.Opacity = 1d;
             return;
         }
 
         if (movementPaused)
             ResetCursorTrailForFreshMovement();
 
-        if (_cursorGlowTrailOpacity < 0.012d && _cursorGlowTrailTargetOpacity < 0.012d)
-        {
-            ClearCursorTrailHistory();
-            _cursorGlowHasLastPosition = false;
-        }
-
         if (_cursorGlowHasLastPosition)
         {
             var dx = position.X - _cursorGlowLastPosition.X;
             var dy = position.Y - _cursorGlowLastPosition.Y;
-            var distance = Math.Sqrt(dx * dx + dy * dy);
-
-            if (distance > 0.35d)
-            {
-                _cursorGlowTargetAngle = Math.Atan2(dy, dx) * 180d / Math.PI;
-                _cursorGlowTargetStretch = 1d + Math.Clamp(distance * 0.010d, 0d, 0.48d);
-                _cursorGlowTrailTargetOpacity = Math.Clamp(0.48d + distance * 0.027d, 0.54d, 0.98d);
+            if ((dx * dx) + (dy * dy) > 0.20d)
                 AddCursorTrailSample(position);
-                RebuildCursorTrailVisuals();
-            }
-            else
-            {
-                _cursorGlowTargetStretch = 1d;
-            }
         }
         else
         {
-            _cursorGlowTargetAngle = 0d;
-            _cursorGlowTargetStretch = 1d;
-            _cursorGlowTrailTargetOpacity = 0.44d;
             AddCursorTrailSample(position);
-            RebuildCursorTrailVisuals();
         }
 
         _cursorGlowLastPosition = position;
         _cursorGlowHasLastPosition = true;
-        _cursorGlowTarget = position;
-        _cursorGlowTargetOpacity = 0.70d;
-        _cursorGlowNeedsRendering = true;
+        _cursorGlowInitialized = true;
+        CursorGlowCanvas.Opacity = 1d;
 
-        if (!_cursorGlowInitialized)
-        {
-            _cursorGlowInitialized = true;
-            UpdateCursorGlowVisuals();
-        }
-
-        StartMagneticRenderLoop();
+        RebuildCursorTrailVisuals();
+        _cursorGlowNeedsRendering = _cursorTrailVisibleLength > 0.8d;
+        if (_cursorGlowNeedsRendering)
+            StartMagneticRenderLoop();
     }
 
     private static bool IsCursorOverElement(DependencyObject? element, DependencyObject target)
@@ -5681,90 +5616,90 @@ public partial class MainWindow : Window
         DrawingCursorPreview.Visibility = Visibility.Collapsed;
         DrawingCanvas.Cursor = Cursors.Arrow;
 
-        if (!_cursorGlowEnabled)
+        if (!_cursorGlowEnabled || _cursorTrailVisibleLength <= 0.5d)
             return;
 
-        _cursorGlowTargetOpacity = 0;
-        _cursorGlowTargetStretch = 1d;
-        _cursorGlowTrailTargetOpacity = 0d;
-
-        if (_cursorGlowInitialized)
-        {
-            _cursorGlowNeedsRendering = true;
-            StartMagneticRenderLoop();
-        }
+        _cursorLastMoveTimestamp = Stopwatch.GetTimestamp() - Stopwatch.Frequency;
+        _cursorGlowHasLastPosition = false;
+        _cursorGlowNeedsRendering = true;
+        StartMagneticRenderLoop();
     }
 
     private void UpdateCursorGlow(double deltaSeconds)
     {
-        if (!_cursorGlowEnabled || !_cursorGlowInitialized)
+        if (!_cursorGlowEnabled || !_cursorGlowNeedsRendering)
             return;
 
-        if (_cursorGlowHasLastPosition &&
-            _cursorLastMoveTimestamp != 0 &&
-            Stopwatch.GetElapsedTime(_cursorLastMoveTimestamp).TotalMilliseconds >= 32d)
+        var idleMilliseconds = _cursorLastMoveTimestamp == 0
+            ? 1000d
+            : Stopwatch.GetElapsedTime(_cursorLastMoveTimestamp).TotalMilliseconds;
+
+        // The trail contracts from its far end after movement stops.
+        if (idleMilliseconds >= 55d)
+            _cursorTrailVisibleLength = Math.Max(
+                0d,
+                _cursorTrailVisibleLength - deltaSeconds * CursorTrailIdleFadeSpeed);
+
+        RebuildCursorTrailVisuals();
+
+        if (_cursorTrailVisibleLength <= 0.8d)
         {
-            ResetCursorTrailForFreshMovement();
-        }
-
-        var fadeSmoothing = 1d - Math.Exp(-deltaSeconds * 20d);
-        var motionSmoothing = 1d - Math.Exp(-deltaSeconds * 30d);
-        var stretchDecay = 1d - Math.Exp(-deltaSeconds * 4.2d);
-        var trailFade = 1d - Math.Exp(-deltaSeconds * 6.5d);
-        var trailSmoothing = 1d - Math.Exp(-deltaSeconds * 24d);
-
-        _cursorGlowOpacity +=
-            (_cursorGlowTargetOpacity - _cursorGlowOpacity) * fadeSmoothing;
-        _cursorGlowTargetStretch += (1d - _cursorGlowTargetStretch) * stretchDecay;
-        _cursorGlowStretch +=
-            (_cursorGlowTargetStretch - _cursorGlowStretch) * motionSmoothing;
-        _cursorGlowTrailTargetOpacity +=
-            (0d - _cursorGlowTrailTargetOpacity) * trailFade;
-        _cursorGlowTrailOpacity +=
-            (_cursorGlowTrailTargetOpacity - _cursorGlowTrailOpacity) * trailSmoothing;
-
-        var angleDelta = ((_cursorGlowTargetAngle - _cursorGlowAngle + 540d) % 360d) - 180d;
-        _cursorGlowAngle += angleDelta * motionSmoothing;
-
-        UpdateCursorGlowVisuals();
-
-        var opacitySettled = Math.Abs(_cursorGlowOpacity - _cursorGlowTargetOpacity) < 0.004d;
-        var motionSettled =
-            Math.Abs(_cursorGlowStretch - 1d) < 0.008d &&
-            Math.Abs(_cursorGlowTargetStretch - 1d) < 0.015d;
-        var trailSettled =
-            _cursorGlowTrailOpacity < 0.004d &&
-            _cursorGlowTrailTargetOpacity < 0.006d;
-
-        if (opacitySettled && motionSettled && trailSettled)
-        {
-            _cursorGlowOpacity = _cursorGlowTargetOpacity;
-            _cursorGlowStretch = 1d;
-            _cursorGlowTargetStretch = 1d;
-            _cursorGlowTrailOpacity = 0d;
-            _cursorGlowTrailTargetOpacity = 0d;
             ClearCursorTrailHistory();
-            UpdateCursorGlowVisuals();
             _cursorGlowNeedsRendering = false;
+            _cursorGlowHasLastPosition = false;
         }
     }
 
-    private void InitializeCursorTrailGeometry()
+    private void InitializeCursorTrailVisuals()
     {
-        _cursorTrailFigure.IsClosed = false;
-        _cursorTrailFigure.IsFilled = false;
-        _cursorTrailSegment.Points = _cursorTrailRibbonPoints;
-        _cursorTrailFigure.Segments.Add(_cursorTrailSegment);
-        _cursorTrailGeometry.Figures.Add(_cursorTrailFigure);
-        CursorGlowRibbon.Data = _cursorTrailGeometry;
+        // Only vector line segments are added to the transparent canvas:
+        // no bitmap effects, blur surfaces, rectangles or cursor replacement.
+        for (var index = 0; index < CursorTrailVisualSegmentCount; index++)
+        {
+            var geometry = new System.Windows.Media.LineGeometry();
+            var path = new System.Windows.Shapes.Path
+            {
+                Data = geometry,
+                Stroke = new SolidColorBrush(Color.FromArgb(0x76, 0x63, 0xD8, 0xF2)),
+                StrokeThickness = 1d,
+                StrokeStartLineCap = PenLineCap.Round,
+                StrokeEndLineCap = PenLineCap.Round,
+                StrokeLineJoin = PenLineJoin.Round,
+                Opacity = 0d,
+                IsHitTestVisible = false,
+                SnapsToDevicePixels = false
+            };
+
+            _cursorTrailGlowGeometries[index] = geometry;
+            _cursorTrailGlowPaths[index] = path;
+            CursorGlowCanvas.Children.Add(path);
+        }
+
+        for (var index = 0; index < CursorTrailVisualSegmentCount; index++)
+        {
+            var geometry = new System.Windows.Media.LineGeometry();
+            var path = new System.Windows.Shapes.Path
+            {
+                Data = geometry,
+                Stroke = new SolidColorBrush(Color.FromArgb(0xD0, 0xD8, 0xF5, 0xFF)),
+                StrokeThickness = 1d,
+                StrokeStartLineCap = PenLineCap.Round,
+                StrokeEndLineCap = PenLineCap.Round,
+                StrokeLineJoin = PenLineJoin.Round,
+                Opacity = 0d,
+                IsHitTestVisible = false,
+                SnapsToDevicePixels = false
+            };
+
+            _cursorTrailCoreGeometries[index] = geometry;
+            _cursorTrailCorePaths[index] = path;
+            CursorGlowCanvas.Children.Add(path);
+        }
     }
 
     private void ResetCursorTrailForFreshMovement()
     {
         _cursorGlowHasLastPosition = false;
-        _cursorGlowTrailOpacity = 0d;
-        _cursorGlowTrailTargetOpacity = 0d;
-        _cursorGlowTargetStretch = 1d;
         ClearCursorTrailHistory();
     }
 
@@ -5776,13 +5711,7 @@ public partial class MainWindow : Window
         _cursorGlowInitialized = false;
         _cursorGlowHasLastPosition = false;
         _cursorGlowNeedsRendering = false;
-        _cursorGlowOpacity = 0d;
-        _cursorGlowTargetOpacity = 0d;
-        _cursorGlowStretch = 1d;
-        _cursorGlowTargetStretch = 1d;
-        _cursorGlowTrailOpacity = 0d;
-        _cursorGlowTrailTargetOpacity = 0d;
-        CursorGlowCanvas.Opacity = 0d;
+        CursorGlowCanvas.Opacity = enabled ? 1d : 0d;
         ClearCursorTrailHistory();
     }
 
@@ -5790,11 +5719,15 @@ public partial class MainWindow : Window
     {
         _cursorTrailHistoryStart = 0;
         _cursorTrailHistoryCount = 0;
-        _cursorTrailRibbonPoints.Clear();
-        Array.Clear(_cursorTrailDotValid);
-        CursorGlowRibbon.Opacity = 0d;
-        foreach (var dot in _cursorGlowTrailDots)
-            dot.Opacity = 0d;
+        _cursorTrailVisibleLength = 0d;
+
+        foreach (var path in _cursorTrailGlowPaths)
+            if (path is not null)
+                path.Opacity = 0d;
+
+        foreach (var path in _cursorTrailCorePaths)
+            if (path is not null)
+                path.Opacity = 0d;
     }
 
     private void AddCursorTrailSample(Point position)
@@ -5804,7 +5737,7 @@ public partial class MainWindow : Window
             var last = GetCursorTrailSample(_cursorTrailHistoryCount - 1);
             var dx = position.X - last.X;
             var dy = position.Y - last.Y;
-            if (dx * dx + dy * dy < 0.25d)
+            if ((dx * dx) + (dy * dy) < 0.55d)
                 return;
         }
 
@@ -5817,6 +5750,7 @@ public partial class MainWindow : Window
         var writeIndex = (_cursorTrailHistoryStart + _cursorTrailHistoryCount) % CursorTrailHistoryCapacity;
         _cursorTrailHistory[writeIndex] = position;
         _cursorTrailHistoryCount++;
+        _cursorTrailVisibleLength = Math.Min(CursorTrailRibbonLength, GetCursorTrailLength());
     }
 
     private Point GetCursorTrailSample(int logicalIndex)
@@ -5834,8 +5768,9 @@ public partial class MainWindow : Window
             var previous = GetCursorTrailSample(index - 1);
             var dx = current.X - previous.X;
             var dy = current.Y - previous.Y;
-            length += Math.Sqrt(dx * dx + dy * dy);
+            length += Math.Sqrt((dx * dx) + (dy * dy));
         }
+
         return length;
     }
 
@@ -5853,7 +5788,7 @@ public partial class MainWindow : Window
             var older = GetCursorTrailSample(index - 1);
             var dx = older.X - newer.X;
             var dy = older.Y - newer.Y;
-            var segmentLength = Math.Sqrt(dx * dx + dy * dy);
+            var segmentLength = Math.Sqrt((dx * dx) + (dy * dy));
 
             if (segmentLength > 0.001d)
             {
@@ -5885,67 +5820,61 @@ public partial class MainWindow : Window
     {
         if (_cursorTrailHistoryCount < 2)
         {
-            CursorGlowRibbon.Data = Geometry.Empty;
-            CursorGlowRibbon.Opacity = 0d;
+            ClearCursorTrailVisualsOnly();
             return;
         }
 
-        // Draw a simple rounded polyline directly from cursor samples.
-        // No bitmap blur, rectangular shader surface or DropShadowEffect is used.
-        var geometry = new StreamGeometry();
-        using (var context = geometry.Open())
+        var trailLength = Math.Min(_cursorTrailVisibleLength, GetCursorTrailLength());
+        if (trailLength < 0.8d)
         {
-            context.BeginFigure(
-                GetCursorTrailSample(0),
-                isFilled: false,
-                isClosed: false);
-
-            var points = new Point[_cursorTrailHistoryCount - 1];
-            for (var index = 1; index < _cursorTrailHistoryCount; index++)
-                points[index - 1] = GetCursorTrailSample(index);
-
-            if (points.Length > 0)
-                context.PolyLineTo(points, isStroked: true, isSmoothJoin: true);
+            ClearCursorTrailVisualsOnly();
+            return;
         }
 
-        geometry.Freeze();
-        CursorGlowRibbon.Data = geometry;
-        CursorGlowRibbon.Opacity = _cursorGlowTrailOpacity * 0.88d;
+        for (var index = 0; index < CursorTrailVisualSegmentCount; index++)
+        {
+            var progress = (index + 1d) / CursorTrailVisualSegmentCount;
+            var distanceToFarEnd = trailLength * (1d - index / (double)CursorTrailVisualSegmentCount);
+            var distanceToNearEnd = trailLength * (1d - (index + 1d) / CursorTrailVisualSegmentCount);
 
-        foreach (var dot in _cursorGlowTrailDots)
-            dot.Opacity = 0d;
+            if (!TryGetCursorTrailPoint(distanceToFarEnd, out var farPoint) ||
+                !TryGetCursorTrailPoint(distanceToNearEnd, out var nearPoint))
+            {
+                _cursorTrailGlowPaths[index].Opacity = 0d;
+                _cursorTrailCorePaths[index].Opacity = 0d;
+                continue;
+            }
+
+            var dx = nearPoint.X - farPoint.X;
+            var dy = nearPoint.Y - farPoint.Y;
+            if ((dx * dx) + (dy * dy) < 0.01d)
+            {
+                _cursorTrailGlowPaths[index].Opacity = 0d;
+                _cursorTrailCorePaths[index].Opacity = 0d;
+                continue;
+            }
+
+            _cursorTrailGlowGeometries[index].StartPoint = farPoint;
+            _cursorTrailGlowGeometries[index].EndPoint = nearPoint;
+            _cursorTrailCoreGeometries[index].StartPoint = farPoint;
+            _cursorTrailCoreGeometries[index].EndPoint = nearPoint;
+
+            var taper = Math.Pow(progress, 2.05d);
+            var coreWidth = 0.35d + progress * 2.0d;
+            _cursorTrailGlowPaths[index].StrokeThickness = coreWidth + 2.4d * progress;
+            _cursorTrailCorePaths[index].StrokeThickness = coreWidth;
+            _cursorTrailGlowPaths[index].Opacity = 0.17d * taper;
+            _cursorTrailCorePaths[index].Opacity = 0.48d * taper;
+        }
     }
 
-    private void UpdateCursorGlowVisuals()
+    private void ClearCursorTrailVisualsOnly()
     {
-        if (!_cursorGlowEnabled)
-            return;
+        foreach (var path in _cursorTrailGlowPaths)
+            path.Opacity = 0d;
 
-        CursorGlowCanvas.Opacity = Math.Clamp(_cursorGlowOpacity, 0d, 0.92d);
-
-        Canvas.SetLeft(CursorGlowAura, _cursorGlowTarget.X - CursorGlowAura.Width / 2d);
-        Canvas.SetTop(CursorGlowAura, _cursorGlowTarget.Y - CursorGlowAura.Height / 2d);
-
-        CursorGlowRibbon.Opacity = _cursorGlowTrailOpacity * 0.88d;
-        for (var index = 0; index < _cursorGlowTrailDots.Length; index++)
-        {
-            var dot = _cursorGlowTrailDots[index];
-            var tailFade = Math.Pow(
-                1d - index / (double)_cursorGlowTrailDots.Length,
-                1.35d);
-            dot.Opacity = _cursorTrailDotValid[index]
-                ? _cursorGlowTrailOpacity * 0.92d * tailFade
-                : 0d;
-        }
-
-        Canvas.SetLeft(CursorGlowHalo, _cursorGlowTarget.X - CursorGlowHalo.Width / 2d);
-        Canvas.SetTop(CursorGlowHalo, _cursorGlowTarget.Y - CursorGlowHalo.Height / 2d);
-        Canvas.SetLeft(CursorGlowCore, _cursorGlowTarget.X - CursorGlowCore.Width / 2d);
-        Canvas.SetTop(CursorGlowCore, _cursorGlowTarget.Y - CursorGlowCore.Height / 2d);
-
-        CursorGlowAuraScale.ScaleX = _cursorGlowStretch;
-        CursorGlowAuraScale.ScaleY =
-            1d - Math.Clamp(_cursorGlowStretch - 1d, 0d, 0.48d) * 0.16d;
+        foreach (var path in _cursorTrailCorePaths)
+            path.Opacity = 0d;
     }
 
     // All buttons share one lightweight magnetic motion controller.
