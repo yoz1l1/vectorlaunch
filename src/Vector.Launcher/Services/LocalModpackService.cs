@@ -1013,8 +1013,8 @@ public sealed class LocalModpackService
                 var metadata = TryReadArchiveMetadata(importedPack.ArchivePath);
                 if (metadata is not null)
                 {
-                    importedPack.MinecraftVersion = metadata.MinecraftVersion;
-                    importedPack.Loader = metadata.Loader;
+                    importedPack.MinecraftVersion = metadata.Value.MinecraftVersion;
+                    importedPack.Loader = metadata.Value.Loader;
                     await UpdateMetadataAsync(importedPack, cancellationToken);
                 }
 
