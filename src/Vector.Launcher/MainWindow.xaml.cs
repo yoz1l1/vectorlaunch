@@ -157,6 +157,17 @@ public partial class MainWindow : Window
     private int _cursorTrailHistoryStart;
     private int _cursorTrailHistoryCount;
     private double _cursorTrailVisibleLength;
+    private readonly PathGeometry _drawerLiquidGeometry = new();
+    private readonly PathFigure _drawerLiquidFigure = new();
+    private readonly BezierSegment[] _drawerLiquidSegments = new BezierSegment[8];
+    private readonly List<MagneticButtonState> _settledMagneticStates = [];
+    private readonly ScaleTransform _drawerHostScale = new(1d, 1d);
+    private readonly TranslateTransform _drawerHostTranslation = new();
+    private readonly TransformGroup _drawerHostTransform = new();
+
+    private readonly BlurEffect _mainScreenBlur = new() { Radius = 0d };
+    private double _drawerSourceScaleX = 0.18d;
+    private double _drawerSourceScaleY = 0.06d;
 
 
     // Drawing mode owns a separate Ink Serialized Format file. It never writes launcher settings.
