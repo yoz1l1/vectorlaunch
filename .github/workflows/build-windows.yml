@@ -145,10 +145,12 @@ jobs:
             throw "Build exports must carry version/loader metadata and replace outdated managed mod folders."
           }
           if ($service -notmatch 'GetArchiveFingerprintAsync' -or
+              $service -notmatch 'SHA256\.HashData\(fileStream\)' -or
               $service -notmatch 'DownloadModrinthFilesAsync' -or
               $service -notmatch 'cdn\.modrinth\.com' -or
+              $service -notmatch 'parts\.FindIndex\(part' -or
               $service -notmatch 'extractedModFiles') {
-            throw "Selected builds must deploy actual mod JARs and download Modrinth client dependencies."
+            throw "Selected builds must hash workspace files, normalize nested ZIP paths, and deploy actual mod JARs."
           }
           if ($window -notmatch 'AppliedModpackFingerprint' -or
               $window -notmatch 'GetArchiveFingerprintAsync\(pack\)' -or
