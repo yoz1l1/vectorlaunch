@@ -1202,7 +1202,7 @@
                                       ShadowDepth="2" Opacity="0.48" />
                 </Border.Effect>
                 <StackPanel>
-                        <Grid Height="28" Margin="0,0,0,6">
+                        <Grid Height="36" Margin="0,0,0,10">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*" />
                                 <ColumnDefinition Width="Auto" />
@@ -1212,7 +1212,7 @@
                                        VerticalAlignment="Center" />
                             <Button Grid.Column="1" Tag="NoMagnetic"
                                     Style="{StaticResource MagneticIconButtonStyle}"
-                                    Width="30" Height="30" MinWidth="30" MinHeight="30"
+                                    Width="28" Height="28" MinWidth="28" MinHeight="28"
                                     Background="#272727" BorderBrush="#555555"
                                     Click="ToggleDrawingDock_Click" ToolTip="Свернуть палитру">
                                 <TextBlock Text="×" FontFamily="Segoe UI Symbol"
@@ -1223,7 +1223,7 @@
 
                         <Border Background="#1BFFFFFF" BorderBrush="#303030"
                                 BorderThickness="1" CornerRadius="12"
-                                Padding="8,5" Margin="0,0,0,1">
+                                Padding="9,7,17,7" Margin="0,0,0,8">
                             <Grid>
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="*" />
@@ -1235,65 +1235,31 @@
                                            VerticalAlignment="Center" />
                                 <ToggleButton x:Name="DrawingModeToggle"
                                               Grid.Column="1"
-                                              Width="48" Height="28"
+                                              Width="48" Height="26"
                                               IsChecked="False"
                                               Focusable="False"
+                                              Loaded="DrawingModeToggle_Loaded"
                                               Checked="DrawingModeToggle_Checked"
                                               Unchecked="DrawingModeToggle_Unchecked"
                                               ToolTip="Включить или выключить рисование">
                                     <ToggleButton.Template>
                                         <ControlTemplate TargetType="ToggleButton">
-                                            <Grid Width="48" Height="28">
+                                            <Grid Width="48" Height="26">
                                                 <Border x:Name="SwitchTrack"
                                                         Background="#343434"
                                                         BorderBrush="#606060"
                                                         BorderThickness="1"
-                                                        CornerRadius="14" />
+                                                        CornerRadius="13" />
                                                 <Ellipse x:Name="SwitchThumb"
-                                                         Width="20" Height="20"
+                                                         Width="18" Height="18"
                                                          Fill="#F2F2F2"
                                                          HorizontalAlignment="Left"
                                                          Margin="4,0,0,0">
                                                     <Ellipse.RenderTransform>
-                                                        <TranslateTransform x:Name="SwitchThumbTransform" />
+                                                        <TranslateTransform x:Name="SwitchThumbTransform" X="0" />
                                                     </Ellipse.RenderTransform>
                                                 </Ellipse>
                                             </Grid>
-                                            <ControlTemplate.Triggers>
-                                                <Trigger Property="IsChecked" Value="True">
-                                                    <Setter TargetName="SwitchTrack" Property="Background" Value="#E5E5E5" />
-                                                    <Setter TargetName="SwitchTrack" Property="BorderBrush" Value="#FFFFFF" />
-                                                    <Setter TargetName="SwitchThumb" Property="Fill" Value="#171717" />
-                                                    <Trigger.EnterActions>
-                                                        <BeginStoryboard>
-                                                            <Storyboard>
-                                                                <DoubleAnimation Storyboard.TargetName="SwitchThumbTransform"
-                                                                                 Storyboard.TargetProperty="X"
-                                                                                 To="20" Duration="0:0:0.18">
-                                                                    <DoubleAnimation.EasingFunction>
-                                                                        <CubicEase EasingMode="EaseOut" />
-                                                                    </DoubleAnimation.EasingFunction>
-                                                                </DoubleAnimation>
-                                                            </Storyboard>
-                                                        </BeginStoryboard>
-                                                    </Trigger.EnterActions>
-                                                </Trigger>
-                                                <Trigger Property="IsChecked" Value="False">
-                                                    <Trigger.EnterActions>
-                                                        <BeginStoryboard>
-                                                            <Storyboard>
-                                                                <DoubleAnimation Storyboard.TargetName="SwitchThumbTransform"
-                                                                                 Storyboard.TargetProperty="X"
-                                                                                 To="0" Duration="0:0:0.18">
-                                                                    <DoubleAnimation.EasingFunction>
-                                                                        <CubicEase EasingMode="EaseOut" />
-                                                                    </DoubleAnimation.EasingFunction>
-                                                                </DoubleAnimation>
-                                                            </Storyboard>
-                                                        </BeginStoryboard>
-                                                    </Trigger.EnterActions>
-                                                </Trigger>
-                                            </ControlTemplate.Triggers>
                                         </ControlTemplate>
                                     </ToggleButton.Template>
                                 </ToggleButton>
@@ -2842,24 +2808,27 @@
         <Canvas x:Name="CursorGlowCanvas" Panel.ZIndex="30"
                 IsHitTestVisible="False" Opacity="0" ClipToBounds="False"
                 HorizontalAlignment="Stretch" VerticalAlignment="Stretch">
-            <Ellipse x:Name="CursorGlowAura" Width="75" Height="75"
-                     Opacity="0.86" RenderTransformOrigin="0.5,0.5">
+            <Ellipse x:Name="CursorGlowAura" Width="112" Height="112"
+                     Opacity="1" RenderTransformOrigin="0.5,0.5"
+                     IsHitTestVisible="False" SnapsToDevicePixels="False">
                 <Ellipse.Fill>
-                    <RadialGradientBrush>
-                        <GradientStop Color="#20FFFFFF" Offset="0" />
-                        <GradientStop Color="#12FFFFFF" Offset="0.38" />
-                        <GradientStop Color="#06FFFFFF" Offset="0.68" />
-                        <GradientStop Color="#00FFFFFF" Offset="1" />
+                    <RadialGradientBrush RadiusX="0.5" RadiusY="0.5">
+                        <GradientStop Color="#42EAF6FF" Offset="0" />
+                        <GradientStop Color="#2BD9ECFF" Offset="0.22" />
+                        <GradientStop Color="#16C9E7FF" Offset="0.48" />
+                        <GradientStop Color="#06C9E7FF" Offset="0.76" />
+                        <GradientStop Color="#00C9E7FF" Offset="1" />
                     </RadialGradientBrush>
                 </Ellipse.Fill>
                 <Ellipse.RenderTransform>
                     <ScaleTransform x:Name="CursorGlowAuraScale" ScaleX="1" ScaleY="1" />
                 </Ellipse.RenderTransform>
             </Ellipse>
-            <Path x:Name="CursorGlowRibbon" Visibility="Collapsed"
-                  Fill="#55FFFFFF" Stroke="Transparent" StrokeThickness="0"
-                  Opacity="0" IsHitTestVisible="False">
-            </Path>
+            <Path x:Name="CursorGlowRibbon"
+                  Stroke="#70DDF2FF" StrokeThickness="7"
+                  StrokeStartLineCap="Round" StrokeEndLineCap="Round"
+                  StrokeLineJoin="Round" Fill="Transparent"
+                  Opacity="0" IsHitTestVisible="False" />
             <Ellipse x:Name="CursorGlowTrailDot0" Width="22.00" Height="22.00"
                      Style="{StaticResource CursorGlowTrailDotStyle}" Opacity="0" Visibility="Collapsed" />
             <Ellipse x:Name="CursorGlowTrailDot1" Width="21.28" Height="21.28"
@@ -2930,11 +2899,51 @@
                 Style="{StaticResource MagneticIconButtonStyle}"
                 Click="ToggleAiChat_Click"
                 ToolTip="Открыть Vector AI">
-            <Path Width="25" Height="25" Stretch="Uniform"
-                  Stroke="#F5F5F5" StrokeThickness="1.65"
-                  StrokeStartLineCap="Round" StrokeEndLineCap="Round"
-                  StrokeLineJoin="Round" Fill="Transparent"
-                  Data="M12,2.5 V5 M9,2.5 H15 M6,8 C6,6.35 7.35,5 9,5 H15 C16.65,5 18,6.35 18,8 V15 C18,16.65 16.65,18 15,18 H9 C7.35,18 6,16.65 6,15 Z M9,10 H9.1 M14.9,10 H15 M9,14 H15 M3.5,10 V14 M20.5,10 V14" />
+            <Grid Width="30" Height="30">
+                <Rectangle Width="2.4" Height="5" RadiusX="1.2" RadiusY="1.2"
+                           Fill="#A9E8F4" VerticalAlignment="Top"
+                           HorizontalAlignment="Center" Margin="0,0,0,0" />
+                <Ellipse Width="6" Height="6" Fill="#63D7EA"
+                         Stroke="#D5FBFF" StrokeThickness="0.8"
+                         VerticalAlignment="Top" HorizontalAlignment="Center"
+                         Margin="0,0,0,0" />
+                <Border Width="25" Height="21" Margin="0,7,0,0"
+                        CornerRadius="8" Background="#E7EDF0"
+                        BorderBrush="#AFC2CB" BorderThickness="1"
+                        VerticalAlignment="Top">
+                    <Grid Margin="4,4,4,3">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="*" />
+                            <RowDefinition Height="4" />
+                        </Grid.RowDefinitions>
+                        <Grid Grid.Row="0">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <Ellipse Width="4.3" Height="5.2" Fill="#20333D"
+                                     HorizontalAlignment="Center" VerticalAlignment="Center" />
+                            <Ellipse Grid.Column="1" Width="4.3" Height="5.2" Fill="#20333D"
+                                     HorizontalAlignment="Center" VerticalAlignment="Center" />
+                            <Ellipse Width="1.7" Height="1.7" Fill="#8AF1FF"
+                                     HorizontalAlignment="Center" VerticalAlignment="Center"
+                                     Margin="0,0,0,1" />
+                            <Ellipse Grid.Column="1" Width="1.7" Height="1.7" Fill="#8AF1FF"
+                                     HorizontalAlignment="Center" VerticalAlignment="Center"
+                                     Margin="0,0,0,1" />
+                        </Grid>
+                        <Border Grid.Row="1" Width="8" Height="2.2"
+                                Background="#477A88" CornerRadius="1.1"
+                                HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    </Grid>
+                </Border>
+                <Border Width="3.5" Height="8" CornerRadius="2"
+                        Background="#B9D2DA" HorizontalAlignment="Left"
+                        VerticalAlignment="Center" Margin="0,5,0,0" />
+                <Border Width="3.5" Height="8" CornerRadius="2"
+                        Background="#B9D2DA" HorizontalAlignment="Right"
+                        VerticalAlignment="Center" Margin="0,5,0,0" />
+            </Grid>
         </Button>
 
         <Border x:Name="AiChatPanel"
@@ -2942,6 +2951,7 @@
                 Width="410" MinHeight="390" MaxHeight="540"
                 Margin="22,84,0,202"
                 HorizontalAlignment="Left" VerticalAlignment="Stretch"
+                FontFamily="Segoe UI" FontSize="10"
                 Background="#EF171717"
                 BorderBrush="#5EFFFFFF" BorderThickness="1"
                 CornerRadius="22" Padding="14"
@@ -2994,16 +3004,16 @@
                                   Data="M11,2 V4.5 M8.5,2 H13.5 M5.5,7 C5.5,5.6 6.6,4.5 8,4.5 H14 C15.4,4.5 16.5,5.6 16.5,7 V14 C16.5,15.4 15.4,16.5 14,16.5 H8 C6.6,16.5 5.5,15.4 5.5,14 Z M8.5,9 H8.6 M13.4,9 H13.5 M8.5,13 H13.5" />
                         </Border>
                         <StackPanel VerticalAlignment="Center">
-                            <TextBlock Text="VECTOR AI" FontSize="13" FontWeight="SemiBold"
+                            <TextBlock Text="VECTOR AI" FontSize="11.5" FontWeight="SemiBold"
                                        Foreground="#F3F3F3" />
-                            <TextBlock Text="Локальный помощник" FontSize="10"
+                            <TextBlock Text="Локальный помощник" FontSize="8.5"
                                        Foreground="#999999" Margin="0,3,0,0" />
                         </StackPanel>
                     </StackPanel>
                     <Button x:Name="AiChatAnalyzeLogButton" Grid.Column="1"
                             Content="Разобрать лог" Tag="NoMagnetic"
                             Style="{StaticResource DrawerSecondaryButtonStyle}"
-                            MinHeight="34" Padding="10,4" Margin="0,0,8,0"
+                            MinHeight="27" Height="27" FontSize="8" Padding="7,2" Margin="0,0,7,0"
                             Click="AnalyzeLog_Click" ToolTip="Выбрать latest.log или crash-report" />
                     <Button Grid.Column="2" Content="×" Tag="NoMagnetic"
                             Style="{StaticResource MagneticIconButtonStyle}"
@@ -3023,18 +3033,21 @@
                                  Fill="#858585" Margin="1,0,7,0" />
                         <TextBlock x:Name="AiChatStatusText"
                                    Text="Проверяю локальную модель…"
-                                   FontSize="9.5" Foreground="#B8B8B8"
+                                   FontSize="8" Foreground="#B8B8B8"
+                                   MaxWidth="166" TextTrimming="CharacterEllipsis"
                                    VerticalAlignment="Center" />
                     </StackPanel>
                     <Button x:Name="AiChatOllamaButton" Grid.Column="1"
                             Content="Ollama" Tag="NoMagnetic"
                             Style="{StaticResource DrawerSecondaryButtonStyle}"
-                            MinHeight="30" Padding="8,3" Margin="0,0,6,0"
+                            Width="60" MinHeight="26" Height="26" FontSize="8"
+                            Padding="6,2" Margin="0,0,5,0"
                             Click="OpenOllamaDownload_Click" />
                     <Button x:Name="AiChatInstallButton" Grid.Column="2"
                             Content="Скачать Qwen" Tag="NoMagnetic"
                             Style="{StaticResource DrawerSecondaryButtonStyle}"
-                            MinHeight="30" Padding="8,3"
+                            Width="82" MinHeight="26" Height="26" FontSize="8"
+                            Padding="6,2"
                             Click="InstallQwen_Click" />
                 </Grid>
 
@@ -3051,10 +3064,10 @@
                                 <Border Style="{StaticResource AiChatBubbleStyle}"
                                         MaxWidth="330" Padding="10" Margin="0,0,0,9">
                                     <StackPanel>
-                                        <TextBlock Text="{Binding Author}" FontSize="9"
+                                        <TextBlock Text="{Binding Author}" FontSize="8"
                                                    FontWeight="SemiBold" Foreground="#AFAFAF"
                                                    Margin="0,0,0,5" />
-                                        <TextBlock Text="{Binding Content}" FontSize="11.5"
+                                        <TextBlock Text="{Binding Content}" FontSize="10.5"
                                                    Foreground="#EEEEEE" TextWrapping="Wrap" />
                                     </StackPanel>
                                 </Border>
@@ -3074,19 +3087,27 @@
                         <TextBox x:Name="AiChatInputBox"
                                  Background="Transparent" BorderThickness="0"
                                  Foreground="#F4F4F4" CaretBrush="White"
-                                 FontFamily="Segoe UI" FontSize="12"
-                                 Padding="3,5" Height="54"
+                                 FontFamily="Segoe UI" FontSize="10.5"
+                                 Padding="3,4" Height="50"
                                  AcceptsReturn="True" TextWrapping="Wrap"
                                  VerticalScrollBarVisibility="Auto"
                                  ToolTip="Напиши сообщение. Enter — отправить, Shift+Enter — новая строка."
                                  KeyDown="AiChatInput_KeyDown" />
                     </Border>
                     <Button x:Name="AiChatSendButton" Grid.Column="1"
-                            Content="➤" Tag="NoMagnetic"
+                            Tag="NoMagnetic"
                             Style="{StaticResource DrawerPrimaryButtonStyle}"
-                            Width="44" Height="44" MinWidth="44" MinHeight="44"
+                            Width="46" Height="46" MinWidth="46" MinHeight="46"
+                            Padding="0"
+                            HorizontalContentAlignment="Center"
+                            VerticalContentAlignment="Center"
                             VerticalAlignment="Bottom"
-                            Click="AiChatSend_Click" ToolTip="Отправить сообщение" />
+                            Click="AiChatSend_Click" ToolTip="Отправить сообщение">
+                        <Path Width="23" Height="23" Stretch="Uniform"
+                              Data="M2,2 L22,12 L2,22 L6,12 Z"
+                              Fill="#171717" HorizontalAlignment="Center"
+                              VerticalAlignment="Center" />
+                    </Button>
                 </Grid>
             </Grid>
         </Border>
