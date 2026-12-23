@@ -2951,7 +2951,6 @@
                 Width="410" MinHeight="390" MaxHeight="540"
                 Margin="22,84,0,202"
                 HorizontalAlignment="Left" VerticalAlignment="Stretch"
-                FontFamily="Segoe UI" FontSize="10"
                 Background="#EF171717"
                 BorderBrush="#5EFFFFFF" BorderThickness="1"
                 CornerRadius="22" Padding="14"
@@ -2979,7 +2978,7 @@
                     </Style.Triggers>
                 </Style>
             </Border.Resources>
-            <Grid>
+            <Grid TextElement.FontFamily="Segoe UI" TextElement.FontSize="10">
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto" />
                     <RowDefinition Height="Auto" />
