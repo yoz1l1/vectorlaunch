@@ -35,6 +35,7 @@ public sealed class LocalModpackService
     };
 
     private sealed record GoogleDriveEntry(string Id, string Name, bool IsFolder, string ResourceKey);
+    private sealed record GoogleDriveDownloadResult(string FileName, long Bytes);
 
     private sealed class GoogleDriveDownloadState
     {
@@ -1013,12 +1014,13 @@ public sealed class LocalModpackService
             }
 
             var archivePath = Path.Combine(temporaryRoot, "google-drive-pack.zip");
-            var remoteFileName = await DownloadGoogleDriveFileAsync(
+            var remoteFile = await DownloadGoogleDriveFileAsync(
                 itemId,
                 resourceKey,
                 archivePath,
                 maximumBytes: 2L * 1024L * 1024L * 1024L,
                 cancellationToken);
+            var remoteFileName = remoteFile.FileName;
 
             var extension = Path.GetExtension(remoteFileName);
             if (!string.Equals(extension, ".zip", StringComparison.OrdinalIgnoreCase) &&
@@ -1154,14 +1156,14 @@ public sealed class LocalModpackService
                 continue;
             }
 
-            var downloadedBytes = await DownloadGoogleDriveFileAsync(
+            var downloadedFile = await DownloadGoogleDriveFileAsync(
                 entry.Id,
                 entry.ResourceKey.Length > 0 ? entry.ResourceKey : resourceKey,
                 destinationPath,
                 maximumSingleFileBytes,
                 cancellationToken);
 
-            state.TotalBytes = checked(state.TotalBytes + downloadedBytes);
+            state.TotalBytes = checked(state.TotalBytes + downloadedFile.Bytes);
             if (state.TotalBytes > maximumTotalBytes)
                 throw new InvalidDataException("Общий размер файлов в папке Google Drive превышает 2 ГБ.");
         }
@@ -1271,7 +1273,7 @@ public sealed class LocalModpackService
         return (folderName, entries);
     }
 
-    private static async Task<string> DownloadGoogleDriveFileAsync(
+    private static async Task<GoogleDriveDownloadResult> DownloadGoogleDriveFileAsync(
         string fileId,
         string resourceKey,
         string destinationPath,
@@ -1360,7 +1362,9 @@ public sealed class LocalModpackService
                 ?? "Google Drive сборка.zip";
             remoteName = WebUtility.UrlDecode(remoteName.Trim('"'));
             remoteName = Path.GetFileName(remoteName);
-            return string.IsNullOrWhiteSpace(remoteName) ? "Google Drive сборка.zip" : remoteName;
+            return new GoogleDriveDownloadResult(
+                string.IsNullOrWhiteSpace(remoteName) ? "Google Drive сборка.zip" : remoteName,
+                totalBytes);
         }
         catch
         {
