@@ -28,29 +28,105 @@ public sealed class LocalModpackService
         if (!Directory.Exists(_rootDirectory))
             return [];
 
-        var packs = new List<LocalModpack>();
-        foreach (var metadataFile in Directory.EnumerateFiles(_rootDirectory, "modpack.json", SearchOption.AllDirectories))
+        // Every Vector pack stores its metadata one level below the library root.
+        // Recursive traversal can enter user-added nested folders, junctions or large extracted archives.
+        string[] packDirectories;
+        try
+        {
+            packDirectories = Directory.GetDirectories(_rootDirectory, "*", SearchOption.TopDirectoryOnly);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return [];
+        }
+
+        var packs = new List<LocalModpack>(packDirectories.Length);
+        foreach (var packDirectory in packDirectories)
         {
             cancellationToken.ThrowIfCancellationRequested();
+            var metadataFile = Path.Combine(packDirectory, "modpack.json");
+            if (!File.Exists(metadataFile))
+                continue;
+
             try
             {
-                await using var stream = File.OpenRead(metadataFile);
-                var pack = await JsonSerializer.DeserializeAsync<LocalModpack>(stream, JsonOptions, cancellationToken);
-                if (pack is not null && File.Exists(pack.ArchivePath))
-                {
-                    if (string.IsNullOrWhiteSpace(pack.CreatedByNicknameSnapshot))
-                        pack.CreatedByNicknameSnapshot = "Не указан";
-                    if (pack.UpdatedAtUtc == default)
-                        pack.UpdatedAtUtc = pack.CreatedAtUtc;
-                    packs.Add(pack);
-                }
+                await using var stream = new FileStream(
+                    metadataFile,
+                    FileMode.Open,
+                    FileAccess.Read,
+                    FileShare.ReadWrite | FileShare.Delete,
+                    bufferSize: 4096,
+                    useAsync: true);
+
+                var pack = await JsonSerializer.DeserializeAsync<LocalModpack>(
+                    stream, JsonOptions, cancellationToken);
+                if (pack is null)
+                    continue;
+
+                var archivePath = GetValidatedArchivePath(packDirectory, pack.ArchivePath);
+                if (archivePath is null || !File.Exists(archivePath))
+                    continue;
+
+                pack.ArchivePath = archivePath;
+                pack.Name = string.IsNullOrWhiteSpace(pack.Name)
+                    ? Path.GetFileName(packDirectory)
+                    : pack.Name.Trim();
+                pack.Description ??= string.Empty;
+                if (string.IsNullOrWhiteSpace(pack.CreatedByNicknameSnapshot))
+                    pack.CreatedByNicknameSnapshot = "Не указан";
+                if (pack.UpdatedAtUtc == default)
+                    pack.UpdatedAtUtc = pack.CreatedAtUtc;
+
+                packs.Add(pack);
             }
-            catch (JsonException) { }
-            catch (IOException) { }
-            catch (UnauthorizedAccessException) { }
+            catch (OperationCanceledException)
+            {
+                throw;
+            }
+            catch (JsonException)
+            {
+                // A damaged metadata file must not prevent the rest of the library from loading.
+            }
+            catch (IOException)
+            {
+                // Skip a pack while its metadata or archive is being replaced.
+            }
+            catch (UnauthorizedAccessException)
+            {
+                // One inaccessible pack directory must not break the full collection.
+            }
+            catch (ArgumentException)
+            {
+                // Ignore invalid or empty paths stored in old metadata.
+            }
+            catch (NotSupportedException)
+            {
+                // Ignore unsupported path syntax in stale metadata.
+            }
         }
 
         return packs.OrderByDescending(pack => pack.CreatedAtUtc).ToArray();
+    }
+
+    private static string? GetValidatedArchivePath(string packDirectory, string archivePath)
+    {
+        if (string.IsNullOrWhiteSpace(archivePath))
+            return null;
+
+        try
+        {
+            var directory = Path.GetFullPath(packDirectory)
+                .TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar)
+                + Path.DirectorySeparatorChar;
+            var candidate = Path.GetFullPath(archivePath);
+            return candidate.StartsWith(directory, StringComparison.OrdinalIgnoreCase)
+                ? candidate
+                : null;
+        }
+        catch (Exception ex) when (ex is ArgumentException or IOException or NotSupportedException)
+        {
+            return null;
+        }
     }
 
 
