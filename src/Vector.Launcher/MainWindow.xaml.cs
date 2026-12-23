@@ -102,7 +102,6 @@ public partial class MainWindow : Window
     private double _drawerSourcePresenterOpacity = 1;
     private bool _drawerMorphRenderingSubscribed;
     private bool _drawerMorphClosing;
-    private bool _drawerMorphBlendStarted;
     private TimeSpan _drawerMorphStartTime;
     private TimeSpan _drawerMorphDuration;
     private Point _drawerSourceCenter;
@@ -117,7 +116,6 @@ public partial class MainWindow : Window
     private Point _drawerMorphToCenter;
     private Size _drawerMorphFromSize;
     private Size _drawerMorphToSize;
-    private double _drawerLiquidRotation;
     private double _drawerMorphFromRotation;
     private double _drawerMorphToRotation;
     private TimeSpan _lastRenderingTime;
@@ -129,13 +127,11 @@ public partial class MainWindow : Window
     private bool _wallpaperPreviewPending;
     private bool _wallpaperPreviewFullQualityPending;
     private bool _isSyncingVersionSelection;
-    private bool _isSyncingLoaderSelection;
     private bool _isShuttingDown;
     private long _cursorLastMoveTimestamp;
     private SoundPlayer? _shutdownSoundPlayer;
     private MemoryStream? _shutdownSoundStream;
     private bool _cursorGlowNeedsRendering;
-    private bool _cursorGlowInitialized;
     private const int CursorTrailHistoryCapacity = 72;
     private const int CursorTrailVisualSegmentCount = 16;
     private const double DrawerDropMorphPhase = 0.26d;
@@ -2277,7 +2273,6 @@ public partial class MainWindow : Window
             CompositionTarget.Rendering -= DrawerLiquidMorph_Rendering;
 
         _drawerMorphClosing = closing;
-        _drawerMorphBlendStarted = false;
         _drawerMorphStartTime = TimeSpan.Zero;
         _drawerMorphDuration = duration;
         _drawerMorphFromCenter = fromCenter;
@@ -2572,7 +2567,6 @@ public partial class MainWindow : Window
     private void Loader_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
         if (_isApplyingSettings ||
-            _isSyncingLoaderSelection ||
             !ReferenceEquals(sender, MainLoaderCombo))
         {
             return;
@@ -5520,7 +5514,6 @@ public partial class MainWindow : Window
         {
             ClearCursorTrailHistory();
             _cursorGlowHasLastPosition = false;
-            _cursorGlowInitialized = true;
             _cursorGlowNeedsRendering = false;
             CursorGlowCanvas.Opacity = 1d;
             return;
@@ -5535,7 +5528,6 @@ public partial class MainWindow : Window
         {
             ClearCursorTrailHistory();
             _cursorGlowHasLastPosition = false;
-            _cursorGlowInitialized = true;
             _cursorGlowNeedsRendering = false;
             CursorGlowCanvas.Opacity = 1d;
             return;
@@ -5558,7 +5550,6 @@ public partial class MainWindow : Window
 
         _cursorGlowLastPosition = position;
         _cursorGlowHasLastPosition = true;
-        _cursorGlowInitialized = true;
         CursorGlowCanvas.Opacity = 1d;
 
         RebuildCursorTrailVisuals();
@@ -5719,7 +5710,6 @@ public partial class MainWindow : Window
         _cursorGlowEnabled = enabled;
         _cursorLastMoveTimestamp = 0;
         CursorGlowCanvas.Visibility = enabled ? Visibility.Visible : Visibility.Collapsed;
-        _cursorGlowInitialized = false;
         _cursorGlowHasLastPosition = false;
         _cursorGlowNeedsRendering = false;
         CursorGlowCanvas.Opacity = enabled ? 1d : 0d;
