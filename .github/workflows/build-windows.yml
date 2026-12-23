@@ -126,6 +126,24 @@ jobs:
               $xaml -notmatch 'Text="＋"') {
             throw "The launcher must use themed scrollbars, a virtualized profile picker and a plus create action."
           }
+          if ($xaml -notmatch '<Grid x:Name="InstanceCreationOverlay"' -or
+              $xaml -notmatch 'x:Name="InstancePackComboBox"' -or
+              $xaml -notmatch 'x:Name="InstanceVersionComboBox"' -or
+              $xaml -notmatch 'x:Name="InstanceLoaderComboBox"' -or
+              $xaml -match 'HOME MASCOT') {
+            throw "Instance creation must be embedded in the launcher with a pack selector and no central mascot."
+          }
+          if ($window -match 'new InstanceCreationDialog' -or
+              $window -notmatch 'ApplySelectedBuildToInstanceForm' -or
+              $window -notmatch 'RefreshInstanceVersionChoices' -or
+              $window -notmatch 'GetWorkspaceFingerprint\(pack\)') {
+            throw "The inline creator must synchronize build metadata and the game launch must detect workspace edits."
+          }
+          if ($service -notmatch 'vectorlaunch\.modpack\.json' -or
+              $service -notmatch 'Directory\.Delete\(managedDirectory, recursive: true\)' -or
+              $service -notmatch 'TryReadArchiveMetadata') {
+            throw "Build exports must carry version/loader metadata and replace outdated managed mod folders."
+          }
 
       - name: Restore
         run: dotnet restore src/Vector.Launcher/Vector.Launcher.csproj
