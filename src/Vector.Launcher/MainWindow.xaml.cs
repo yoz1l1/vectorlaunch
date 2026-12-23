@@ -5826,17 +5826,24 @@ public partial class MainWindow : Window
                     await _modpackService.RebuildArchiveAsync(pack);
                 }
 
-                if (profile.AppliedModpackUpdatedAtUtc < pack.UpdatedAtUtc)
+                var archiveFingerprint = await _modpackService.GetArchiveFingerprintAsync(pack);
+                if (!string.Equals(
+                    profile.AppliedModpackFingerprint,
+                    archiveFingerprint,
+                    StringComparison.Ordinal))
                 {
-                    SetGameLaunchProgress($"Устанавливаю содержимое «{pack.Name}» в отдельную папку профиля…", null);
+                    SetGameLaunchProgress(
+                        $"Устанавливаю моды и файлы сборки «{pack.Name}» в игровой профиль…",
+                        null);
                     var extractedCount = await _modpackService.ApplyArchiveToGameDirectoryAsync(
                         pack,
                         profile.GameDirectory);
                     profile.AppliedModpackUpdatedAtUtc = pack.UpdatedAtUtc;
+                    profile.AppliedModpackFingerprint = archiveFingerprint;
                     SetGameLaunchProgress(
                         extractedCount > 0
                             ? $"Файлы сборки установлены: {extractedCount}. Готовлю запуск…"
-                            : "В архиве пока нет файлов для копирования. Профиль готов к запуску.",
+                            : "В сборке пока нет файлов для копирования. Профиль готов к запуску.",
                         100d);
                 }
             }
