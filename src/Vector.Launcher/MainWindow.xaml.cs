@@ -91,6 +91,7 @@ public partial class MainWindow : Window
     private bool _isInstallingProfile;
     private bool _isLaunchingGame;
     private Process? _activeGameProcess;
+    private bool _isLauncherHiddenForGame;
     private bool _renderSubscribed;
     private string _activeDrawerPage = "Profile";
     private string _topNavigationActivePage = string.Empty;
@@ -839,8 +840,7 @@ public partial class MainWindow : Window
         CommunityModpackDetailPanel.Visibility = Visibility.Collapsed;
         CommunityCatalogListPanel.Visibility = Visibility.Visible;
 
-        BuildsContentScrollViewer.UpdateLayout();
-        QueueSmoothScrollTo(BuildsContentScrollViewer, 0d);
+        BuildsContentScrollViewer.ScrollToTop();
         AnimateBuildSection(showCatalog ? CommunityCatalogPanel : MyModpacksPanel,
             offset: 10d, durationMs: 220);
 
@@ -882,9 +882,22 @@ public partial class MainWindow : Window
 
     private void ShowMyModpacks_Click(object sender, RoutedEventArgs e)
     {
-        SetModpackLibraryTab(showCatalog: false);
-        CommunityCatalogSearchBox.Text = string.Empty;
-        RefreshVisibleModpacks();
+        try
+        {
+            SetModpackLibraryTab(showCatalog: false);
+
+            // Clearing the shared search box refreshes the local list through TextChanged.
+            // Avoid doing the same collection rebuild a second time.
+            if (string.IsNullOrEmpty(CommunityCatalogSearchBox.Text))
+                RefreshVisibleModpacks();
+            else
+                CommunityCatalogSearchBox.Clear();
+        }
+        catch (Exception ex)
+        {
+            StartupLog.Write("Не удалось открыть список моих сборок.", ex);
+            SetStatus("Не удалось открыть мои сборки: " + ex.Message);
+        }
     }
 
     private void ModpackSearchBox_TextChanged(object sender, TextChangedEventArgs e)
@@ -5424,33 +5437,7 @@ public partial class MainWindow : Window
 
             gameProcess.EnableRaisingEvents = true;
             _activeGameProcess = gameProcess;
-            gameProcess.Exited += (_, _) =>
-            {
-                int? exitCode = null;
-                try
-                {
-                    exitCode = gameProcess.ExitCode;
-                }
-                catch (InvalidOperationException)
-                {
-                    // The launcher is already closing or the process handle is unavailable.
-                }
-
-                _ = Dispatcher.BeginInvoke(new Action(() =>
-                {
-                    if (ReferenceEquals(_activeGameProcess, gameProcess))
-                        _activeGameProcess = null;
-
-                    if (!_isShuttingDown)
-                        SetGameLaunchProgress(
-                            exitCode.HasValue
-                                ? $"Minecraft закрыта · код {exitCode.Value}."
-                                : "Minecraft закрыта.",
-                            100d);
-
-                    gameProcess.Dispose();
-                }));
-            };
+            gameProcess.Exited += (_, _) => HandleGameProcessExited(gameProcess);
 
             if (!gameProcess.Start())
             {
@@ -5458,6 +5445,9 @@ public partial class MainWindow : Window
                 gameProcess.Dispose();
                 throw new InvalidOperationException("Windows не смогла запустить игровой процесс Minecraft.");
             }
+
+            _isLauncherHiddenForGame = true;
+            Hide();
 
             SetGameLaunchProgress(
                 $"Minecraft {version.Id} · {loader} запущена. Можно играть без интернета.",
@@ -5479,6 +5469,55 @@ public partial class MainWindow : Window
             _isLaunchingGame = false;
             PlayButton.IsEnabled = true;
         }
+    }
+
+    private void HandleGameProcessExited(Process gameProcess)
+    {
+        int? exitCode = null;
+        try
+        {
+            exitCode = gameProcess.ExitCode;
+        }
+        catch (InvalidOperationException)
+        {
+            // The process may already be detached while Windows is shutting down.
+        }
+        catch (System.ComponentModel.Win32Exception)
+        {
+            // Exit information is optional; the launcher still needs to be restored.
+        }
+
+        if (Dispatcher.HasShutdownStarted)
+        {
+            gameProcess.Dispose();
+            return;
+        }
+
+        _ = Dispatcher.BeginInvoke(new Action(() =>
+        {
+            if (ReferenceEquals(_activeGameProcess, gameProcess))
+                _activeGameProcess = null;
+
+            gameProcess.Dispose();
+
+            if (_isShuttingDown)
+                return;
+
+            SetGameLaunchProgress(
+                exitCode.HasValue
+                    ? $"Minecraft закрыта · код {exitCode.Value}."
+                    : "Minecraft закрыта.",
+                100d);
+
+            if (_isLauncherHiddenForGame)
+            {
+                _isLauncherHiddenForGame = false;
+                Show();
+                WindowState = WindowState.Normal;
+                Activate();
+                Focus();
+            }
+        }));
     }
 
     private void SetGameLaunchProgress(string message, double? percentage)
