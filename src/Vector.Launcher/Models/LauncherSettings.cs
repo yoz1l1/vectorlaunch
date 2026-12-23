@@ -19,6 +19,9 @@ public sealed class LauncherSettings
     [JsonPropertyName("selectedModpackId")]
     public string SelectedModpackId { get; set; } = string.Empty;
 
+    [JsonPropertyName("selectedProfileId")]
+    public string SelectedProfileId { get; set; } = string.Empty;
+
     [JsonPropertyName("gameWidth")]
     public int GameWidth { get; set; } = 1280;
 
