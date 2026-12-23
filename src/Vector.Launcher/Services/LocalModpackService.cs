@@ -1388,12 +1388,12 @@ public sealed class LocalModpackService
             var buffer = new byte[81920];
             long totalBytes = 0;
             long lastReportedBytes = 0;
-            var contentLength = finalResponse.Content.Headers.ContentLength;
+            var downloadContentLength = finalResponse.Content.Headers.ContentLength;
             var fileLabel = string.IsNullOrWhiteSpace(displayName)
                 ? Path.GetFileName(destinationPath)
                 : displayName;
             progress?.Report(new GoogleDriveImportProgress(
-                "Скачиваю файл", fileLabel, 0, contentLength,
+                "Скачиваю файл", fileLabel, 0, downloadContentLength,
                 state?.TotalBytes ?? 0, state?.CompletedFiles ?? 0, IsFolder: state is not null));
             while (true)
             {
@@ -1409,7 +1409,7 @@ public sealed class LocalModpackService
                 if (progress is not null && totalBytes - lastReportedBytes >= 1024L * 1024L)
                 {
                     progress.Report(new GoogleDriveImportProgress(
-                        "Скачиваю файл", fileLabel, totalBytes, contentLength,
+                        "Скачиваю файл", fileLabel, totalBytes, downloadContentLength,
                         checked((state?.TotalBytes ?? 0) + totalBytes),
                         (state?.CompletedFiles ?? 0) + 1,
                         IsFolder: state is not null));
@@ -1422,7 +1422,7 @@ public sealed class LocalModpackService
                 throw new InvalidDataException("Google Drive вернул пустой файл.");
 
             progress?.Report(new GoogleDriveImportProgress(
-                "Файл скачан", fileLabel, totalBytes, contentLength,
+                "Файл скачан", fileLabel, totalBytes, downloadContentLength,
                 checked((state?.TotalBytes ?? 0) + totalBytes),
                 (state?.CompletedFiles ?? 0) + 1,
                 IsFolder: state is not null));
