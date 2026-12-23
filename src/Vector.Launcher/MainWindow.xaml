@@ -775,6 +775,49 @@
                 </Setter.Value>
             </Setter>
         </Style>
+        <Style x:Key="InstanceComboBoxItemStyle" TargetType="ComboBoxItem">
+            <Setter Property="Foreground" Value="#F4F4F4" />
+            <Setter Property="Background" Value="#202020" />
+            <Setter Property="Padding" Value="11,8" />
+            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ComboBoxItem">
+                        <Border x:Name="ItemSurface"
+                                Background="{TemplateBinding Background}"
+                                CornerRadius="5"
+                                Padding="{TemplateBinding Padding}">
+                            <ContentPresenter VerticalAlignment="Center"
+                                              HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsHighlighted" Value="True">
+                                <Setter TargetName="ItemSurface" Property="Background" Value="#3A3A3A" />
+                            </Trigger>
+                            <Trigger Property="IsSelected" Value="True">
+                                <Setter TargetName="ItemSurface" Property="Background" Value="#454545" />
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter Property="Foreground" Value="#777777" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="InstanceComboBoxStyle" TargetType="ComboBox"
+               BasedOn="{StaticResource DarkComboBoxStyle}">
+            <Setter Property="Foreground" Value="#F4F4F4" />
+            <Setter Property="Background" Value="#202020" />
+            <Setter Property="BorderBrush" Value="#555555" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="Padding" Value="11,8" />
+            <Setter Property="Height" Value="42" />
+            <Setter Property="FontSize" Value="11" />
+            <Setter Property="ItemContainerStyle" Value="{StaticResource InstanceComboBoxItemStyle}" />
+        </Style>
+
     </Window.Resources>
 
     <Border x:Name="WindowSurface" Background="#080808"
@@ -906,91 +949,6 @@
                                    TextAlignment="Center" />
                     </Button>
                 </StackPanel>
-            </Grid>
-
-            <!-- HOME MASCOT -->
-            <Grid Grid.Row="1"
-                  HorizontalAlignment="Center"
-                  VerticalAlignment="Center"
-                  IsHitTestVisible="False"
-                  Opacity="0.62">
-                <Grid Width="154" Height="190">
-                    <Ellipse Width="8" Height="8"
-                             Stroke="#E5E5E5" StrokeThickness="1.3"
-                             HorizontalAlignment="Center"
-                             VerticalAlignment="Top" />
-                    <Border Width="2" Height="15"
-                            Background="#BEBEBE"
-                            HorizontalAlignment="Center"
-                            VerticalAlignment="Top"
-                            Margin="0,7,0,0" />
-                    <Border Width="112" Height="82"
-                            Background="#1B171717"
-                            BorderBrush="#C8C8C8"
-                            BorderThickness="1.3"
-                            CornerRadius="27"
-                            HorizontalAlignment="Center"
-                            VerticalAlignment="Top"
-                            Margin="0,21,0,0">
-                        <Grid>
-                            <StackPanel Orientation="Horizontal"
-                                        HorizontalAlignment="Center"
-                                        VerticalAlignment="Center"
-                                        Margin="0,-7,0,0">
-                                <Ellipse Width="10" Height="10"
-                                         Fill="#E8E8E8" Margin="0,0,21,0" />
-                                <Ellipse Width="10" Height="10" Fill="#E8E8E8" />
-                            </StackPanel>
-                            <Border Width="27" Height="2"
-                                    Background="#AFAFAF"
-                                    CornerRadius="1"
-                                    HorizontalAlignment="Center"
-                                    VerticalAlignment="Bottom"
-                                    Margin="0,0,0,15" />
-                        </Grid>
-                    </Border>
-                    <Border Width="3" Height="13"
-                            Background="#AFAFAF"
-                            HorizontalAlignment="Center"
-                            VerticalAlignment="Top"
-                            Margin="0,101,0,0" />
-                    <Border Width="94" Height="57"
-                            Background="#1A171717"
-                            BorderBrush="#C8C8C8"
-                            BorderThickness="1.3"
-                            CornerRadius="19"
-                            HorizontalAlignment="Center"
-                            VerticalAlignment="Bottom"
-                            Margin="0,0,0,18">
-                        <StackPanel Orientation="Horizontal"
-                                    HorizontalAlignment="Center"
-                                    VerticalAlignment="Center">
-                            <Border Width="11" Height="11"
-                                    CornerRadius="5.5"
-                                    Background="Transparent"
-                                    BorderBrush="#E0E0E0"
-                                    BorderThickness="1.2"
-                                    Margin="0,0,13,0" />
-                            <Border Width="11" Height="11"
-                                    CornerRadius="5.5"
-                                    Background="Transparent"
-                                    BorderBrush="#E0E0E0"
-                                    BorderThickness="1.2" />
-                        </StackPanel>
-                    </Border>
-                    <Border Width="25" Height="8"
-                            Background="#AFAFAF"
-                            CornerRadius="3"
-                            HorizontalAlignment="Left"
-                            VerticalAlignment="Bottom"
-                            Margin="45,0,0,5" />
-                    <Border Width="25" Height="8"
-                            Background="#AFAFAF"
-                            CornerRadius="3"
-                            HorizontalAlignment="Right"
-                            VerticalAlignment="Bottom"
-                            Margin="0,0,45,5" />
-                </Grid>
             </Grid>
 
             <!-- MINECRAFT VERSION / LOADER ABOVE PLAY -->
@@ -1132,8 +1090,8 @@
                   Margin="26,0,0,96"
                   Panel.ZIndex="6">
                 <Border x:Name="QuickModpackPickerPanel"
-                        Width="410"
-                        MaxHeight="475"
+                        Width="440"
+                        MaxHeight="505"
                         Visibility="Collapsed"
                         Opacity="0"
                         Background="#F20F0F0F"
@@ -1188,7 +1146,7 @@
                         <ListBox x:Name="QuickModpackList"
                                  Background="Transparent"
                                  BorderThickness="0"
-                                 MaxHeight="325"
+                                 MaxHeight="350"
                                  ScrollViewer.VerticalScrollBarVisibility="Auto"
                                  ScrollViewer.HorizontalScrollBarVisibility="Disabled"
                                  ScrollViewer.CanContentScroll="True"
@@ -1266,6 +1224,143 @@
                                     Click="OpenPacksFromQuickPicker_Click" />
                         </Grid>
                     </StackPanel>
+                </Border>
+            </Grid>
+            <!-- INLINE GAME PROFILE CREATOR -->
+            <Grid x:Name="InstanceCreationOverlay"
+                  Grid.RowSpan="3"
+                  Panel.ZIndex="80"
+                  Background="#99000000"
+                  Visibility="Collapsed"
+                  Opacity="0"
+                  IsHitTestVisible="False">
+                <Border x:Name="InstanceCreationCard"
+                        Width="560"
+                        MaxWidth="560"
+                        MaxHeight="530"
+                        HorizontalAlignment="Center"
+                        VerticalAlignment="Center"
+                        Background="#F2161616"
+                        BorderBrush="#66FFFFFF"
+                        BorderThickness="1"
+                        CornerRadius="23"
+                        Padding="22"
+                        RenderTransformOrigin="0.5,0.5">
+                    <Border.RenderTransform>
+                        <TranslateTransform x:Name="InstanceCreationTransform" Y="12" />
+                    </Border.RenderTransform>
+                    <Border.Effect>
+                        <DropShadowEffect Color="#000000" BlurRadius="28"
+                                          ShadowDepth="4" Opacity="0.55" />
+                    </Border.Effect>
+                    <Grid>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                        </Grid.RowDefinitions>
+
+                        <Grid Grid.Row="0" Margin="0,0,0,9">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <StackPanel>
+                                <TextBlock Text="НОВЫЙ ИГРОВОЙ ПРОФИЛЬ"
+                                           FontSize="10" FontWeight="SemiBold"
+                                           Foreground="#AFAFAF" />
+                                <TextBlock Text="Сборка будет установлена в отдельную папку Minecraft"
+                                           FontSize="9" Foreground="#E8E8E8"
+                                           Margin="0,6,0,0" />
+                            </StackPanel>
+                            <Button Grid.Column="1" Tag="NoMagnetic"
+                                    Style="{StaticResource MagneticIconButtonStyle}"
+                                    Width="32" Height="32" MinWidth="32" MinHeight="32"
+                                    Background="#242424" BorderBrush="#585858"
+                                    Click="CloseInstanceCreation_Click"
+                                    ToolTip="Закрыть создание профиля">
+                                <TextBlock Text="×" FontFamily="Segoe UI Symbol"
+                                           FontSize="15" HorizontalAlignment="Center"
+                                           VerticalAlignment="Center" />
+                            </Button>
+                        </Grid>
+
+                        <Grid Grid.Row="1" Margin="0,5,0,0">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="1.1*" />
+                                <ColumnDefinition Width="0.9*" />
+                            </Grid.ColumnDefinitions>
+                            <StackPanel Grid.Column="0" Margin="0,0,10,0">
+                                <TextBlock Text="СКАЧАННАЯ СБОРКА"
+                                           FontSize="8.5" FontWeight="SemiBold"
+                                           Foreground="#C8C8C8" Margin="2,0,0,7" />
+                                <ComboBox x:Name="InstancePackComboBox"
+                                          Style="{StaticResource InstanceComboBoxStyle}"
+                                          DisplayMemberPath="Name"
+                                          SelectionChanged="InstancePackComboBox_SelectionChanged"
+                                          ToolTip="Выбери сборку из своей библиотеки" />
+                                <TextBlock x:Name="InstancePackDetailsText"
+                                           Text="Выбранная сборка"
+                                           FontSize="8" Foreground="#8F8F8F"
+                                           TextWrapping="Wrap" Margin="3,7,3,0" />
+                            </StackPanel>
+
+                            <StackPanel Grid.Column="1" Margin="10,0,0,0">
+                                <TextBlock Text="ВЕРСИЯ MINECRAFT"
+                                           FontSize="8.5" FontWeight="SemiBold"
+                                           Foreground="#C8C8C8" Margin="2,0,0,7" />
+                                <ComboBox x:Name="InstanceVersionComboBox"
+                                          Style="{StaticResource InstanceComboBoxStyle}"
+                                          DisplayMemberPath="Id"
+                                          SelectedValuePath="Id"
+                                          ToolTip="Версия, указанная в выбранной сборке" />
+                                <TextBlock Text="ЗАГРУЗЧИК МОДОВ"
+                                           FontSize="8.5" FontWeight="SemiBold"
+                                           Foreground="#C8C8C8" Margin="2,12,0,7" />
+                                <ComboBox x:Name="InstanceLoaderComboBox"
+                                          Style="{StaticResource InstanceComboBoxStyle}"
+                                          ToolTip="Загрузчик, указанный в выбранной сборке" />
+                            </StackPanel>
+                        </Grid>
+
+                        <StackPanel Grid.Row="2" Margin="0,16,0,0">
+                            <TextBlock Text="НАЗВАНИЕ ИГРОВОГО ПРОФИЛЯ"
+                                       FontSize="8.5" FontWeight="SemiBold"
+                                       Foreground="#C8C8C8" Margin="2,0,0,7" />
+                            <TextBox x:Name="InstanceNameTextBox"
+                                     Style="{StaticResource DrawerTextBoxStyle}"
+                                     Height="42" MaxLength="48"
+                                     FontSize="11"
+                                     VerticalContentAlignment="Center"
+                                     ToolTip="Название, которое будет видно в списке игровых профилей" />
+                        </StackPanel>
+
+                        <TextBlock x:Name="InstanceCreationStatusText"
+                                   Grid.Row="3"
+                                   FontSize="8.5" Foreground="#D8B77F"
+                                   TextWrapping="Wrap"
+                                   Margin="2,12,2,0"
+                                   Visibility="Collapsed" />
+
+                        <Grid Grid.Row="4" Margin="0,19,0,0">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <Button Grid.Column="0" Content="ОТМЕНА"
+                                    Tag="NoMagnetic"
+                                    Style="{StaticResource DrawerSecondaryButtonStyle}"
+                                    MinHeight="42" Margin="0,0,6,0"
+                                    Click="CloseInstanceCreation_Click" />
+                            <Button Grid.Column="1" Content="СОЗДАТЬ ПРОФИЛЬ"
+                                    Tag="NoMagnetic"
+                                    Style="{StaticResource DrawerSecondaryButtonStyle}"
+                                    MinHeight="42" Margin="6,0,0,0"
+                                    Click="ConfirmInstanceCreation_Click" />
+                        </Grid>
+                    </Grid>
                 </Border>
             </Grid>
             <!-- Persistent paint fills sit under editable ink strokes. -->

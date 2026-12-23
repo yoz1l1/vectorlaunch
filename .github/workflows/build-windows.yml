@@ -126,6 +126,24 @@ jobs:
               $xaml -notmatch 'Text="＋"') {
             throw "The launcher must use themed scrollbars, a virtualized profile picker and a plus create action."
           }
+          if ($xaml -notmatch '<Grid x:Name="InstanceCreationOverlay"' -or
+              $xaml -notmatch 'x:Name="InstancePackComboBox"' -or
+              $xaml -notmatch 'x:Name="InstanceVersionComboBox"' -or
+              $xaml -notmatch 'x:Name="InstanceLoaderComboBox"' -or
+              $xaml -match 'HOME MASCOT') {
+            throw "Instance creation must be embedded in the launcher with a pack selector and no central mascot."
+          }
+          if ($window -match 'new InstanceCreationDialog' -or
+              $window -notmatch 'ApplySelectedBuildToInstanceForm' -or
+              $window -notmatch 'RefreshInstanceVersionChoices' -or
+              $window -notmatch 'GetWorkspaceFingerprint\(pack\)') {
+            throw "The inline creator must synchronize build metadata and the game launch must detect workspace edits."
+          }
+          if ($service -notmatch 'vectorlaunch\.modpack\.json' -or
+              $service -notmatch 'Directory\.Delete\(managedDirectory, recursive: true\)' -or
+              $service -notmatch 'TryReadArchiveMetadata') {
+            throw "Build exports must carry version/loader metadata and replace outdated managed mod folders."
+          }
 
       - name: Restore
         run: dotnet restore src/Vector.Launcher/Vector.Launcher.csproj
@@ -134,12 +152,12 @@ jobs:
         run: dotnet build src/Vector.Launcher/Vector.Launcher.csproj --configuration Release --no-restore
 
       - name: Publish self-contained single-file app
-        run: dotnet publish src/Vector.Launcher/Vector.Launcher.csproj --configuration Release --runtime win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:DebugType=None -p:DebugSymbols=false --output publish/VectorLauncher-1.0.62-win-x64
+        run: dotnet publish src/Vector.Launcher/Vector.Launcher.csproj --configuration Release --runtime win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:DebugType=None -p:DebugSymbols=false --output publish/VectorLauncher-1.0.63-win-x64
 
       - name: Stage exactly one executable
         shell: pwsh
         run: |
-          $publishDir = "publish/VectorLauncher-1.0.62-win-x64"
+          $publishDir = "publish/VectorLauncher-1.0.63-win-x64"
           $exe = Join-Path $publishDir "Vector.Launcher.exe"
           if (!(Test-Path $exe)) {
             Write-Error "Single-file executable was not produced: $exe"
@@ -147,7 +165,7 @@ jobs:
             exit 1
           }
 
-          $stageDir = "artifacts/VectorLauncher-1.0.62-win-x64"
+          $stageDir = "artifacts/VectorLauncher-1.0.63-win-x64"
           New-Item -ItemType Directory -Force $stageDir | Out-Null
           Copy-Item $exe (Join-Path $stageDir "Vector.Launcher.exe") -Force
 
@@ -162,7 +180,7 @@ jobs:
       - name: Upload single EXE
         uses: actions/upload-artifact@v4
         with:
-          name: VectorLauncher-1.0.62-ONE-FILE-win-x64
-          path: artifacts/VectorLauncher-1.0.62-win-x64/Vector.Launcher.exe
+          name: VectorLauncher-1.0.63-ONE-FILE-win-x64
+          path: artifacts/VectorLauncher-1.0.63-win-x64/Vector.Launcher.exe
           if-no-files-found: error
           retention-days: 30
