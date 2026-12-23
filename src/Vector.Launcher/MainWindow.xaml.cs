@@ -3553,7 +3553,10 @@ public partial class MainWindow : Window
         DrawingCanvas.Cursor = enabled ? Cursors.None : Cursors.Arrow;
         DrawingCursorPreview.Visibility = Visibility.Collapsed;
         UpdateDrawingEditingMode();
-        DrawingModeToggle.IsChecked = enabled;
+
+        if (DrawingModeToggle.IsChecked != enabled)
+            DrawingModeToggle.IsChecked = enabled;
+        AnimateDrawingModeToggle(enabled);
 
         if (enabled)
         {
@@ -3563,6 +3566,92 @@ public partial class MainWindow : Window
         {
             SetCursorGlowEnabled(true);
         }
+    }
+
+    private void DrawingModeToggle_Loaded(object sender, RoutedEventArgs e)
+    {
+        AnimateDrawingModeToggle(DrawingModeToggle.IsChecked == true, immediate: true);
+    }
+
+    private void AnimateDrawingModeToggle(bool enabled, bool immediate = false)
+    {
+        DrawingModeToggle.ApplyTemplate();
+        var transform = DrawingModeToggle.Template.FindName(
+            "SwitchThumbTransform", DrawingModeToggle) as TranslateTransform;
+        var track = DrawingModeToggle.Template.FindName(
+            "SwitchTrack", DrawingModeToggle) as Border;
+        var thumb = DrawingModeToggle.Template.FindName(
+            "SwitchThumb", DrawingModeToggle) as Ellipse;
+        if (transform is null || track is null || thumb is null)
+            return;
+
+        var targetX = enabled ? 22d : 0d;
+        var startX = transform.X;
+        transform.BeginAnimation(TranslateTransform.XProperty, null);
+        transform.X = startX;
+        if (immediate)
+        {
+            transform.X = targetX;
+        }
+        else
+        {
+            var slide = new DoubleAnimation(
+                startX,
+                targetX,
+                TimeSpan.FromMilliseconds(190d))
+            {
+                EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut },
+                FillBehavior = FillBehavior.Stop
+            };
+            slide.Completed += (_, _) => transform.X = targetX;
+            transform.BeginAnimation(
+                TranslateTransform.XProperty,
+                slide,
+                HandoffBehavior.SnapshotAndReplace);
+        }
+
+        AnimateToggleBrush(track, Border.BackgroundProperty,
+            enabled ? Color.FromRgb(225, 235, 239) : Color.FromRgb(52, 52, 52), immediate);
+        AnimateToggleBrush(track, Border.BorderBrushProperty,
+            enabled ? Color.FromRgb(245, 250, 252) : Color.FromRgb(96, 96, 96), immediate);
+        AnimateToggleBrush(thumb, System.Windows.Shapes.Shape.FillProperty,
+            enabled ? Color.FromRgb(27, 44, 52) : Color.FromRgb(242, 242, 242), immediate);
+    }
+
+    private static void AnimateToggleBrush(
+        DependencyObject target,
+        DependencyProperty property,
+        Color targetColor,
+        bool immediate)
+    {
+        if (target.GetValue(property) is not SolidColorBrush current)
+            return;
+
+        var brush = current.IsFrozen ? current.CloneCurrentValue() : current;
+        if (!ReferenceEquals(current, brush))
+            target.SetValue(property, brush);
+
+        var startColor = brush.Color;
+        brush.BeginAnimation(SolidColorBrush.ColorProperty, null);
+        if (immediate)
+        {
+            brush.Color = targetColor;
+            return;
+        }
+
+        var animation = new ColorAnimation(
+            startColor,
+            targetColor,
+            TimeSpan.FromMilliseconds(170d))
+        {
+            EasingFunction = new QuadraticEase { EasingMode = EasingMode.EaseOut },
+            FillBehavior = FillBehavior.Stop
+        };
+        animation.Completed += (_, _) => brush.Color = targetColor;
+        brush.BeginAnimation(
+            SolidColorBrush.ColorProperty,
+            animation,
+            HandoffBehavior.SnapshotAndReplace);
     }
 
     private void UpdateDrawingEditingMode()
@@ -3611,11 +3700,11 @@ public partial class MainWindow : Window
         button.Opacity = isSelected ? 1d : 0.72d;
     }
 
-    private void DrawingModeToggle_Checked(object sender, RoutedEventArgs e) =>
-        SetDrawingMode(true);
+    private void DrawingModeToggle_Checked(object sender, RoutedEventArgs e)
+        => SetDrawingMode(true);
 
-    private void DrawingModeToggle_Unchecked(object sender, RoutedEventArgs e) =>
-        SetDrawingMode(false);
+    private void DrawingModeToggle_Unchecked(object sender, RoutedEventArgs e)
+        => SetDrawingMode(false);
 
     private void DrawingBrushModeButton_Click(object sender, RoutedEventArgs e)
     {
@@ -5564,10 +5653,21 @@ public partial class MainWindow : Window
 
     private void Window_PreviewMouseDown(object sender, MouseButtonEventArgs e)
     {
+        var source = e.OriginalSource as DependencyObject;
+
+        // Close the floating AI chat on any click outside its own panel.
+        // Do not mark the event handled; the clicked launcher control keeps its click.
+        if (_isAiChatOpen &&
+            (source is null ||
+             (!IsCursorOverElement(source, AiChatPanel) &&
+              !IsCursorOverElement(source, AiChatLauncherButton))))
+        {
+            CloseAiChatPanel();
+        }
+
         if (!_drawingDockOpen)
             return;
 
-        var source = e.OriginalSource as DependencyObject;
         if (source is not null && IsCursorOverElement(source, DrawingDockPanel))
             return;
 
@@ -5783,9 +5883,35 @@ public partial class MainWindow : Window
 
     private void RebuildCursorTrailVisuals()
     {
-        // The old blurred ribbon/dot trail could expose a rectangular effect surface
-        // over transparent wallpaper. Keep only the clean radial cursor aura.
-        CursorGlowRibbon.Opacity = 0d;
+        if (_cursorTrailHistoryCount < 2)
+        {
+            CursorGlowRibbon.Data = Geometry.Empty;
+            CursorGlowRibbon.Opacity = 0d;
+            return;
+        }
+
+        // Draw a simple rounded polyline directly from cursor samples.
+        // No bitmap blur, rectangular shader surface or DropShadowEffect is used.
+        var geometry = new StreamGeometry();
+        using (var context = geometry.Open())
+        {
+            context.BeginFigure(
+                GetCursorTrailSample(0),
+                isFilled: false,
+                isClosed: false);
+
+            var points = new Point[_cursorTrailHistoryCount - 1];
+            for (var index = 1; index < _cursorTrailHistoryCount; index++)
+                points[index - 1] = GetCursorTrailSample(index);
+
+            if (points.Length > 0)
+                context.PolyLineTo(points, isStroked: true, isSmoothJoin: true);
+        }
+
+        geometry.Freeze();
+        CursorGlowRibbon.Data = geometry;
+        CursorGlowRibbon.Opacity = _cursorGlowTrailOpacity * 0.88d;
+
         foreach (var dot in _cursorGlowTrailDots)
             dot.Opacity = 0d;
     }
@@ -5795,12 +5921,12 @@ public partial class MainWindow : Window
         if (!_cursorGlowEnabled)
             return;
 
-        CursorGlowCanvas.Opacity = Math.Clamp(_cursorGlowOpacity, 0d, 0.74d);
+        CursorGlowCanvas.Opacity = Math.Clamp(_cursorGlowOpacity, 0d, 0.92d);
 
         Canvas.SetLeft(CursorGlowAura, _cursorGlowTarget.X - CursorGlowAura.Width / 2d);
         Canvas.SetTop(CursorGlowAura, _cursorGlowTarget.Y - CursorGlowAura.Height / 2d);
 
-        CursorGlowRibbon.Opacity = _cursorGlowTrailOpacity * 0.96d;
+        CursorGlowRibbon.Opacity = _cursorGlowTrailOpacity * 0.88d;
         for (var index = 0; index < _cursorGlowTrailDots.Length; index++)
         {
             var dot = _cursorGlowTrailDots[index];
