@@ -717,8 +717,12 @@ public sealed class LocalModpackService
     {
         if (string.IsNullOrWhiteSpace(archivePath) || !File.Exists(archivePath))
             throw new FileNotFoundException("ZIP-архив не найден.", archivePath);
-        if (!string.Equals(Path.GetExtension(archivePath), ".zip", StringComparison.OrdinalIgnoreCase))
-            throw new InvalidDataException("Пока поддерживаются только ZIP-архивы.");
+        var extension = Path.GetExtension(archivePath);
+        if (!string.Equals(extension, ".zip", StringComparison.OrdinalIgnoreCase) &&
+            !string.Equals(extension, ".mrpack", StringComparison.OrdinalIgnoreCase))
+        {
+            throw new InvalidDataException("Поддерживаются ZIP и Modrinth MRPACK архивы.");
+        }
 
         var packName = NormalizeName(name, Path.GetFileNameWithoutExtension(archivePath));
         var packDescription = NormalizeDescription(description);
