@@ -2580,11 +2580,37 @@
                                     <TextBox x:Name="ModpackSearchBox" Visibility="Collapsed"
                                              TextChanged="ModpackSearchBox_TextChanged" />
 
-                                    <ItemsControl x:Name="ModpacksItems">
-                                        <ItemsControl.ItemTemplate>
+                                    <ListBox x:Name="ModpacksItems"
+                                             Background="Transparent"
+                                             BorderThickness="0"
+                                             MaxHeight="430"
+                                             ScrollViewer.VerticalScrollBarVisibility="Auto"
+                                             ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                                             ScrollViewer.CanContentScroll="True"
+                                             VirtualizingPanel.IsVirtualizing="True"
+                                             VirtualizingPanel.VirtualizationMode="Recycling"
+                                             HorizontalContentAlignment="Stretch"
+                                             SelectionMode="Single"
+                                             IsTabStop="False">
+                                        <ListBox.ItemsPanel>
+                                            <ItemsPanelTemplate>
+                                                <VirtualizingStackPanel />
+                                            </ItemsPanelTemplate>
+                                        </ListBox.ItemsPanel>
+                                        <ListBox.ItemContainerStyle>
+                                            <Style TargetType="{x:Type ListBoxItem}">
+                                                <Setter Property="Background" Value="Transparent" />
+                                                <Setter Property="BorderThickness" Value="0" />
+                                                <Setter Property="Padding" Value="0" />
+                                                <Setter Property="Margin" Value="0" />
+                                                <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                                                <Setter Property="Focusable" Value="False" />
+                                            </Style>
+                                        </ListBox.ItemContainerStyle>
+                                        <ListBox.ItemTemplate>
                                             <DataTemplate>
                                                 <Border Style="{StaticResource BuildCardStyle}"
-                                                        Loaded="BuildCard_Loaded" Margin="0,0,0,10">
+                                                        Margin="0,0,0,10">
                                                     <Grid>
                                                         <Grid.ColumnDefinitions>
                                                             <ColumnDefinition Width="3" />
@@ -2647,8 +2673,8 @@
                                                     </Grid>
                                                 </Border>
                                             </DataTemplate>
-                                        </ItemsControl.ItemTemplate>
-                                    </ItemsControl>
+                                        </ListBox.ItemTemplate>
+                                    </ListBox>
 
                                     <TextBlock x:Name="ModpacksEmptyText"
                                                Text="Пока нет сборок. Нажми «Создать» или импортируй ZIP."
