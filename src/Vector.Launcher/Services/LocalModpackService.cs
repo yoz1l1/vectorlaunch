@@ -232,7 +232,15 @@ public sealed class LocalModpackService
 
                 var relativePath = Path.GetRelativePath(workspace, filePath)
                     .Replace(Path.DirectorySeparatorChar, '/');
-                records.Add($"{relativePath}\0{info.Length}\0{info.LastWriteTimeUtc.Ticks}");
+                using var fileStream = new FileStream(
+                    filePath,
+                    FileMode.Open,
+                    FileAccess.Read,
+                    FileShare.ReadWrite | FileShare.Delete,
+                    bufferSize: 1024 * 1024,
+                    useAsync: false);
+                var contentHash = Convert.ToHexString(SHA256.HashData(fileStream));
+                records.Add($"{relativePath}\0{contentHash}");
                 if (records.Count > 10000)
                     throw new InvalidDataException("В рабочей папке сборки слишком много файлов.");
             }
