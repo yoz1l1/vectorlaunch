@@ -60,6 +60,9 @@ public sealed class SettingsService
             settings.SelectedModpackId = string.IsNullOrWhiteSpace(settings.SelectedModpackId)
                 ? string.Empty
                 : settings.SelectedModpackId.Trim();
+            settings.SelectedProfileId = string.IsNullOrWhiteSpace(settings.SelectedProfileId)
+                ? string.Empty
+                : settings.SelectedProfileId.Trim();
             return settings;
         }
         catch (JsonException)
@@ -83,6 +86,20 @@ public sealed class SettingsService
         LauncherSettings settings,
         CancellationToken cancellationToken = default) =>
         SaveSectionAsync(settings, CopyAppearanceSettings, cancellationToken);
+
+    public Task SaveSelectedProfileIdAsync(
+        string? profileId,
+        CancellationToken cancellationToken = default)
+    {
+        var selectedProfile = new LauncherSettings
+        {
+            SelectedProfileId = string.IsNullOrWhiteSpace(profileId) ? string.Empty : profileId.Trim()
+        };
+        return SaveSectionAsync(
+            selectedProfile,
+            (source, target) => target.SelectedProfileId = source.SelectedProfileId,
+            cancellationToken);
+    }
 
     private async Task SaveSectionAsync(
         LauncherSettings source,
@@ -111,6 +128,7 @@ public sealed class SettingsService
         target.SelectedVersionId = source.SelectedVersionId;
         target.SelectedLoader = source.SelectedLoader;
         target.SelectedModpackId = source.SelectedModpackId;
+        target.SelectedProfileId = source.SelectedProfileId;
         target.GameWidth = source.GameWidth;
         target.GameHeight = source.GameHeight;
         target.IsFullscreen = source.IsFullscreen;
