@@ -2856,7 +2856,8 @@ public partial class MainWindow : Window
                 version,
                 loader,
                 loaderVersion: string.Empty,
-                maximumRamMb: maximumRamMb);
+                maximumRamMb: maximumRamMb,
+                localModpackId: _settings.SelectedModpackId);
 
             var progress = new Progress<GameInstallProgress>(update =>
             {
