@@ -361,20 +361,6 @@
             <Setter Property="FontSize" Value="10" />
         </Style>
 
-        <Style x:Key="CursorGlowTrailDotStyle" TargetType="Ellipse">
-            <Setter Property="Fill">
-                <Setter.Value>
-                    <RadialGradientBrush>
-                        <GradientStop Color="#90FFFFFF" Offset="0" />
-                        <GradientStop Color="#5AFFFFFF" Offset="0.36" />
-                        <GradientStop Color="#24FFFFFF" Offset="0.70" />
-                        <GradientStop Color="#00FFFFFF" Offset="1" />
-                    </RadialGradientBrush>
-                </Setter.Value>
-            </Setter>
-            <Setter Property="IsHitTestVisible" Value="False" />
-        </Style>
-
         <Style x:Key="DrawerTextBoxStyle" TargetType="TextBox" BasedOn="{StaticResource DarkTextBoxStyle}">
             <Setter Property="Background" Value="#121212" />
             <Setter Property="BorderBrush" Value="#383838" />
@@ -2282,6 +2268,7 @@
                                             Click="ShowCommunityCatalog_Click" />
                                     <Button x:Name="CreateModpackTabButton" Grid.Column="1"
                                             Content="＋ СОЗДАТЬ" Tag="NoMagnetic"
+                                            Foreground="#FFFFFF"
                                             Style="{StaticResource DrawerPrimaryButtonStyle}"
                                             Margin="4,0,4,0" MinHeight="42"
                                             Click="CreateModpack_Click" />
@@ -2804,90 +2791,10 @@
                 </Path>
             </Canvas>
         </Grid>
-        <!-- Layered cursor glow: halos share one anchor, with a soft direction-aware ribbon. -->
+        <!-- The native Windows pointer stays untouched. This transparent canvas only hosts thin trail strokes. -->
         <Canvas x:Name="CursorGlowCanvas" Panel.ZIndex="30"
-                IsHitTestVisible="False" Opacity="0" ClipToBounds="False"
-                HorizontalAlignment="Stretch" VerticalAlignment="Stretch">
-            <Ellipse x:Name="CursorGlowAura" Width="112" Height="112"
-                     Opacity="1" RenderTransformOrigin="0.5,0.5"
-                     IsHitTestVisible="False" SnapsToDevicePixels="False">
-                <Ellipse.Fill>
-                    <RadialGradientBrush RadiusX="0.5" RadiusY="0.5">
-                        <GradientStop Color="#42EAF6FF" Offset="0" />
-                        <GradientStop Color="#2BD9ECFF" Offset="0.22" />
-                        <GradientStop Color="#16C9E7FF" Offset="0.48" />
-                        <GradientStop Color="#06C9E7FF" Offset="0.76" />
-                        <GradientStop Color="#00C9E7FF" Offset="1" />
-                    </RadialGradientBrush>
-                </Ellipse.Fill>
-                <Ellipse.RenderTransform>
-                    <ScaleTransform x:Name="CursorGlowAuraScale" ScaleX="1" ScaleY="1" />
-                </Ellipse.RenderTransform>
-            </Ellipse>
-            <Path x:Name="CursorGlowRibbon"
-                  Stroke="#70DDF2FF" StrokeThickness="7"
-                  StrokeStartLineCap="Round" StrokeEndLineCap="Round"
-                  StrokeLineJoin="Round" Fill="Transparent"
-                  Opacity="0" IsHitTestVisible="False" />
-            <Ellipse x:Name="CursorGlowTrailDot0" Width="22.00" Height="22.00"
-                     Style="{StaticResource CursorGlowTrailDotStyle}" Opacity="0" Visibility="Collapsed" />
-            <Ellipse x:Name="CursorGlowTrailDot1" Width="21.28" Height="21.28"
-                     Style="{StaticResource CursorGlowTrailDotStyle}" Opacity="0" Visibility="Collapsed" />
-            <Ellipse x:Name="CursorGlowTrailDot2" Width="20.56" Height="20.56"
-                     Style="{StaticResource CursorGlowTrailDotStyle}" Opacity="0" Visibility="Collapsed" />
-            <Ellipse x:Name="CursorGlowTrailDot3" Width="19.84" Height="19.84"
-                     Style="{StaticResource CursorGlowTrailDotStyle}" Opacity="0" Visibility="Collapsed" />
-            <Ellipse x:Name="CursorGlowTrailDot4" Width="19.12" Height="19.12"
-                     Style="{StaticResource CursorGlowTrailDotStyle}" Opacity="0" Visibility="Collapsed" />
-            <Ellipse x:Name="CursorGlowTrailDot5" Width="18.40" Height="18.40"
-                     Style="{StaticResource CursorGlowTrailDotStyle}" Opacity="0" Visibility="Collapsed" />
-            <Ellipse x:Name="CursorGlowTrailDot6" Width="17.68" Height="17.68"
-                     Style="{StaticResource CursorGlowTrailDotStyle}" Opacity="0" Visibility="Collapsed" />
-            <Ellipse x:Name="CursorGlowTrailDot7" Width="16.96" Height="16.96"
-                     Style="{StaticResource CursorGlowTrailDotStyle}" Opacity="0" Visibility="Collapsed" />
-            <Ellipse x:Name="CursorGlowTrailDot8" Width="16.24" Height="16.24"
-                     Style="{StaticResource CursorGlowTrailDotStyle}" Opacity="0" Visibility="Collapsed" />
-            <Ellipse x:Name="CursorGlowTrailDot9" Width="15.52" Height="15.52"
-                     Style="{StaticResource CursorGlowTrailDotStyle}" Opacity="0" Visibility="Collapsed" />
-            <Ellipse x:Name="CursorGlowTrailDot10" Width="14.80" Height="14.80"
-                     Style="{StaticResource CursorGlowTrailDotStyle}" Opacity="0" Visibility="Collapsed" />
-            <Ellipse x:Name="CursorGlowTrailDot11" Width="14.08" Height="14.08"
-                     Style="{StaticResource CursorGlowTrailDotStyle}" Opacity="0" Visibility="Collapsed" />
-            <Ellipse x:Name="CursorGlowTrailDot12" Width="13.36" Height="13.36"
-                     Style="{StaticResource CursorGlowTrailDotStyle}" Opacity="0" Visibility="Collapsed" />
-            <Ellipse x:Name="CursorGlowTrailDot13" Width="12.64" Height="12.64"
-                     Style="{StaticResource CursorGlowTrailDotStyle}" Opacity="0" Visibility="Collapsed" />
-            <Ellipse x:Name="CursorGlowTrailDot14" Width="11.92" Height="11.92"
-                     Style="{StaticResource CursorGlowTrailDotStyle}" Opacity="0" Visibility="Collapsed" />
-            <Ellipse x:Name="CursorGlowTrailDot15" Width="11.20" Height="11.20"
-                     Style="{StaticResource CursorGlowTrailDotStyle}" Opacity="0" Visibility="Collapsed" />
-            <Ellipse x:Name="CursorGlowTrailDot16" Width="10.48" Height="10.48"
-                     Style="{StaticResource CursorGlowTrailDotStyle}" Opacity="0" Visibility="Collapsed" />
-            <Ellipse x:Name="CursorGlowTrailDot17" Width="9.76" Height="9.76"
-                     Style="{StaticResource CursorGlowTrailDotStyle}" Opacity="0" Visibility="Collapsed" />
-            <Ellipse x:Name="CursorGlowTrailDot18" Width="9.04" Height="9.04"
-                     Style="{StaticResource CursorGlowTrailDotStyle}" Opacity="0" Visibility="Collapsed" />
-            <Ellipse x:Name="CursorGlowTrailDot19" Width="8.32" Height="8.32"
-                     Style="{StaticResource CursorGlowTrailDotStyle}" Opacity="0" Visibility="Collapsed" />
-            <Ellipse x:Name="CursorGlowHalo" Width="62" Height="62" Opacity="0.84" Visibility="Collapsed">
-                <Ellipse.Fill>
-                    <RadialGradientBrush>
-                        <GradientStop Color="#36FFFFFF" Offset="0" />
-                        <GradientStop Color="#1DFFFFFF" Offset="0.42" />
-                        <GradientStop Color="#00FFFFFF" Offset="1" />
-                    </RadialGradientBrush>
-                </Ellipse.Fill>
-            </Ellipse>
-            <Ellipse x:Name="CursorGlowCore" Width="30" Height="30" Visibility="Collapsed">
-                <Ellipse.Fill>
-                    <RadialGradientBrush>
-                        <GradientStop Color="#56FFFFFF" Offset="0" />
-                        <GradientStop Color="#2AFFFFFF" Offset="0.38" />
-                        <GradientStop Color="#00FFFFFF" Offset="1" />
-                    </RadialGradientBrush>
-                </Ellipse.Fill>
-            </Ellipse>
-        </Canvas>
+                IsHitTestVisible="False" Opacity="1" ClipToBounds="True"
+                HorizontalAlignment="Stretch" VerticalAlignment="Stretch" />
         <!-- Floating local AI chat: kept below the Vector logo and above the nickname area. -->
         <Button x:Name="AiChatLauncherButton"
                 Panel.ZIndex="42"
@@ -2978,7 +2885,7 @@
                     </Style.Triggers>
                 </Style>
             </Border.Resources>
-            <Grid TextElement.FontFamily="Segoe UI" TextElement.FontSize="10">
+            <Grid TextElement.FontFamily="Segoe UI" TextElement.FontSize="11">
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto" />
                     <RowDefinition Height="Auto" />
@@ -3032,7 +2939,7 @@
                         <StackPanel VerticalAlignment="Center">
                             <TextBlock Text="VECTOR AI" FontSize="11.5" FontWeight="SemiBold"
                                        Foreground="#F3F3F3" />
-                            <TextBlock Text="Локальный помощник" FontSize="8.5"
+                            <TextBlock Text="Локальный помощник" FontSize="9"
                                        Foreground="#999999" Margin="0,3,0,0" />
                         </StackPanel>
                     </StackPanel>
@@ -3059,7 +2966,7 @@
                                  Fill="#858585" Margin="1,0,7,0" />
                         <TextBlock x:Name="AiChatStatusText"
                                    Text="Проверяю локальную модель…"
-                                   FontSize="8" Foreground="#B8B8B8"
+                                   FontSize="8.5" Foreground="#B8B8B8"
                                    MaxWidth="166" TextTrimming="CharacterEllipsis"
                                    VerticalAlignment="Center" />
                     </StackPanel>
@@ -3090,10 +2997,10 @@
                                 <Border Style="{StaticResource AiChatBubbleStyle}"
                                         MaxWidth="330" Padding="10" Margin="0,0,0,9">
                                     <StackPanel>
-                                        <TextBlock Text="{Binding Author}" FontSize="8"
+                                        <TextBlock Text="{Binding Author}" FontSize="8.5"
                                                    FontWeight="SemiBold" Foreground="#AFAFAF"
                                                    Margin="0,0,0,5" />
-                                        <TextBlock Text="{Binding Content}" FontSize="10.5"
+                                        <TextBlock Text="{Binding Content}" FontSize="11.5"
                                                    Foreground="#EEEEEE" TextWrapping="Wrap" />
                                     </StackPanel>
                                 </Border>
@@ -3113,7 +3020,7 @@
                         <TextBox x:Name="AiChatInputBox"
                                  Background="Transparent" BorderThickness="0"
                                  Foreground="#F4F4F4" CaretBrush="White"
-                                 FontFamily="Segoe UI" FontSize="10.5"
+                                 FontFamily="Segoe UI" FontSize="11.5"
                                  Padding="3,4" Height="50"
                                  AcceptsReturn="True" TextWrapping="Wrap"
                                  VerticalScrollBarVisibility="Auto"
