@@ -3586,7 +3586,9 @@ public partial class MainWindow : Window
             return;
 
         var targetX = enabled ? 22d : 0d;
+        var startX = transform.X;
         transform.BeginAnimation(TranslateTransform.XProperty, null);
+        transform.X = startX;
         if (immediate)
         {
             transform.X = targetX;
@@ -3594,13 +3596,14 @@ public partial class MainWindow : Window
         else
         {
             var slide = new DoubleAnimation(
-                transform.X,
+                startX,
                 targetX,
                 TimeSpan.FromMilliseconds(190d))
             {
                 EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut },
-                FillBehavior = FillBehavior.HoldEnd
+                FillBehavior = FillBehavior.Stop
             };
+            slide.Completed += (_, _) => transform.X = targetX;
             transform.BeginAnimation(
                 TranslateTransform.XProperty,
                 slide,
@@ -3628,6 +3631,7 @@ public partial class MainWindow : Window
         if (!ReferenceEquals(current, brush))
             target.SetValue(property, brush);
 
+        var startColor = brush.Color;
         brush.BeginAnimation(SolidColorBrush.ColorProperty, null);
         if (immediate)
         {
@@ -3636,13 +3640,14 @@ public partial class MainWindow : Window
         }
 
         var animation = new ColorAnimation(
-            brush.Color,
+            startColor,
             targetColor,
             TimeSpan.FromMilliseconds(170d))
         {
             EasingFunction = new QuadraticEase { EasingMode = EasingMode.EaseOut },
-            FillBehavior = FillBehavior.HoldEnd
+            FillBehavior = FillBehavior.Stop
         };
+        animation.Completed += (_, _) => brush.Color = targetColor;
         brush.BeginAnimation(
             SolidColorBrush.ColorProperty,
             animation,
