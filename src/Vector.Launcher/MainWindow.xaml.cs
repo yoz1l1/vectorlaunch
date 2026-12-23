@@ -3611,7 +3611,7 @@ public partial class MainWindow : Window
             enabled ? Color.FromRgb(225, 235, 239) : Color.FromRgb(52, 52, 52), immediate);
         AnimateToggleBrush(track, Border.BorderBrushProperty,
             enabled ? Color.FromRgb(245, 250, 252) : Color.FromRgb(96, 96, 96), immediate);
-        AnimateToggleBrush(thumb, Shape.FillProperty,
+        AnimateToggleBrush(thumb, System.Windows.Shapes.Shape.FillProperty,
             enabled ? Color.FromRgb(27, 44, 52) : Color.FromRgb(242, 242, 242), immediate);
     }
 
