@@ -641,17 +641,48 @@ public partial class MainWindow : Window
             foreach (var version in versions.Where(v => v.Type == "release"))
                 _releaseVersions.Add(version);
 
-            var selected = _releaseVersions.FirstOrDefault(v =>
-                string.Equals(v.Id, _settings.SelectedVersionId, StringComparison.OrdinalIgnoreCase));
+            var selectedProfile = _launcherProfiles.FirstOrDefault(profile =>
+                string.Equals(profile.Id, _settings.SelectedProfileId, StringComparison.Ordinal));
+            if (selectedProfile is not null &&
+                !_releaseVersions.Any(version => string.Equals(
+                    version.Id, selectedProfile.GameVersion, StringComparison.OrdinalIgnoreCase)))
+            {
+                _releaseVersions.Insert(0, new MinecraftVersion
+                {
+                    Id = selectedProfile.GameVersion,
+                    Type = "release"
+                });
+            }
+
+            var selected = selectedProfile is not null
+                ? _releaseVersions.FirstOrDefault(version => string.Equals(
+                    version.Id, selectedProfile.GameVersion, StringComparison.OrdinalIgnoreCase))
+                : _releaseVersions.FirstOrDefault(version => string.Equals(
+                    version.Id, _settings.SelectedVersionId, StringComparison.OrdinalIgnoreCase));
 
             _isSyncingVersionSelection = true;
-            MainVersionCombo.SelectedItem = selected ?? _releaseVersions.FirstOrDefault();
-            _isSyncingVersionSelection = false;
+            _isApplyingSettings = true;
+            try
+            {
+                MainVersionCombo.SelectedItem = selected ?? _releaseVersions.FirstOrDefault();
+                if (selectedProfile is not null)
+                    SelectMainLoader(selectedProfile.Loader);
+            }
+            finally
+            {
+                _isApplyingSettings = false;
+                _isSyncingVersionSelection = false;
+            }
 
-            if (InstanceCreationOverlay.Visibility == Visibility.Visible)
-                RefreshInstanceVersionChoices();
-
-            if (MainVersionCombo.SelectedItem is MinecraftVersion selectedVersion)
+            if (selectedProfile is not null)
+            {
+                _draftSelectedVersionId = selectedProfile.GameVersion;
+                _draftSelectedLoader = selectedProfile.Loader;
+                PlayButton.ToolTip =
+                    $"Профиль {selectedProfile.Name} · Minecraft {selectedProfile.GameVersion} · {selectedProfile.Loader}";
+                UpdateMainSummary();
+            }
+            else if (MainVersionCombo.SelectedItem is MinecraftVersion selectedVersion)
             {
                 _draftSelectedVersionId = selectedVersion.Id;
                 PlayButton.ToolTip = $"Minecraft {selectedVersion.Id}";
@@ -661,6 +692,9 @@ public partial class MainWindow : Window
             {
                 PlayButton.ToolTip = "Каталог версий пуст.";
             }
+
+            if (InstanceCreationOverlay.Visibility == Visibility.Visible)
+                RefreshInstanceVersionChoices();
         }
         catch (HttpRequestException)
         {
@@ -718,6 +752,11 @@ public partial class MainWindow : Window
             }
 
             UpdateQuickModpackSelectionDisplay();
+
+            var activeProfile = _launcherProfiles.FirstOrDefault(profile =>
+                string.Equals(profile.Id, _settings.SelectedProfileId, StringComparison.Ordinal));
+            if (activeProfile is not null)
+                SyncMainControlsToProfile(activeProfile);
         }
         catch (Exception ex)
         {
@@ -4615,9 +4654,15 @@ public partial class MainWindow : Window
     private void QuickModpackList_PreviewMouseWheel(object sender, MouseWheelEventArgs e)
     {
         var viewer = FindVisualChild<ScrollViewer>(QuickModpackList);
-        if (viewer is null || !QueueSmoothScroll(viewer, e.Delta, pixelsPerLine: 30d))
+        if (viewer is null)
             return;
 
+        // CanContentScroll is enabled for item virtualization, so offsets are logical items,
+        // not pixels. One wheel line should therefore move one item, not thirty pixels/items.
+        if (e.Delta != 0)
+            QueueSmoothScroll(viewer, e.Delta, pixelsPerLine: 1d);
+
+        // Keep the wheel inside this picker even when it reaches the first or last item.
         e.Handled = true;
     }
 
@@ -4647,6 +4692,7 @@ public partial class MainWindow : Window
         }
 
         _settings.SelectedProfileId = profile.Id;
+        SyncMainControlsToProfile(profile);
         UpdateQuickModpackSelectionDisplay();
         CloseQuickModpackPicker();
 
@@ -4660,6 +4706,43 @@ public partial class MainWindow : Window
             SetStatus("Не удалось сохранить выбранный профиль: " + ex.Message);
             StartupLog.Write("Не удалось сохранить выбранный игровой профиль.", ex);
         }
+    }
+
+    private void SyncMainControlsToProfile(LauncherProfile profile)
+    {
+        if (string.IsNullOrWhiteSpace(profile.GameVersion))
+            return;
+
+        var version = _releaseVersions.FirstOrDefault(item =>
+            string.Equals(item.Id, profile.GameVersion, StringComparison.OrdinalIgnoreCase));
+        if (version is null)
+        {
+            version = new MinecraftVersion
+            {
+                Id = profile.GameVersion,
+                Type = "release"
+            };
+            _releaseVersions.Insert(0, version);
+        }
+
+        _isApplyingSettings = true;
+        _isSyncingVersionSelection = true;
+        try
+        {
+            MainVersionCombo.SelectedItem = version;
+            SelectMainLoader(profile.Loader);
+        }
+        finally
+        {
+            _isApplyingSettings = false;
+            _isSyncingVersionSelection = false;
+        }
+
+        _draftSelectedVersionId = profile.GameVersion;
+        _draftSelectedLoader = profile.Loader;
+        PlayButton.ToolTip =
+            $"Профиль {profile.Name} · Minecraft {profile.GameVersion} · {profile.Loader}";
+        UpdateMainSummary();
     }
 
     private async void ClearQuickModpackSelection_Click(object sender, RoutedEventArgs e)
@@ -4884,6 +4967,7 @@ public partial class MainWindow : Window
             _launcherProfiles.Insert(0, profile);
             _settings.SelectedProfileId = profile.Id;
             await _settingsService.SaveSelectedProfileIdAsync(profile.Id);
+            SyncMainControlsToProfile(profile);
             UpdateQuickModpackSelectionDisplay();
             CloseInstanceCreationOverlay();
             SetStatus(
