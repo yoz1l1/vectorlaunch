@@ -1795,6 +1795,7 @@ public partial class MainWindow : Window
         var background = new SolidColorBrush(Color.FromArgb(alpha, 24, 24, 24));
         DrawerPanel.Background = background;
         DrawerLiquidShape.Fill = background;
+        AiChatPanel.Background = background;
     }
 
 
@@ -5508,6 +5509,10 @@ public partial class MainWindow : Window
         if (!double.IsFinite(position.X) || !double.IsFinite(position.Y))
             return;
 
+        Canvas.SetLeft(CursorPointerGlow, position.X - CursorPointerGlow.Width / 2d);
+        Canvas.SetTop(CursorPointerGlow, position.Y - CursorPointerGlow.Height / 2d);
+        CursorPointerGlow.Opacity = 0.86d;
+
         var pointerSource = e.OriginalSource as DependencyObject;
         if (IsCursorOverElement(pointerSource, VectorLogoImage) ||
             IsCursorOverElement(pointerSource, DrawingDockPanel))
@@ -5515,6 +5520,7 @@ public partial class MainWindow : Window
             ClearCursorTrailHistory();
             _cursorGlowHasLastPosition = false;
             _cursorGlowNeedsRendering = false;
+            CursorPointerGlow.Opacity = 0d;
             CursorGlowCanvas.Opacity = 1d;
             return;
         }
@@ -5617,6 +5623,7 @@ public partial class MainWindow : Window
     {
         DrawingCursorPreview.Visibility = Visibility.Collapsed;
         DrawingCanvas.Cursor = Cursors.Arrow;
+        CursorPointerGlow.Opacity = 0d;
 
         if (!_cursorGlowEnabled || _cursorTrailVisibleLength <= 0.5d)
             return;
@@ -5713,6 +5720,7 @@ public partial class MainWindow : Window
         _cursorGlowHasLastPosition = false;
         _cursorGlowNeedsRendering = false;
         CursorGlowCanvas.Opacity = enabled ? 1d : 0d;
+        CursorPointerGlow.Opacity = 0d;
         ClearCursorTrailHistory();
     }
 
