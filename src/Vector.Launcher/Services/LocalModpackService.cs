@@ -474,8 +474,7 @@ public sealed class LocalModpackService
             extractedFiles++;
         }
 
-        if (extractedFiles == 0)
-            throw new InvalidDataException("В ZIP не найдены папки mods, shaderpacks, resourcepacks, config и другие поддерживаемые файлы.");
+        // Empty starter templates are valid and can be filled from their workspace later.
 
         return extractedFiles;
     }
