@@ -2748,15 +2748,36 @@
                                                        FontSize="10" Foreground="#898989"
                                                        Margin="0,4,0,0" />
                                         </StackPanel>
-                                        <Button Grid.Column="1" Content="Импорт ZIP" Tag="NoMagnetic"
+                                        <Button Grid.Column="1" Content="С ПК" Tag="NoMagnetic"
                                                 Style="{StaticResource DrawerSecondaryButtonStyle}"
                                                 MinHeight="38" Padding="11,4"
                                                 Click="ImportModpack_Click" />
                                     </Grid>
 
-                                    <TextBlock Text="Файлы модов лежат в папке сборки. После изменений нажми «Обновить ZIP», загрузи архив в Drive и опубликуй ссылку."
+                                    <TextBlock Text="Основной способ импорта — публичная ссылка Google Drive на ZIP/MRPACK или папку с файлами сборки."
                                                FontSize="10.5" Foreground="#AFAFAF"
-                                               TextWrapping="Wrap" Margin="0,0,0,10" />
+                                               TextWrapping="Wrap" Margin="0,0,0,8" />
+                                    <Grid Margin="0,0,0,12">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+                                        <Border Background="#202020" BorderBrush="#4B4B4B"
+                                                BorderThickness="1" CornerRadius="9"
+                                                Padding="9,2" Margin="0,0,8,0">
+                                            <TextBox x:Name="ModpackDriveLinkBox"
+                                                     Background="Transparent" BorderThickness="0"
+                                                     Foreground="#F3F3F3" CaretBrush="White"
+                                                     FontFamily="Segoe UI" FontSize="11"
+                                                     Padding="3,7"
+                                                     ToolTip="Вставь ссылку Google Drive на ZIP, MRPACK или папку" />
+                                        </Border>
+                                        <Button x:Name="ImportModpackDriveButton" Grid.Column="1"
+                                                Content="Импорт по ссылке" Tag="NoMagnetic"
+                                                Style="{StaticResource DrawerPrimaryButtonStyle}"
+                                                MinHeight="38" Padding="12,4"
+                                                Click="ImportModpackFromDrive_Click" />
+                                    </Grid>
 
                                     <TextBox x:Name="ModpackSearchBox" Visibility="Collapsed"
                                              TextChanged="ModpackSearchBox_TextChanged" />
@@ -2858,7 +2879,7 @@
                                     </ListBox>
 
                                     <TextBlock x:Name="ModpacksEmptyText"
-                                               Text="Пока нет сборок. Нажми «Создать» или импортируй ZIP."
+                                               Text="Пока нет сборок. Нажми «Создать» или добавь сборку по ссылке Google Drive."
                                                Foreground="#9B9B9B" FontSize="11"
                                                Margin="2,7,0,0" />
                                     <TextBlock x:Name="ModpacksSearchEmptyText"
