@@ -2996,11 +2996,38 @@
                         <Border Width="38" Height="38" CornerRadius="12"
                                 Background="#303030" BorderBrush="#545454" BorderThickness="1"
                                 Margin="0,0,10,0">
-                            <Path Width="22" Height="22" Stretch="Uniform"
-                                  Stroke="#EEEEEE" StrokeThickness="1.6"
-                                  StrokeStartLineCap="Round" StrokeEndLineCap="Round"
-                                  StrokeLineJoin="Round" Fill="Transparent"
-                                  Data="M11,2 V4.5 M8.5,2 H13.5 M5.5,7 C5.5,5.6 6.6,4.5 8,4.5 H14 C15.4,4.5 16.5,5.6 16.5,7 V14 C16.5,15.4 15.4,16.5 14,16.5 H8 C6.6,16.5 5.5,15.4 5.5,14 Z M8.5,9 H8.6 M13.4,9 H13.5 M8.5,13 H13.5" />
+                            <Grid Width="25" Height="25">
+                                <Rectangle Width="2" Height="4" Fill="#A9E8F4"
+                                           HorizontalAlignment="Center" VerticalAlignment="Top"
+                                           Margin="0,3,0,0" />
+                                <Ellipse Width="5" Height="5" Fill="#63D7EA"
+                                         Stroke="#D5FBFF" StrokeThickness="0.7"
+                                         HorizontalAlignment="Center" VerticalAlignment="Top" />
+                                <Border Width="21" Height="17" Margin="0,6,0,0"
+                                        CornerRadius="6" Background="#E7EDF0"
+                                        BorderBrush="#AFC2CB" BorderThickness="1"
+                                        VerticalAlignment="Top">
+                                    <Grid Margin="3,3,3,2">
+                                        <Grid.RowDefinitions>
+                                            <RowDefinition Height="*" />
+                                            <RowDefinition Height="3" />
+                                        </Grid.RowDefinitions>
+                                        <Grid Grid.Row="0">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="*" />
+                                            </Grid.ColumnDefinitions>
+                                            <Ellipse Width="3.5" Height="4.3" Fill="#20333D"
+                                                     HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                            <Ellipse Grid.Column="1" Width="3.5" Height="4.3" Fill="#20333D"
+                                                     HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                        </Grid>
+                                        <Border Grid.Row="1" Width="7" Height="2"
+                                                Background="#477A88" CornerRadius="1"
+                                                HorizontalAlignment="Center" />
+                                    </Grid>
+                                </Border>
+                            </Grid>
                         </Border>
                         <StackPanel VerticalAlignment="Center">
                             <TextBlock Text="VECTOR AI" FontSize="11.5" FontWeight="SemiBold"
@@ -3012,7 +3039,7 @@
                     <Button x:Name="AiChatAnalyzeLogButton" Grid.Column="1"
                             Content="Разобрать лог" Tag="NoMagnetic"
                             Style="{StaticResource DrawerSecondaryButtonStyle}"
-                            MinHeight="27" Height="27" FontSize="8" Padding="7,2" Margin="0,0,7,0"
+                            MinHeight="27" Height="27" FontSize="8" FontFamily="Segoe UI" Padding="7,2" Margin="0,0,7,0"
                             Click="AnalyzeLog_Click" ToolTip="Выбрать latest.log или crash-report" />
                     <Button Grid.Column="2" Content="×" Tag="NoMagnetic"
                             Style="{StaticResource MagneticIconButtonStyle}"
@@ -3039,13 +3066,13 @@
                     <Button x:Name="AiChatOllamaButton" Grid.Column="1"
                             Content="Ollama" Tag="NoMagnetic"
                             Style="{StaticResource DrawerSecondaryButtonStyle}"
-                            Width="60" MinHeight="26" Height="26" FontSize="8"
+                            Width="60" MinHeight="26" Height="26" FontSize="8" FontFamily="Segoe UI"
                             Padding="6,2" Margin="0,0,5,0"
                             Click="OpenOllamaDownload_Click" />
                     <Button x:Name="AiChatInstallButton" Grid.Column="2"
                             Content="Скачать Qwen" Tag="NoMagnetic"
                             Style="{StaticResource DrawerSecondaryButtonStyle}"
-                            Width="82" MinHeight="26" Height="26" FontSize="8"
+                            Width="82" MinHeight="26" Height="26" FontSize="8" FontFamily="Segoe UI"
                             Padding="6,2"
                             Click="InstallQwen_Click" />
                 </Grid>
