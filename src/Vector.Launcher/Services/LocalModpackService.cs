@@ -1347,23 +1347,53 @@ public sealed class LocalModpackService
         {
             if (IsGoogleDriveHtmlResponse(response))
             {
-                var html = await response.Content.ReadAsStringAsync(cancellationToken);
-                var confirmationUri = TryGetGoogleDriveConfirmationUri(html);
-                if (confirmationUri is null)
+                var responseHtml = await response.Content.ReadAsStringAsync(cancellationToken);
+                var candidateUris = new List<Uri>();
+                var parsedUri = TryGetGoogleDriveConfirmationUri(responseHtml);
+                if (parsedUri is not null)
+                    candidateUris.Add(EnsureGoogleDriveResourceKey(parsedUri, resourceKey));
+
+                candidateUris.Add(BuildGoogleDriveDirectDownloadUri(fileId, resourceKey));
+
+                var attemptedUris = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                var lastDiagnostic = BuildGoogleDriveHtmlDiagnostic(response, responseHtml);
+                for (var index = 0; index < candidateUris.Count && index < 4; index++)
                 {
-                    throw new InvalidOperationException(
-                        "Google Drive не отдал файл. Проверь публичный доступ, лимит скачиваний и ссылку на ZIP/MRPACK.");
+                    var candidateUri = candidateUris[index];
+                    if (!attemptedUris.Add(candidateUri.AbsoluteUri))
+                        continue;
+
+                    var attempt = await GoogleDriveHttpClient.GetAsync(
+                        candidateUri, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
+                    if (!attempt.IsSuccessStatusCode)
+                    {
+                        lastDiagnostic =
+                            $"Google Drive вернул HTTP {(int)attempt.StatusCode} при попытке получить файл.";
+                        attempt.Dispose();
+                        continue;
+                    }
+
+                    if (!IsGoogleDriveHtmlResponse(attempt))
+                    {
+                        confirmedResponse = attempt;
+                        finalResponse = attempt;
+                        break;
+                    }
+
+                    var attemptHtml = await attempt.Content.ReadAsStringAsync(cancellationToken);
+                    lastDiagnostic = BuildGoogleDriveHtmlDiagnostic(attempt, attemptHtml);
+                    var nestedUri = TryGetGoogleDriveConfirmationUri(attemptHtml);
+                    attempt.Dispose();
+
+                    if (nestedUri is not null)
+                        candidateUris.Add(EnsureGoogleDriveResourceKey(nestedUri, resourceKey));
                 }
 
-                confirmedResponse = await GoogleDriveHttpClient.GetAsync(
-                    confirmationUri, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
-                if (!confirmedResponse.IsSuccessStatusCode || IsGoogleDriveHtmlResponse(confirmedResponse))
+                if (confirmedResponse is null)
                 {
                     throw new InvalidOperationException(
-                        "Google Drive вернул страницу подтверждения вместо архива. Проверь доступ к файлу.");
+                        lastDiagnostic + " Проверь доступ «Все, у кого есть ссылка — Читатель», лимит скачиваний и правильность ссылки.");
                 }
-
-                finalResponse = confirmedResponse;
             }
 
             if (finalResponse.Content.Headers.ContentLength is long contentLength &&
@@ -1448,6 +1478,52 @@ public sealed class LocalModpackService
         }
     }
 
+    private static Uri BuildGoogleDriveDirectDownloadUri(string fileId, string resourceKey)
+    {
+        var query = $"id={Uri.EscapeDataString(fileId)}&export=download&confirm=t";
+        if (!string.IsNullOrWhiteSpace(resourceKey))
+            query += $"&resourcekey={Uri.EscapeDataString(resourceKey)}";
+        return new Uri("https://drive.usercontent.google.com/download?" + query);
+    }
+
+    private static Uri EnsureGoogleDriveResourceKey(Uri uri, string resourceKey)
+    {
+        if (string.IsNullOrWhiteSpace(resourceKey) ||
+            !string.IsNullOrWhiteSpace(GetGoogleDriveQueryParameter(uri, "resourcekey")))
+        {
+            return uri;
+        }
+
+        var builder = new UriBuilder(uri);
+        var query = builder.Query.TrimStart('?');
+        if (query.Length > 0)
+            query += "&";
+        builder.Query = query + "resourcekey=" + Uri.EscapeDataString(resourceKey);
+        return builder.Uri;
+    }
+
+    private static string BuildGoogleDriveHtmlDiagnostic(HttpResponseMessage response, string html)
+    {
+        var titleMatch = Regex.Match(
+            html, @"<title[^>]*>(?<title>.*?)</title>",
+            RegexOptions.IgnoreCase | RegexOptions.Singleline);
+        var title = titleMatch.Success
+            ? WebUtility.HtmlDecode(Regex.Replace(titleMatch.Groups["title"].Value, "<[^>]+>", " ")).Trim()
+            : string.Empty;
+        var body = Regex.Replace(html, @"<(script|style)\b[^>]*>.*?</\1>", " ",
+            RegexOptions.IgnoreCase | RegexOptions.Singleline);
+        body = WebUtility.HtmlDecode(Regex.Replace(body, "<[^>]+>", " "));
+        body = Regex.Replace(body, @"\s+", " ").Trim();
+        if (body.Length > 220)
+            body = body[..220] + "…";
+
+        var host = response.RequestMessage?.RequestUri?.Host ?? "unknown";
+        var details = string.IsNullOrWhiteSpace(body) ? title : body;
+        return string.IsNullOrWhiteSpace(details)
+            ? $"Google Drive вернул HTML вместо файла (HTTP {(int)response.StatusCode}, {host})."
+            : $"Google Drive вернул страницу вместо файла (HTTP {(int)response.StatusCode}, {host}): {details}";
+    }
+
     private static bool IsGoogleDriveHtmlResponse(HttpResponseMessage response)
     {
         var contentType = response.Content.Headers.ContentType?.MediaType ?? string.Empty;
@@ -1464,9 +1540,6 @@ public sealed class LocalModpackService
         foreach (Match form in forms)
         {
             var attrs = form.Groups["attrs"].Value;
-            if (!Regex.IsMatch(attrs, @"\bid\s*=\s*['""]download-form['""]", RegexOptions.IgnoreCase))
-                continue;
-
             var actionMatch = Regex.Match(
                 attrs, @"\baction\s*=\s*['""](?<action>[^'""]+)['""]",
                 RegexOptions.IgnoreCase);
@@ -1474,14 +1547,19 @@ public sealed class LocalModpackService
                 continue;
 
             var action = WebUtility.HtmlDecode(actionMatch.Groups["action"].Value);
-            if (!Uri.TryCreate(new Uri("https://drive.google.com/"), action, out var actionUri))
+            if (!Uri.TryCreate(new Uri("https://drive.google.com/"), action, out var actionUri) ||
+                !IsAllowedGoogleDriveDownloadHost(actionUri))
+            {
                 continue;
+            }
 
+            var formId = ReadHtmlAttribute(attrs, "id") ?? string.Empty;
             var queryParts = new List<string>();
             var existingQuery = actionUri.Query.TrimStart('?');
             if (existingQuery.Length > 0)
                 queryParts.Add(existingQuery);
 
+            var hasDownloadFields = formId.Equals("download-form", StringComparison.OrdinalIgnoreCase);
             foreach (Match input in Regex.Matches(
                          form.Groups["body"].Value,
                          @"<input\b[^>]*>",
@@ -1491,18 +1569,28 @@ public sealed class LocalModpackService
                 var type = ReadHtmlAttribute(inputTag, "type");
                 var name = ReadHtmlAttribute(inputTag, "name");
                 var value = ReadHtmlAttribute(inputTag, "value");
-                if (!string.Equals(type, "hidden", StringComparison.OrdinalIgnoreCase) ||
-                    string.IsNullOrWhiteSpace(name) || value is null)
+                if (string.IsNullOrWhiteSpace(name) || value is null)
                     continue;
 
-                queryParts.Add(Uri.EscapeDataString(WebUtility.HtmlDecode(name)) + "=" +
+                var decodedName = WebUtility.HtmlDecode(name);
+                var isDownloadField = decodedName.Equals("id", StringComparison.OrdinalIgnoreCase) ||
+                                      decodedName.Equals("export", StringComparison.OrdinalIgnoreCase) ||
+                                      decodedName.Equals("confirm", StringComparison.OrdinalIgnoreCase) ||
+                                      decodedName.Equals("uuid", StringComparison.OrdinalIgnoreCase) ||
+                                      decodedName.Equals("resourcekey", StringComparison.OrdinalIgnoreCase);
+                if (!string.Equals(type, "hidden", StringComparison.OrdinalIgnoreCase) && !isDownloadField)
+                    continue;
+
+                hasDownloadFields |= isDownloadField;
+                queryParts.Add(Uri.EscapeDataString(decodedName) + "=" +
                                Uri.EscapeDataString(WebUtility.HtmlDecode(value)));
             }
 
+            if (!hasDownloadFields)
+                continue;
+
             var builder = new UriBuilder(actionUri) { Query = string.Join("&", queryParts) };
-            if (builder.Scheme == Uri.UriSchemeHttps &&
-                (builder.Host.Equals("drive.google.com", StringComparison.OrdinalIgnoreCase) ||
-                 builder.Host.Equals("docs.google.com", StringComparison.OrdinalIgnoreCase)))
+            if (IsAllowedGoogleDriveDownloadHost(builder.Uri))
                 return builder.Uri;
         }
 
@@ -1514,26 +1602,37 @@ public sealed class LocalModpackService
             var rawUrl = downloadUrlMatch.Groups["url"].Value
                 .Replace("\\u003d", "=", StringComparison.OrdinalIgnoreCase)
                 .Replace("\\u0026", "&", StringComparison.OrdinalIgnoreCase)
-                .Replace("\\/", "/");
+                .Replace("\\/", "/")
+                .Replace("&amp;", "&", StringComparison.OrdinalIgnoreCase);
             if (Uri.TryCreate(rawUrl, UriKind.Absolute, out var directUri) &&
-                directUri.Scheme == Uri.UriSchemeHttps &&
-                (directUri.Host.Equals("drive.google.com", StringComparison.OrdinalIgnoreCase) ||
-                 directUri.Host.Equals("drive.usercontent.google.com", StringComparison.OrdinalIgnoreCase)))
+                IsAllowedGoogleDriveDownloadHost(directUri))
+            {
                 return directUri;
+            }
         }
 
         var hrefMatch = Regex.Match(
-            html, @"href\s*=\s*['""](?<href>/uc\?export=download[^'""]+)['""]",
+            html,
+            @"href\s*=\s*['""](?<href>(?:https://(?:drive\.google\.com|drive\.usercontent\.google\.com)|/)(?:uc\?|download\?)[^'""]+)['""]",
             RegexOptions.IgnoreCase);
         if (hrefMatch.Success)
         {
             var href = WebUtility.HtmlDecode(hrefMatch.Groups["href"].Value);
-            if (Uri.TryCreate(new Uri("https://drive.google.com/"), href, out var hrefUri))
+            if (Uri.TryCreate(new Uri("https://drive.google.com/"), href, out var hrefUri) &&
+                IsAllowedGoogleDriveDownloadHost(hrefUri))
+            {
                 return hrefUri;
+            }
         }
 
         return null;
     }
+
+    private static bool IsAllowedGoogleDriveDownloadHost(Uri uri) =>
+        uri.Scheme == Uri.UriSchemeHttps &&
+        (uri.Host.Equals("drive.google.com", StringComparison.OrdinalIgnoreCase) ||
+         uri.Host.Equals("docs.google.com", StringComparison.OrdinalIgnoreCase) ||
+         uri.Host.Equals("drive.usercontent.google.com", StringComparison.OrdinalIgnoreCase));
 
     private static string? ReadHtmlAttribute(string tag, string attributeName)
     {
