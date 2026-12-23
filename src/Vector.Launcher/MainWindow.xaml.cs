@@ -233,6 +233,7 @@ public partial class MainWindow : Window
         QuickModpackList.ItemsSource = _launcherProfiles;
         InstancePackComboBox.ItemsSource = _localModpacks;
         InstanceVersionComboBox.ItemsSource = _instanceVersions;
+        InstanceLoaderComboBox.ItemsSource = new[] { "Vanilla", "Fabric", "Forge", "NeoForge", "Quilt" };
         CommunityModpacksItems.ItemsSource = _communityModpacks;
         AiChatMessagesItems.ItemsSource = _aiChatMessages;
         _aiChatMessages.Add(new AiChatMessage(
@@ -4801,18 +4802,12 @@ public partial class MainWindow : Window
             RefreshInstanceVersionChoices(pack.MinecraftVersion);
 
             var loader = InstanceLoaderComboBox.Items
-                .OfType<ComboBoxItem>()
+                .Cast<string>()
                 .FirstOrDefault(item => string.Equals(
-                    item.Content?.ToString(),
+                    item,
                     pack.Loader,
                     StringComparison.OrdinalIgnoreCase));
-            InstanceLoaderComboBox.SelectedItem = loader ??
-                InstanceLoaderComboBox.Items
-                    .OfType<ComboBoxItem>()
-                    .FirstOrDefault(item => string.Equals(
-                        item.Content?.ToString(),
-                        "Vanilla",
-                        StringComparison.OrdinalIgnoreCase));
+            InstanceLoaderComboBox.SelectedItem = loader ?? "Vanilla";
         }
         finally
         {
@@ -4858,7 +4853,7 @@ public partial class MainWindow : Window
         {
             var selectedPack = InstancePackComboBox.SelectedItem as LocalModpack;
             var selectedVersion = InstanceVersionComboBox.SelectedItem as MinecraftVersion;
-            var selectedLoader = (InstanceLoaderComboBox.SelectedItem as ComboBoxItem)?.Content?.ToString();
+            var selectedLoader = InstanceLoaderComboBox.SelectedItem?.ToString();
             var instanceName = InstanceNameTextBox.Text.Trim();
 
             if (selectedPack is null)
