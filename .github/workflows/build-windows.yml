@@ -110,6 +110,22 @@ jobs:
               $window -notmatch 'Show\(\);\s*WindowState\s*=\s*WindowState\.Normal') {
             throw "The launcher must hide when Minecraft starts and restore when it exits."
           }
+          if ($window -notmatch 'ObservableCollection<LauncherProfile> _launcherProfiles' -or
+              $window -notmatch 'CreateInstance_Click' -or
+              $window -notmatch 'SelectedProfileId' -or
+              $window -notmatch 'ApplyArchiveToGameDirectoryAsync') {
+            throw "The launcher must create and launch named isolated game profiles from downloaded builds."
+          }
+          if ($service -notmatch 'shaderpacks' -or
+              $service -notmatch 'resourcepacks' -or
+              $service -notmatch 'InvalidDataException') {
+            throw "Local builds must safely deploy mods, shaders and resource packs into an isolated game folder."
+          }
+          if ($xaml -notmatch 'VectorScrollBarStyle' -or
+              $xaml -notmatch 'VirtualizingPanel\.VirtualizationMode="Recycling"' -or
+              $xaml -notmatch 'Text="＋"') {
+            throw "The launcher must use themed scrollbars, a virtualized profile picker and a plus create action."
+          }
 
       - name: Restore
         run: dotnet restore src/Vector.Launcher/Vector.Launcher.csproj
@@ -118,12 +134,12 @@ jobs:
         run: dotnet build src/Vector.Launcher/Vector.Launcher.csproj --configuration Release --no-restore
 
       - name: Publish self-contained single-file app
-        run: dotnet publish src/Vector.Launcher/Vector.Launcher.csproj --configuration Release --runtime win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:DebugType=None -p:DebugSymbols=false --output publish/VectorLauncher-1.0.61-win-x64
+        run: dotnet publish src/Vector.Launcher/Vector.Launcher.csproj --configuration Release --runtime win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:DebugType=None -p:DebugSymbols=false --output publish/VectorLauncher-1.0.62-win-x64
 
       - name: Stage exactly one executable
         shell: pwsh
         run: |
-          $publishDir = "publish/VectorLauncher-1.0.61-win-x64"
+          $publishDir = "publish/VectorLauncher-1.0.62-win-x64"
           $exe = Join-Path $publishDir "Vector.Launcher.exe"
           if (!(Test-Path $exe)) {
             Write-Error "Single-file executable was not produced: $exe"
@@ -131,7 +147,7 @@ jobs:
             exit 1
           }
 
-          $stageDir = "artifacts/VectorLauncher-1.0.61-win-x64"
+          $stageDir = "artifacts/VectorLauncher-1.0.62-win-x64"
           New-Item -ItemType Directory -Force $stageDir | Out-Null
           Copy-Item $exe (Join-Path $stageDir "Vector.Launcher.exe") -Force
 
@@ -146,7 +162,7 @@ jobs:
       - name: Upload single EXE
         uses: actions/upload-artifact@v4
         with:
-          name: VectorLauncher-1.0.61-ONE-FILE-win-x64
-          path: artifacts/VectorLauncher-1.0.61-win-x64/Vector.Launcher.exe
+          name: VectorLauncher-1.0.62-ONE-FILE-win-x64
+          path: artifacts/VectorLauncher-1.0.62-win-x64/Vector.Launcher.exe
           if-no-files-found: error
           retention-days: 30
