@@ -131,16 +131,40 @@ public sealed class ProfileService
 
         Directory.CreateDirectory(profile.DirectoryPath);
         var profileFile = Path.Combine(profile.DirectoryPath, "profile.json");
+        var temporaryFile = profileFile + ".tmp";
 
-        await using var stream = new FileStream(
-            profileFile,
-            FileMode.Create,
-            FileAccess.Write,
-            FileShare.None,
-            bufferSize: 4096,
-            useAsync: true);
+        try
+        {
+            await using (var stream = new FileStream(
+                temporaryFile,
+                FileMode.Create,
+                FileAccess.Write,
+                FileShare.None,
+                bufferSize: 4096,
+                useAsync: true))
+            {
+                await JsonSerializer.SerializeAsync(stream, profile, JsonOptions, cancellationToken);
+                await stream.FlushAsync(cancellationToken);
+            }
 
-        await JsonSerializer.SerializeAsync(stream, profile, JsonOptions, cancellationToken);
+            File.Move(temporaryFile, profileFile, overwrite: true);
+        }
+        finally
+        {
+            try
+            {
+                if (File.Exists(temporaryFile))
+                    File.Delete(temporaryFile);
+            }
+            catch (IOException)
+            {
+                // Cleanup must not hide the original profile-save failure.
+            }
+            catch (UnauthorizedAccessException)
+            {
+                // Cleanup must not hide the original profile-save failure.
+            }
+        }
     }
 
     private static string MakeSafeFolderName(string value)

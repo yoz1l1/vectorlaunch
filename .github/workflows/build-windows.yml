@@ -44,6 +44,34 @@ jobs:
             throw "Appearance settings save must only be invoked by its explicit button handler."
           }
 
+      - name: Validate Supabase bootstrap schema
+        shell: pwsh
+        run: |
+          $schema = Get-Content "supabase/schema.sql" -Raw
+          $tables = [regex]::Matches($schema, '(?im)^create table if not exists public\.community_modpacks\s*\(')
+          if ($tables.Count -ne 1) {
+            throw "Expected exactly one community_modpacks table definition."
+          }
+
+          $tableBlocks = [regex]::Matches($schema, '(?is)create table if not exists public\.community_modpacks\s*\((.*?)\r?\n\);')
+          if ($tableBlocks.Count -ne 1) {
+            throw "community_modpacks table definition is truncated or malformed."
+          }
+
+          $tableBody = $tableBlocks[0].Groups[1].Value
+          foreach ($column in @("id", "name", "creator_nickname", "description", "minecraft_version", "loader", "drive_file_id", "drive_url", "mods_list", "owner_token_hash", "is_public", "created_at", "updated_at")) {
+            if (-not [regex]::IsMatch($tableBody, "(?im)^\s*" + [regex]::Escape($column) + "\s+")) {
+              throw "community_modpacks is missing required column: $column"
+            }
+          }
+
+          if ([regex]::Matches($schema, '(?im)^create or replace function public\.consume_community_submission_quota\(').Count -ne 1) {
+            throw "Expected exactly one community submission quota function."
+          }
+          if ($schema -match '(?im)^\s*grant select\s*\([^)]*owner_token_hash') {
+            throw "owner_token_hash must never be readable through the public API."
+          }
+
       - name: Restore
         run: dotnet restore src/Vector.Launcher/Vector.Launcher.csproj
 
@@ -51,12 +79,12 @@ jobs:
         run: dotnet build src/Vector.Launcher/Vector.Launcher.csproj --configuration Release --no-restore
 
       - name: Publish self-contained single-file app
-        run: dotnet publish src/Vector.Launcher/Vector.Launcher.csproj --configuration Release --runtime win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:DebugType=None -p:DebugSymbols=false --output publish/VectorLauncher-1.0.57-win-x64
+        run: dotnet publish src/Vector.Launcher/Vector.Launcher.csproj --configuration Release --runtime win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:DebugType=None -p:DebugSymbols=false --output publish/VectorLauncher-1.0.58-win-x64
 
       - name: Stage exactly one executable
         shell: pwsh
         run: |
-          $publishDir = "publish/VectorLauncher-1.0.57-win-x64"
+          $publishDir = "publish/VectorLauncher-1.0.58-win-x64"
           $exe = Join-Path $publishDir "Vector.Launcher.exe"
           if (!(Test-Path $exe)) {
             Write-Error "Single-file executable was not produced: $exe"
@@ -64,7 +92,7 @@ jobs:
             exit 1
           }
 
-          $stageDir = "artifacts/VectorLauncher-1.0.57-win-x64"
+          $stageDir = "artifacts/VectorLauncher-1.0.58-win-x64"
           New-Item -ItemType Directory -Force $stageDir | Out-Null
           Copy-Item $exe (Join-Path $stageDir "Vector.Launcher.exe") -Force
 
@@ -79,7 +107,7 @@ jobs:
       - name: Upload single EXE
         uses: actions/upload-artifact@v4
         with:
-          name: VectorLauncher-1.0.57-ONE-FILE-win-x64
-          path: artifacts/VectorLauncher-1.0.57-win-x64/Vector.Launcher.exe
+          name: VectorLauncher-1.0.58-ONE-FILE-win-x64
+          path: artifacts/VectorLauncher-1.0.58-win-x64/Vector.Launcher.exe
           if-no-files-found: error
           retention-days: 30

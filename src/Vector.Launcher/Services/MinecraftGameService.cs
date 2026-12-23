@@ -34,7 +34,8 @@ public sealed class MinecraftGameService
             case "Fabric":
             {
                 progress?.Report(new GameInstallProgress("Установка Fabric Loader", null));
-                var installer = new FabricInstaller(new HttpClient());
+                using var httpClient = new HttpClient();
+                var installer = new FabricInstaller(httpClient);
                 installedVersionId = string.IsNullOrWhiteSpace(profile.LoaderVersion)
                     ? await installer.Install(profile.GameVersion, path)
                     : await installer.Install(profile.GameVersion, profile.LoaderVersion, path);
@@ -44,7 +45,8 @@ public sealed class MinecraftGameService
             case "Quilt":
             {
                 progress?.Report(new GameInstallProgress("Установка Quilt Loader", null));
-                var installer = new QuiltInstaller(new HttpClient());
+                using var httpClient = new HttpClient();
+                var installer = new QuiltInstaller(httpClient);
                 installedVersionId = string.IsNullOrWhiteSpace(profile.LoaderVersion)
                     ? await installer.Install(profile.GameVersion, path)
                     : await installer.Install(profile.GameVersion, profile.LoaderVersion, path);
