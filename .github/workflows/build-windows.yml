@@ -164,6 +164,20 @@ jobs:
               $window -notmatch 'ImportFromGoogleDriveAsync\(') {
             throw "The modpack library must expose Google Drive link import for both files and folders."
           }
+
+          if ($service -notmatch 'GoogleDriveImportProgress' -or
+              $service -notmatch 'progress\.Report\(new GoogleDriveImportProgress' -or
+              $window -notmatch 'new Progress<GoogleDriveImportProgress>' -or
+              $window -notmatch 'SetModpackImportProgress\(' -or
+              $xaml -notmatch 'x:Name="ModpackImportProgressBar"') {
+            throw "Google Drive file and folder imports must report download progress to the launcher UI."
+          }
+          if ($xaml -notmatch 'Все, у кого есть ссылка' -or
+              $xaml -notmatch 'роль «Читатель»' -or
+              $xaml -notmatch 'resourcepacks' -or
+              $xaml -notmatch '512 МБ') {
+            throw "The modpack import screen must explain public Drive permissions, supported folders and size limits."
+          }
           if ($window -notmatch 'AppliedModpackFingerprint' -or
               $window -notmatch 'GetArchiveFingerprintAsync\(pack\)' -or
               $window -notmatch 'ApplyArchiveToGameDirectoryAsync\(') {
@@ -188,12 +202,12 @@ jobs:
         run: dotnet build src/Vector.Launcher/Vector.Launcher.csproj --configuration Release --no-restore
 
       - name: Publish self-contained single-file app
-        run: dotnet publish src/Vector.Launcher/Vector.Launcher.csproj --configuration Release --runtime win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:DebugType=None -p:DebugSymbols=false --output publish/VectorLauncher-1.0.67-win-x64
+        run: dotnet publish src/Vector.Launcher/Vector.Launcher.csproj --configuration Release --runtime win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:DebugType=None -p:DebugSymbols=false --output publish/VectorLauncher-1.0.68-win-x64
 
       - name: Stage exactly one executable
         shell: pwsh
         run: |
-          $publishDir = "publish/VectorLauncher-1.0.67-win-x64"
+          $publishDir = "publish/VectorLauncher-1.0.68-win-x64"
           $exe = Join-Path $publishDir "Vector.Launcher.exe"
           if (!(Test-Path $exe)) {
             Write-Error "Single-file executable was not produced: $exe"
@@ -201,7 +215,7 @@ jobs:
             exit 1
           }
 
-          $stageDir = "artifacts/VectorLauncher-1.0.67-win-x64"
+          $stageDir = "artifacts/VectorLauncher-1.0.68-win-x64"
           New-Item -ItemType Directory -Force $stageDir | Out-Null
           Copy-Item $exe (Join-Path $stageDir "Vector.Launcher.exe") -Force
 
@@ -216,7 +230,7 @@ jobs:
       - name: Upload single EXE
         uses: actions/upload-artifact@v4
         with:
-          name: VectorLauncher-1.0.67-ONE-FILE-win-x64
-          path: artifacts/VectorLauncher-1.0.67-win-x64/Vector.Launcher.exe
+          name: VectorLauncher-1.0.68-ONE-FILE-win-x64
+          path: artifacts/VectorLauncher-1.0.68-win-x64/Vector.Launcher.exe
           if-no-files-found: error
           retention-days: 30
