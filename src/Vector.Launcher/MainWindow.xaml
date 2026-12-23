@@ -975,6 +975,16 @@
                                   Stretch="Uniform" />
                         </Button>
                     </Grid>
+                    <StackPanel x:Name="GameLaunchProgressPanel" Visibility="Collapsed"
+                                Margin="0,0,0,8">
+                        <TextBlock x:Name="GameLaunchStatusText" Text=""
+                                   FontFamily="Segoe UI" FontSize="8"
+                                   Foreground="#C8C8C8" TextTrimming="CharacterEllipsis"
+                                   Margin="2,0,0,4" />
+                        <ProgressBar x:Name="GameLaunchProgressBar" Height="3"
+                                     Minimum="0" Maximum="100" Value="0"
+                                     Background="#292929" Foreground="#D8D8D8" />
+                    </StackPanel>
                     <Button x:Name="PlayButton" Tag="PlayOutline"
                             Style="{StaticResource MagneticPrimaryButtonStyle}"
                             Width="420" Height="60" HorizontalAlignment="Stretch"
@@ -984,7 +994,7 @@
                                     VerticalAlignment="Center">
                             <TextBlock Text="▶" FontFamily="Segoe UI Symbol" FontSize="18"
                                        Margin="0,0,8,0" VerticalAlignment="Center" />
-                            <TextBlock Text="Играть" FontSize="18" FontWeight="Bold"
+                            <TextBlock x:Name="PlayButtonLabel" Text="Играть" FontSize="18" FontWeight="Bold"
                                        VerticalAlignment="Center" />
                         </StackPanel>
                     </Button>
@@ -1011,8 +1021,8 @@
                     </Border.Effect>
                     <TextBox x:Name="QuickNicknameBox"
                              Style="{StaticResource QuickNicknameTextBoxStyle}"
-                             MaxLength="25"
-                             ToolTip="Ник: 3–25 латинских букв, цифр или подчёркиваний"
+                             MaxLength="16"
+                             ToolTip="Игровой ник: 3–16 латинских букв, цифр или подчёркиваний"
                              GotFocus="QuickNicknameBox_GotFocus"
                              LostFocus="QuickNicknameBox_LostFocus"
                              KeyDown="QuickNicknameBox_KeyDown" />
@@ -2828,7 +2838,20 @@
                 <Border Width="23" Height="20" Margin="0,7,0,0"
                         CornerRadius="7" Background="#242424"
                         BorderBrush="#E0E0E0" BorderThickness="1.2"
-                        VerticalAlignment="Top" />
+                        VerticalAlignment="Top">
+                    <Grid Margin="4,4">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <Ellipse Width="4.5" Height="4.5" Stroke="#FFFFFF"
+                                 StrokeThickness="1" Fill="Transparent"
+                                 HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        <Ellipse Grid.Column="1" Width="4.5" Height="4.5"
+                                 Stroke="#FFFFFF" StrokeThickness="1" Fill="Transparent"
+                                 HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    </Grid>
+                </Border>
                 <Border Width="4" Height="8" Margin="0,5,0,0"
                         Background="#C8C8C8" CornerRadius="1.5"
                         HorizontalAlignment="Left" VerticalAlignment="Center" />
@@ -2894,7 +2917,20 @@
                                 <Border Width="19" Height="16" Margin="0,6,0,0"
                                         CornerRadius="6" Background="#242424"
                                         BorderBrush="#E0E0E0" BorderThickness="1.1"
-                                        VerticalAlignment="Top" />
+                                        VerticalAlignment="Top">
+                                    <Grid Margin="3,3">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="*" />
+                                        </Grid.ColumnDefinitions>
+                                        <Ellipse Width="3.8" Height="3.8" Stroke="#FFFFFF"
+                                                 StrokeThickness="0.9" Fill="Transparent"
+                                                 HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                        <Ellipse Grid.Column="1" Width="3.8" Height="3.8"
+                                                 Stroke="#FFFFFF" StrokeThickness="0.9" Fill="Transparent"
+                                                 HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                    </Grid>
+                                </Border>
                                 <Border Width="3" Height="7" Margin="0,4,0,0"
                                         Background="#C8C8C8" CornerRadius="1"
                                         HorizontalAlignment="Left" VerticalAlignment="Center" />
