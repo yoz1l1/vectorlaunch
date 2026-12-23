@@ -2754,8 +2754,8 @@
                                                 Click="ImportModpack_Click" />
                                     </Grid>
 
-                                    <TextBlock Text="Основной способ импорта — публичная ссылка Google Drive на ZIP/MRPACK или папку с файлами сборки."
-                                               FontSize="10.5" Foreground="#AFAFAF"
+                                    <TextBlock Text="Быстрый импорт — ссылка Google Drive. Для файла подойдут ZIP и MRPACK, для папки — вся сборка целиком."
+                                               FontSize="10" Foreground="#AFAFAF"
                                                TextWrapping="Wrap" Margin="0,0,0,8" />
                                     <Grid Margin="0,0,0,12">
                                         <Grid.ColumnDefinitions>
@@ -2770,14 +2770,61 @@
                                                      Foreground="#F3F3F3" CaretBrush="White"
                                                      FontFamily="Segoe UI" FontSize="11"
                                                      Padding="3,7"
-                                                     ToolTip="Вставь ссылку Google Drive на ZIP, MRPACK или папку" />
+                                                     ToolTip="Вставь ссылку Google Drive на ZIP, MRPACK или папку. Доступ должен быть открыт для всех по ссылке." />
                                         </Border>
                                         <Button x:Name="ImportModpackDriveButton" Grid.Column="1"
                                                 Content="Импорт по ссылке" Tag="NoMagnetic"
                                                 Style="{StaticResource DrawerPrimaryButtonStyle}"
                                                 MinHeight="38" Padding="12,4"
+                                                ToolTip="Скачает файл или все файлы из общей папки Google Drive."
                                                 Click="ImportModpackFromDrive_Click" />
                                     </Grid>
+
+                                    <Border x:Name="ModpackImportProgressPanel"
+                                            Background="#1B1B1B" BorderBrush="#414141"
+                                            BorderThickness="1" CornerRadius="9"
+                                            Padding="10,8" Margin="0,0,0,10"
+                                            Visibility="Collapsed">
+                                        <StackPanel>
+                                            <TextBlock x:Name="ModpackImportProgressText"
+                                                       Text="Подготовка загрузки"
+                                                       FontSize="9.5" Foreground="#F0F0F0"
+                                                       TextWrapping="Wrap" />
+                                            <ProgressBar x:Name="ModpackImportProgressBar"
+                                                         Height="5" Margin="0,7,0,5"
+                                                         Minimum="0" Maximum="100" Value="0"
+                                                         Background="#303030" Foreground="#D8D8D8" />
+                                            <TextBlock x:Name="ModpackImportProgressDetails"
+                                                       Text="" FontSize="9"
+                                                       Foreground="#AFAFAF"
+                                                       TextWrapping="Wrap" />
+                                        </StackPanel>
+                                    </Border>
+
+                                    <Border Background="#1B1B1B" BorderBrush="#373737"
+                                            BorderThickness="1" CornerRadius="9"
+                                            Padding="10,8" Margin="0,0,0,10">
+                                        <StackPanel>
+                                            <TextBlock Text="КАК ИМПОРТИРОВАТЬ"
+                                                       FontSize="8.5" Foreground="#D8D8D8"
+                                                       FontWeight="SemiBold" Margin="0,0,0,5" />
+                                            <TextBlock Text="1. На Google Drive нажми «Поделиться» → «Общий доступ»."
+                                                       FontSize="9.5" Foreground="#B8B8B8"
+                                                       TextWrapping="Wrap" />
+                                            <TextBlock Text="2. Выбери «Все, у кого есть ссылка» и роль «Читатель» — иначе лаунчер не сможет скачать файлы."
+                                                       FontSize="9.5" Foreground="#B8B8B8"
+                                                       TextWrapping="Wrap" Margin="0,3,0,0" />
+                                            <TextBlock Text="3. Скопируй ссылку на ZIP/MRPACK или папку и вставь её в поле выше."
+                                                       FontSize="9.5" Foreground="#B8B8B8"
+                                                       TextWrapping="Wrap" Margin="0,3,0,0" />
+                                            <TextBlock Text="Для папки: mods, config, shaderpacks, resourcepacks. После импорта выбери сборку в игровом профиле и нажми «Играть»."
+                                                       FontSize="9.5" Foreground="#B8B8B8"
+                                                       TextWrapping="Wrap" Margin="0,3,0,0" />
+                                            <TextBlock Text="Архив ZIP/MRPACK: до 2 ГБ. В папке: до 512 МБ на файл и до 2 ГБ суммарно."
+                                                       FontSize="9" Foreground="#858585"
+                                                       TextWrapping="Wrap" Margin="0,4,0,0" />
+                                        </StackPanel>
+                                    </Border>
 
                                     <TextBox x:Name="ModpackSearchBox" Visibility="Collapsed"
                                              TextChanged="ModpackSearchBox_TextChanged" />
