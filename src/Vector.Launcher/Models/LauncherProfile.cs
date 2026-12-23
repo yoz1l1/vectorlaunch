@@ -43,6 +43,9 @@ public sealed class LauncherProfile
     [JsonPropertyName("appliedModpackUpdatedAtUtc")]
     public DateTimeOffset AppliedModpackUpdatedAtUtc { get; set; }
 
+    [JsonPropertyName("appliedModpackFingerprint")]
+    public string AppliedModpackFingerprint { get; set; } = string.Empty;
+
     [JsonIgnore]
     public string DisplayCreatedAt => CreatedAtUtc.ToLocalTime().ToString("dd.MM.yyyy HH:mm");
 
