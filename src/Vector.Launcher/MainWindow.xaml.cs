@@ -39,6 +39,7 @@ public partial class MainWindow : Window
     private readonly ObservableCollection<MinecraftVersion> _releaseVersions = [];
     private readonly ObservableCollection<LocalModpack> _localModpacks = [];
     private readonly ObservableCollection<LauncherProfile> _launcherProfiles = [];
+    private readonly ObservableCollection<MinecraftVersion> _instanceVersions = [];
     private readonly ObservableCollection<LocalModpack> _visibleModpacks = [];
     private readonly ObservableCollection<PublicModpack> _communityModpacks = [];
     private readonly ObservableCollection<AiChatMessage> _aiChatMessages = [];
@@ -230,6 +231,8 @@ public partial class MainWindow : Window
         MainVersionCombo.ItemsSource = _releaseVersions;
         ModpacksItems.ItemsSource = _visibleModpacks;
         QuickModpackList.ItemsSource = _launcherProfiles;
+        InstancePackComboBox.ItemsSource = _localModpacks;
+        InstanceVersionComboBox.ItemsSource = _instanceVersions;
         CommunityModpacksItems.ItemsSource = _communityModpacks;
         AiChatMessagesItems.ItemsSource = _aiChatMessages;
         _aiChatMessages.Add(new AiChatMessage(
@@ -643,6 +646,9 @@ public partial class MainWindow : Window
             _isSyncingVersionSelection = true;
             MainVersionCombo.SelectedItem = selected ?? _releaseVersions.FirstOrDefault();
             _isSyncingVersionSelection = false;
+
+            if (InstanceCreationOverlay.Visibility == Visibility.Visible)
+                RefreshInstanceVersionChoices();
 
             if (MainVersionCombo.SelectedItem is MinecraftVersion selectedVersion)
             {
@@ -4489,6 +4495,8 @@ public partial class MainWindow : Window
     }
 
     private bool _isSyncingQuickModpackSelection;
+    private bool _isSyncingInstanceDefaults;
+    private string _suggestedInstanceName = string.Empty;
 
     private void UpdateQuickModpackSelectionDisplay()
     {
@@ -4670,58 +4678,232 @@ public partial class MainWindow : Window
         }
     }
 
-    private async void CreateInstance_Click(object sender, RoutedEventArgs e)
+    private void CreateInstance_Click(object sender, RoutedEventArgs e)
+    {
+        OpenInstanceCreationOverlay();
+    }
+
+    private void OpenInstanceCreationOverlay()
     {
         CloseQuickModpackPicker();
 
         if (_localModpacks.Count == 0)
         {
-            MessageBox.Show(
-                this,
-                "Сначала создай или импортируй сборку во вкладке «Сборки». После этого её можно будет добавить как отдельный игровой профиль.",
-                "Vector · нет скачанных сборок",
-                MessageBoxButton.OK,
-                MessageBoxImage.Information);
-            OpenPacksFromQuickPicker_Click(sender, e);
+            SetStatus("Сначала создай или импортируй сборку во вкладке «Сборки».");
+            OpenPacksFromQuickPicker_Click(this, new RoutedEventArgs());
             return;
         }
 
-        var dialog = new InstanceCreationDialog(_localModpacks.ToArray())
+        _suggestedInstanceName = string.Empty;
+        InstanceNameTextBox.Clear();
+        InstanceCreationStatusText.Text = string.Empty;
+        InstanceCreationStatusText.Visibility = Visibility.Collapsed;
+
+        _isSyncingInstanceDefaults = true;
+        try
         {
-            Owner = this
+            InstancePackComboBox.SelectedItem = _localModpacks[0];
+        }
+        finally
+        {
+            _isSyncingInstanceDefaults = false;
+        }
+        ApplySelectedBuildToInstanceForm();
+
+        InstanceCreationOverlay.BeginAnimation(UIElement.OpacityProperty, null);
+        InstanceCreationTransform.BeginAnimation(TranslateTransform.YProperty, null);
+        InstanceCreationOverlay.Visibility = Visibility.Visible;
+        InstanceCreationOverlay.IsHitTestVisible = true;
+        InstanceCreationOverlay.Opacity = 0d;
+        InstanceCreationTransform.Y = 12d;
+
+        var fade = new DoubleAnimation(0d, 1d, TimeSpan.FromMilliseconds(210d))
+        {
+            FillBehavior = FillBehavior.Stop,
+            EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
         };
-        if (dialog.ShowDialog() != true)
+        fade.Completed += (_, _) =>
+        {
+            if (InstanceCreationOverlay.Visibility == Visibility.Visible)
+                InstanceCreationOverlay.Opacity = 1d;
+        };
+        InstanceCreationOverlay.BeginAnimation(UIElement.OpacityProperty, fade);
+
+        var slide = new DoubleAnimation(12d, 0d, TimeSpan.FromMilliseconds(250d))
+        {
+            FillBehavior = FillBehavior.Stop,
+            EasingFunction = new QuinticEase { EasingMode = EasingMode.EaseOut }
+        };
+        slide.Completed += (_, _) =>
+        {
+            if (InstanceCreationOverlay.Visibility == Visibility.Visible)
+                InstanceCreationTransform.Y = 0d;
+        };
+        InstanceCreationTransform.BeginAnimation(TranslateTransform.YProperty, slide);
+    }
+
+    private void CloseInstanceCreationOverlay()
+    {
+        if (InstanceCreationOverlay.Visibility != Visibility.Visible)
             return;
+
+        InstanceCreationOverlay.IsHitTestVisible = false;
+        var fade = new DoubleAnimation(
+            InstanceCreationOverlay.Opacity,
+            0d,
+            TimeSpan.FromMilliseconds(160d))
+        {
+            FillBehavior = FillBehavior.Stop,
+            EasingFunction = new CubicEase { EasingMode = EasingMode.EaseIn }
+        };
+        fade.Completed += (_, _) =>
+        {
+            InstanceCreationOverlay.Visibility = Visibility.Collapsed;
+            InstanceCreationOverlay.Opacity = 0d;
+            InstanceCreationTransform.BeginAnimation(TranslateTransform.YProperty, null);
+            InstanceCreationTransform.Y = 12d;
+        };
+        InstanceCreationOverlay.BeginAnimation(UIElement.OpacityProperty, fade);
+    }
+
+    private void CloseInstanceCreation_Click(object sender, RoutedEventArgs e)
+    {
+        CloseInstanceCreationOverlay();
+    }
+
+    private void InstancePackComboBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_isSyncingInstanceDefaults)
+            return;
+
+        ApplySelectedBuildToInstanceForm();
+    }
+
+    private void ApplySelectedBuildToInstanceForm()
+    {
+        if (InstancePackComboBox.SelectedItem is not LocalModpack pack)
+            return;
+
+        var enteredName = InstanceNameTextBox.Text.Trim();
+        if (string.IsNullOrWhiteSpace(enteredName) ||
+            string.Equals(enteredName, _suggestedInstanceName, StringComparison.Ordinal))
+        {
+            InstanceNameTextBox.Text = pack.Name;
+        }
+        _suggestedInstanceName = pack.Name;
+
+        InstancePackDetailsText.Text =
+            $"{pack.DisplaySize} · Minecraft {pack.MinecraftVersion} · {pack.Loader}";
+
+        _isSyncingInstanceDefaults = true;
+        try
+        {
+            RefreshInstanceVersionChoices(pack.MinecraftVersion);
+
+            var loader = InstanceLoaderComboBox.Items
+                .OfType<ComboBoxItem>()
+                .FirstOrDefault(item => string.Equals(
+                    item.Content?.ToString(),
+                    pack.Loader,
+                    StringComparison.OrdinalIgnoreCase));
+            InstanceLoaderComboBox.SelectedItem = loader ??
+                InstanceLoaderComboBox.Items
+                    .OfType<ComboBoxItem>()
+                    .FirstOrDefault(item => string.Equals(
+                        item.Content?.ToString(),
+                        "Vanilla",
+                        StringComparison.OrdinalIgnoreCase));
+        }
+        finally
+        {
+            _isSyncingInstanceDefaults = false;
+        }
+    }
+
+    private void RefreshInstanceVersionChoices(string? preferredVersionId = null)
+    {
+        var currentVersionId = preferredVersionId ??
+            (InstanceVersionComboBox.SelectedItem as MinecraftVersion)?.Id;
+
+        _instanceVersions.Clear();
+        foreach (var version in _releaseVersions)
+            _instanceVersions.Add(version);
+
+        var packVersion = (InstancePackComboBox.SelectedItem as LocalModpack)?.MinecraftVersion;
+        if (!string.IsNullOrWhiteSpace(packVersion) &&
+            !_instanceVersions.Any(version => string.Equals(
+                version.Id, packVersion, StringComparison.OrdinalIgnoreCase)))
+        {
+            _instanceVersions.Insert(0, new MinecraftVersion
+            {
+                Id = packVersion,
+                Type = "release"
+            });
+        }
+
+        var selected = _instanceVersions.FirstOrDefault(version =>
+            string.Equals(version.Id, currentVersionId, StringComparison.OrdinalIgnoreCase))
+            ?? _instanceVersions.FirstOrDefault(version =>
+                string.Equals(version.Id, packVersion, StringComparison.OrdinalIgnoreCase))
+            ?? _instanceVersions.FirstOrDefault();
+        InstanceVersionComboBox.SelectedItem = selected;
+    }
+
+    private async void ConfirmInstanceCreation_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is Button createButton)
+            createButton.IsEnabled = false;
 
         try
         {
+            var selectedPack = InstancePackComboBox.SelectedItem as LocalModpack;
+            var selectedVersion = InstanceVersionComboBox.SelectedItem as MinecraftVersion;
+            var selectedLoader = (InstanceLoaderComboBox.SelectedItem as ComboBoxItem)?.Content?.ToString();
+            var instanceName = InstanceNameTextBox.Text.Trim();
+
+            if (selectedPack is null)
+                throw new InvalidOperationException("Выбери скачанную сборку.");
+            if (instanceName.Length is < 2 or > 48)
+                throw new InvalidOperationException("Название профиля должно содержать от 2 до 48 символов.");
+            if (selectedVersion is null || string.IsNullOrWhiteSpace(selectedVersion.Id))
+                throw new InvalidOperationException("Выбери версию Minecraft.");
+            if (selectedLoader is not ("Vanilla" or "Fabric" or "Forge" or "NeoForge" or "Quilt"))
+                throw new InvalidOperationException("Выбери поддерживаемый загрузчик.");
+
+            InstanceCreationStatusText.Text = "Создаю отдельный игровой профиль…";
+            InstanceCreationStatusText.Foreground = new SolidColorBrush(Color.FromRgb(190, 190, 190));
+            InstanceCreationStatusText.Visibility = Visibility.Visible;
+
             var maximumRamMb = Math.Clamp(
                 (int)Math.Round(RamSlider.Value / 512d) * 512,
                 1024,
                 16384);
-            var version = new MinecraftVersion
-            {
-                Id = dialog.MinecraftVersion,
-                Type = "release"
-            };
-
             var profile = await _profileService.CreateProfileAsync(
-                version,
-                dialog.Loader,
+                selectedVersion,
+                selectedLoader,
                 loaderVersion: string.Empty,
                 maximumRamMb: maximumRamMb,
-                profileName: dialog.InstanceName,
-                localModpackId: dialog.SelectedPack.Id);
+                profileName: instanceName,
+                localModpackId: selectedPack.Id);
 
             _launcherProfiles.Insert(0, profile);
             _settings.SelectedProfileId = profile.Id;
             await _settingsService.SaveSelectedProfileIdAsync(profile.Id);
             UpdateQuickModpackSelectionDisplay();
-            SetStatus($"Создан профиль «{profile.Name}». Первый запуск установит Minecraft и файлы сборки.");
+            CloseInstanceCreationOverlay();
+            SetStatus(
+                $"Создан профиль «{profile.Name}»: Minecraft {profile.GameVersion} · {profile.Loader}. Сборка будет установлена при нажатии «Играть».");
         }
         catch (Exception ex)
         {
-            ShowError("Не удалось создать игровой профиль", ex);
+            InstanceCreationStatusText.Text = ex.Message;
+            InstanceCreationStatusText.Foreground = new SolidColorBrush(Color.FromRgb(220, 180, 125));
+            InstanceCreationStatusText.Visibility = Visibility.Visible;
+        }
+        finally
+        {
+            if (sender is Button createButtonAfter)
+                createButtonAfter.IsEnabled = true;
         }
     }
 
