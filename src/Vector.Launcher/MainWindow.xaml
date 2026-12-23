@@ -1321,13 +1321,7 @@
                                            Foreground="#C8C8C8" Margin="2,12,0,7" />
                                 <ComboBox x:Name="InstanceLoaderComboBox"
                                           Style="{StaticResource InstanceComboBoxStyle}"
-                                          ToolTip="Загрузчик, указанный в выбранной сборке">
-                                    <ComboBoxItem Content="Vanilla" />
-                                    <ComboBoxItem Content="Fabric" />
-                                    <ComboBoxItem Content="Forge" />
-                                    <ComboBoxItem Content="NeoForge" />
-                                    <ComboBoxItem Content="Quilt" />
-                                </ComboBox>
+                                          ToolTip="Загрузчик, указанный в выбранной сборке" />
                             </StackPanel>
                         </Grid>
 
