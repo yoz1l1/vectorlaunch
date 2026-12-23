@@ -547,9 +547,11 @@ public sealed class LocalModpackService
             static string NormalizeLoader(string identifier)
             {
                 var value = identifier.Trim().ToLowerInvariant();
-                if (value.StartsWith("fabric", StringComparison.Ordinal))
+                if (value.StartsWith("fabric", StringComparison.Ordinal) ||
+                    value.StartsWith("net.fabricmc", StringComparison.Ordinal))
                     return "Fabric";
-                if (value.StartsWith("forge", StringComparison.Ordinal))
+                if (value.StartsWith("forge", StringComparison.Ordinal) ||
+                    value.StartsWith("net.minecraftforge", StringComparison.Ordinal))
                     return "Forge";
                 if (value.StartsWith("neoforge", StringComparison.Ordinal) ||
                     value.StartsWith("net.neoforged", StringComparison.Ordinal))
