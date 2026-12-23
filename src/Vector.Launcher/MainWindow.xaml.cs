@@ -5830,7 +5830,8 @@ public partial class MainWindow : Window
                 if (!string.Equals(
                     profile.AppliedModpackFingerprint,
                     archiveFingerprint,
-                    StringComparison.Ordinal))
+                    StringComparison.Ordinal) ||
+                    !Directory.Exists(Path.Combine(profile.GameDirectory, "mods")))
                 {
                     SetGameLaunchProgress(
                         $"Устанавливаю моды и файлы сборки «{pack.Name}» в игровой профиль…",
