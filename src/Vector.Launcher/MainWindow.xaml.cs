@@ -5320,14 +5320,20 @@ public partial class MainWindow : Window
         }
 
         ImportModpackDriveButton.IsEnabled = false;
+        SetModpackImportProgress(
+            "Подключаюсь к Google Drive",
+            null,
+            "Проверяю ссылку и доступ к файлам…");
+
         try
         {
-            SetStatus("Подключаюсь к Google Drive и загружаю файлы сборки…");
+            var progress = new Progress<GoogleDriveImportProgress>(UpdateModpackImportProgress);
             var pack = await _modpackService.ImportFromGoogleDriveAsync(
                 shareUrl,
                 name: null,
                 description: string.Empty,
-                creatorNicknameSnapshot: GetModpackCreatorNicknameSnapshot());
+                creatorNicknameSnapshot: GetModpackCreatorNicknameSnapshot(),
+                progress: progress);
 
             _localModpacks.Insert(0, pack);
             RefreshVisibleModpacks();
@@ -5335,16 +5341,88 @@ public partial class MainWindow : Window
             UpdateQuickModpackSelectionDisplay();
             SetModpackLibraryTab(showCatalog: false);
             ModpackDriveLinkBox.Clear();
+            SetModpackImportProgress(
+                "Импорт завершён",
+                100d,
+                $"«{pack.Name}» добавлена в твою коллекцию.");
             SetStatus($"Сборка «{pack.Name}» импортирована из Google Drive.");
         }
         catch (Exception ex)
         {
+            SetModpackImportProgress("Не удалось импортировать сборку", 0d, ex.Message);
             ShowError("Не удалось импортировать сборку из Google Drive", ex);
         }
         finally
         {
             ImportModpackDriveButton.IsEnabled = true;
         }
+    }
+
+    private void UpdateModpackImportProgress(GoogleDriveImportProgress update)
+    {
+        var title = update.Stage;
+        if (!string.IsNullOrWhiteSpace(update.CurrentFileName))
+            title += $" · {Path.GetFileName(update.CurrentFileName)}";
+
+        var percentage = update.CurrentFileTotalBytes is > 0
+            ? Math.Clamp(update.CurrentFileBytes * 100d / update.CurrentFileTotalBytes.Value, 0d, 100d)
+            : (double?)null;
+
+        string details;
+        if (update.IsFolder)
+        {
+            var folderDetails =
+                $"Скачано всего: {FormatDataSize(update.TotalDownloadedBytes)} · файлов: {update.CompletedFiles}";
+            details = percentage.HasValue
+                ? $"{percentage.Value:0}% текущего файла · {folderDetails}"
+                : folderDetails;
+            if (!percentage.HasValue && update.CurrentFileBytes > 0)
+                details = $"{FormatDataSize(update.CurrentFileBytes)} · {details}";
+        }
+        else if (percentage.HasValue)
+        {
+            details =
+                $"{FormatDataSize(update.CurrentFileBytes)} из {FormatDataSize(update.CurrentFileTotalBytes!.Value)} · {percentage.Value:0}%";
+        }
+        else
+        {
+            details = update.CurrentFileBytes > 0
+                ? $"Скачано: {FormatDataSize(update.CurrentFileBytes)} · общий размер пока неизвестен"
+                : "Ожидаю данные от Google Drive…";
+        }
+
+        SetModpackImportProgress(title, percentage, details);
+    }
+
+    private void SetModpackImportProgress(string title, double? percentage, string details)
+    {
+        ModpackImportProgressPanel.Visibility = Visibility.Visible;
+        ModpackImportProgressText.Text = title;
+        ModpackImportProgressDetails.Text = details;
+
+        if (percentage.HasValue)
+        {
+            ModpackImportProgressBar.IsIndeterminate = false;
+            ModpackImportProgressBar.Value = Math.Clamp(percentage.Value, 0d, 100d);
+        }
+        else
+        {
+            ModpackImportProgressBar.IsIndeterminate = true;
+        }
+    }
+
+    private static string FormatDataSize(long bytes)
+    {
+        string[] units = ["Б", "КБ", "МБ", "ГБ", "ТБ"];
+        double value = Math.Max(0, bytes);
+        var unit = 0;
+        while (value >= 1024d && unit < units.Length - 1)
+        {
+            value /= 1024d;
+            unit++;
+        }
+
+        return $"{value:0.#} {units[unit]}";
     }
 
     private void OpenModpackWorkspace_Click(object sender, RoutedEventArgs e)
