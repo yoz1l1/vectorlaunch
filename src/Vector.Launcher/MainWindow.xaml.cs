@@ -5228,6 +5228,12 @@ public partial class MainWindow : Window
             }
 
             await _modpackService.UpdateMetadataAsync(pack);
+            if (_modpackService.GetWorkspaceDirectory(pack) is not null)
+            {
+                BuildEditorStatusText.Text = "Собираю архив с актуальными модами и файлами…";
+                await _modpackService.RebuildArchiveAsync(pack);
+            }
+
             _editingBuild = pack;
 
             RefreshVisibleModpacks();
