@@ -5855,6 +5855,10 @@ public partial class MainWindow : Window
         if (selectedProfile is not null)
             SyncMainControlsToProfile(selectedProfile);
 
+        var requestedModpackId = selectedProfile?.LocalModpackId ?? string.Empty;
+        if (string.IsNullOrWhiteSpace(requestedModpackId))
+            requestedModpackId = _settings.SelectedModpackId;
+
         var version = selectedProfile is not null
             ? new MinecraftVersion { Id = selectedProfile.GameVersion, Type = "release" }
             : MainVersionCombo.SelectedItem as MinecraftVersion;
@@ -5898,7 +5902,15 @@ public partial class MainWindow : Window
                 version,
                 loader,
                 loaderVersion: string.Empty,
-                maximumRamMb: maximumRamMb);
+                maximumRamMb: maximumRamMb,
+                localModpackId: requestedModpackId);
+
+            if (selectedProfile is not null &&
+                string.IsNullOrWhiteSpace(profile.LocalModpackId) &&
+                !string.IsNullOrWhiteSpace(requestedModpackId))
+            {
+                profile.LocalModpackId = requestedModpackId;
+            }
 
             profile.MaximumRamMb = maximumRamMb;
 
@@ -5949,31 +5961,50 @@ public partial class MainWindow : Window
                 }
 
                 var archiveFingerprint = await _modpackService.GetArchiveFingerprintAsync(pack);
-                if (!string.Equals(
-                    profile.AppliedModpackFingerprint,
-                    archiveFingerprint,
-                    StringComparison.Ordinal) ||
-                    !Directory.Exists(Path.Combine(profile.GameDirectory, "mods")))
+                var expectedModCount = await _modpackService.GetArchiveModJarCountAsync(pack);
+                var modsDirectory = Path.Combine(profile.GameDirectory, "mods");
+                var installedModCount = _modpackService.GetInstalledModJarCount(profile.GameDirectory);
+                var shouldApplyPack =
+                    !string.Equals(
+                        profile.AppliedModpackFingerprint,
+                        archiveFingerprint,
+                        StringComparison.Ordinal) ||
+                    !Directory.Exists(modsDirectory) ||
+                    installedModCount != expectedModCount;
+
+                if (shouldApplyPack)
                 {
                     SetGameLaunchProgress(
-                        $"Устанавливаю моды и файлы сборки «{pack.Name}» в игровой профиль…",
+                        $"Синхронизирую сборку «{pack.Name}»: ожидается модов .jar — {expectedModCount}…",
                         null);
-                    var extractedCount = await _modpackService.ApplyArchiveToGameDirectoryAsync(
+                    await _modpackService.ApplyArchiveToGameDirectoryAsync(
                         pack,
                         profile.GameDirectory);
+
+                    installedModCount = _modpackService.GetInstalledModJarCount(profile.GameDirectory);
+                    if (installedModCount != expectedModCount)
+                    {
+                        throw new InvalidOperationException(
+                            $"Не все моды попали в игровой профиль. В сборке найдено .jar: {expectedModCount}, " +
+                            $"в папке mods установлено: {installedModCount}. Папка: {modsDirectory}");
+                    }
+
                     profile.AppliedModpackUpdatedAtUtc = pack.UpdatedAtUtc;
                     profile.AppliedModpackFingerprint = archiveFingerprint;
-                    SetGameLaunchProgress(
-                        extractedCount > 0
-                            ? $"Файлы сборки установлены: {extractedCount}. Готовлю запуск…"
-                            : "В сборке пока нет файлов для копирования. Профиль готов к запуску.",
-                        100d);
                 }
+
+                SetGameLaunchProgress(
+                    expectedModCount > 0
+                        ? $"Сборка «{pack.Name}» установлена: {installedModCount} модов. Папка: {modsDirectory}"
+                        : $"В архиве «{pack.Name}» не найдено .jar модов. Папка профиля: {modsDirectory}",
+                    100d);
             }
 
             await _profileService.SaveAsync(profile);
 
-            SetGameLaunchProgress("Подготавливаю запуск и проверяю локальную Java…", null);
+            SetGameLaunchProgress(
+                $"Запускаю профиль «{profile.Name}» · Minecraft {profile.GameVersion} · {profile.Loader}…",
+                null);
             var gameProcess = await _gameService.BuildLaunchProcessAsync(
                 profile,
                 nickname,
