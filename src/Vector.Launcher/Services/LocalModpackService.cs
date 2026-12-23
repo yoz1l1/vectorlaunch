@@ -2,7 +2,6 @@ using System.IO;
 using System.IO.Compression;
 using System.Security.Cryptography;
 using System.Text;
-using System.Net;
 using System.Text.Json;
 using Vector.Launcher.Models;
 
@@ -471,7 +470,7 @@ public sealed class LocalModpackService
 
             var parts = rawPath.Split('/', StringSplitOptions.RemoveEmptyEntries);
             if (parts.Length == 0 ||
-                parts.Any(part => part is "." or ".." || part.Contains('\\0')))
+                parts.Any(part => part is "." or ".." || part.Contains('\0')))
                 throw new InvalidDataException("В архиве обнаружен небезопасный путь.");
 
             if (((entry.ExternalAttributes >> 16) & 0xF000) == 0xA000)
@@ -495,6 +494,8 @@ public sealed class LocalModpackService
 
                 Directory.Delete(managedDirectory, recursive: true);
             }
+
+            Directory.CreateDirectory(managedDirectory);
         }
 
         var extractedFiles = 0;
@@ -634,7 +635,7 @@ public sealed class LocalModpackService
             var pathParts = normalizedPath.Split('/', StringSplitOptions.RemoveEmptyEntries);
             if (normalizedPath.StartsWith('/') ||
                 pathParts.Length < 2 ||
-                pathParts.Any(part => part is "." or ".." || part.Contains(':') || part.Contains('\\0')) ||
+                pathParts.Any(part => part is "." or ".." || part.Contains(':') || part.Contains('\0')) ||
                 !allowedFolders.Contains(pathParts[0]))
             {
                 throw new InvalidDataException($"Недопустимый путь файла Modrinth: {relativePath}");
