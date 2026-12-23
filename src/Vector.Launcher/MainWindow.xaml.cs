@@ -38,6 +38,7 @@ public partial class MainWindow : Window
 
     private readonly ObservableCollection<MinecraftVersion> _releaseVersions = [];
     private readonly ObservableCollection<LocalModpack> _localModpacks = [];
+    private readonly ObservableCollection<LauncherProfile> _launcherProfiles = [];
     private readonly ObservableCollection<LocalModpack> _visibleModpacks = [];
     private readonly ObservableCollection<PublicModpack> _communityModpacks = [];
     private readonly ObservableCollection<AiChatMessage> _aiChatMessages = [];
@@ -228,7 +229,7 @@ public partial class MainWindow : Window
 
         MainVersionCombo.ItemsSource = _releaseVersions;
         ModpacksItems.ItemsSource = _visibleModpacks;
-        QuickModpackList.ItemsSource = _localModpacks;
+        QuickModpackList.ItemsSource = _launcherProfiles;
         CommunityModpacksItems.ItemsSource = _communityModpacks;
         AiChatMessagesItems.ItemsSource = _aiChatMessages;
         _aiChatMessages.Add(new AiChatMessage(
@@ -292,6 +293,7 @@ public partial class MainWindow : Window
 
         _ = LoadVersionsAsync();
         _ = RefreshModpacksAsync();
+        _ = RefreshLauncherProfilesAsync();
         _ = RefreshCommunityCatalogAsync();
     }
 
@@ -689,6 +691,31 @@ public partial class MainWindow : Window
         {
             SetStatus("Не удалось обновить библиотеку сборок: " + ex.Message);
             StartupLog.Write("Не удалось обновить библиотеку сборок.", ex);
+        }
+    }
+
+    private async Task RefreshLauncherProfilesAsync()
+    {
+        try
+        {
+            var profiles = await _profileService.GetProfilesAsync();
+            _launcherProfiles.Clear();
+            foreach (var profile in profiles)
+                _launcherProfiles.Add(profile);
+
+            if (!_launcherProfiles.Any(profile =>
+                    string.Equals(profile.Id, _settings.SelectedProfileId, StringComparison.Ordinal)))
+            {
+                _settings.SelectedProfileId = string.Empty;
+                await _settingsService.SaveSelectedProfileIdAsync(string.Empty);
+            }
+
+            UpdateQuickModpackSelectionDisplay();
+        }
+        catch (Exception ex)
+        {
+            StartupLog.Write("Не удалось загрузить игровые профили.", ex);
+            SetStatus("Не удалось загрузить игровые профили: " + ex.Message);
         }
     }
 
@@ -4465,17 +4492,17 @@ public partial class MainWindow : Window
 
     private void UpdateQuickModpackSelectionDisplay()
     {
-        var selected = _localModpacks.FirstOrDefault(pack =>
-            string.Equals(pack.Id, _draftSelectedModpackId, StringComparison.Ordinal));
+        var selected = _launcherProfiles.FirstOrDefault(profile =>
+            string.Equals(profile.Id, _settings.SelectedProfileId, StringComparison.Ordinal));
 
         _isSyncingQuickModpackSelection = true;
         try
         {
             QuickModpackList.SelectedItem = selected;
             QuickModpackButton.ToolTip = selected is null
-                ? "Выбрать локальную сборку"
-                : $"Выбранная сборка: {selected.Name} · сохранится кнопкой «Сохранить профиль»";
-            QuickModpackEmptyText.Visibility = _localModpacks.Count == 0
+                ? "Открыть игровые профили"
+                : $"Активный профиль: {selected.Name} · {selected.GameVersion} · {selected.Loader}";
+            QuickModpackEmptyText.Visibility = _launcherProfiles.Count == 0
                 ? Visibility.Visible
                 : Visibility.Collapsed;
         }
@@ -4602,27 +4629,100 @@ public partial class MainWindow : Window
         return null;
     }
 
-    private void QuickModpackList_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    private async void QuickModpackList_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
         if (_isSyncingQuickModpackSelection ||
-            QuickModpackList.SelectedItem is not LocalModpack pack)
+            QuickModpackList.SelectedItem is not LauncherProfile profile)
         {
             return;
         }
 
-        _draftSelectedModpackId = pack.Id;
-        QuickModpackButton.ToolTip =
-            $"Выбранная сборка: {pack.Name} · сохранится кнопкой «Сохранить профиль»";
-        CloseQuickModpackPicker();
-        MarkProfileSettingsDirty();
-    }
-
-    private void ClearQuickModpackSelection_Click(object sender, RoutedEventArgs e)
-    {
-        _draftSelectedModpackId = string.Empty;
+        _settings.SelectedProfileId = profile.Id;
         UpdateQuickModpackSelectionDisplay();
         CloseQuickModpackPicker();
-        MarkProfileSettingsDirty();
+
+        try
+        {
+            await _settingsService.SaveSelectedProfileIdAsync(profile.Id);
+            SetStatus($"Активный профиль: {profile.Name} · Minecraft {profile.GameVersion} · {profile.Loader}");
+        }
+        catch (Exception ex)
+        {
+            SetStatus("Не удалось сохранить выбранный профиль: " + ex.Message);
+            StartupLog.Write("Не удалось сохранить выбранный игровой профиль.", ex);
+        }
+    }
+
+    private async void ClearQuickModpackSelection_Click(object sender, RoutedEventArgs e)
+    {
+        _settings.SelectedProfileId = string.Empty;
+        UpdateQuickModpackSelectionDisplay();
+        CloseQuickModpackPicker();
+
+        try
+        {
+            await _settingsService.SaveSelectedProfileIdAsync(string.Empty);
+            SetStatus("Запуск без выбранного игрового профиля.");
+        }
+        catch (Exception ex)
+        {
+            SetStatus("Не удалось сбросить активный профиль: " + ex.Message);
+        }
+    }
+
+    private async void CreateInstance_Click(object sender, RoutedEventArgs e)
+    {
+        CloseQuickModpackPicker();
+
+        if (_localModpacks.Count == 0)
+        {
+            MessageBox.Show(
+                this,
+                "Сначала создай или импортируй сборку во вкладке «Сборки». После этого её можно будет добавить как отдельный игровой профиль.",
+                "Vector · нет скачанных сборок",
+                MessageBoxButton.OK,
+                MessageBoxImage.Information);
+            OpenPacksFromQuickPicker_Click(sender, e);
+            return;
+        }
+
+        var dialog = new InstanceCreationDialog(_localModpacks.ToArray())
+        {
+            Owner = this
+        };
+        if (dialog.ShowDialog() != true)
+            return;
+
+        try
+        {
+            var maximumRamMb = Math.Clamp(
+                (int)Math.Round(RamSlider.Value / 512d) * 512,
+                1024,
+                16384);
+            var version = new MinecraftVersion
+            {
+                Id = dialog.MinecraftVersion,
+                Type = "release"
+            };
+
+            var profile = await _profileService.CreateProfileAsync(
+                version,
+                dialog.Loader,
+                loaderVersion: string.Empty,
+                maximumRamMb: maximumRamMb,
+                profileName: dialog.InstanceName,
+                localModpackId: dialog.SelectedPack.Id);
+
+            _launcherProfiles.Insert(0, profile);
+            _settings.SelectedProfileId = profile.Id;
+            await _settingsService.SaveSelectedProfileIdAsync(profile.Id);
+            UpdateQuickModpackSelectionDisplay();
+            SetStatus($"Создан профиль «{profile.Name}». Первый запуск установит Minecraft и файлы сборки.");
+        }
+        catch (Exception ex)
+        {
+            ShowError("Не удалось создать игровой профиль", ex);
+        }
     }
 
     private void OpenPacksFromQuickPicker_Click(object sender, RoutedEventArgs e)
@@ -5367,9 +5467,14 @@ public partial class MainWindow : Window
             _activeGameProcess = null;
         }
 
-        if (MainVersionCombo.SelectedItem is not MinecraftVersion version)
+        var selectedProfile = _launcherProfiles.FirstOrDefault(profile =>
+            string.Equals(profile.Id, _settings.SelectedProfileId, StringComparison.Ordinal));
+        var version = selectedProfile is not null
+            ? new MinecraftVersion { Id = selectedProfile.GameVersion, Type = "release" }
+            : MainVersionCombo.SelectedItem as MinecraftVersion;
+        if (version is null)
         {
-            SetGameLaunchProgress("Сначала выбери версию Minecraft.", 0d);
+            SetGameLaunchProgress("Сначала выбери версию Minecraft или создай игровой профиль через кнопку с коробкой.", 0d);
             return;
         }
 
@@ -5385,7 +5490,7 @@ public partial class MainWindow : Window
             return;
         }
 
-        var loader = GetSelectedMainLoader();
+        var loader = selectedProfile?.Loader ?? GetSelectedMainLoader();
         var maximumRamMb = Math.Clamp(
             (int)Math.Round(RamSlider.Value / 512d) * 512,
             1024,
@@ -5403,7 +5508,7 @@ public partial class MainWindow : Window
 
         try
         {
-            var profile = await _profileService.GetOrCreateProfileAsync(
+            var profile = selectedProfile ?? await _profileService.GetOrCreateProfileAsync(
                 version,
                 loader,
                 loaderVersion: string.Empty,
@@ -5423,6 +5528,38 @@ public partial class MainWindow : Window
                 var installedId = await _gameService.InstallProfileAsync(profile, progress);
                 profile.InstalledVersionId = installedId;
                 profile.IsInstalled = true;
+            }
+
+            if (!string.IsNullOrWhiteSpace(profile.LocalModpackId))
+            {
+                var pack = _localModpacks.FirstOrDefault(item =>
+                    string.Equals(item.Id, profile.LocalModpackId, StringComparison.Ordinal));
+
+                if (pack is null)
+                {
+                    var refreshedPacks = await _modpackService.GetAllAsync();
+                    _localModpacks.Clear();
+                    foreach (var refreshedPack in refreshedPacks)
+                        _localModpacks.Add(refreshedPack);
+                    pack = _localModpacks.FirstOrDefault(item =>
+                        string.Equals(item.Id, profile.LocalModpackId, StringComparison.Ordinal));
+                }
+
+                if (pack is null)
+                {
+                    throw new InvalidOperationException(
+                        "Локальная сборка этого профиля не найдена. Верни ZIP в библиотеку «Сборки» и обнови список.");
+                }
+
+                if (profile.AppliedModpackUpdatedAtUtc < pack.UpdatedAtUtc)
+                {
+                    SetGameLaunchProgress($"Устанавливаю содержимое «{pack.Name}» в отдельную папку профиля…", null);
+                    var extractedCount = await _modpackService.ApplyArchiveToGameDirectoryAsync(
+                        pack,
+                        profile.GameDirectory);
+                    profile.AppliedModpackUpdatedAtUtc = pack.UpdatedAtUtc;
+                    SetGameLaunchProgress($"Файлы сборки установлены: {extractedCount}. Готовлю запуск…", 100d);
+                }
             }
 
             await _profileService.SaveAsync(profile);
