@@ -1090,8 +1090,8 @@
                   Margin="26,0,0,96"
                   Panel.ZIndex="6">
                 <Border x:Name="QuickModpackPickerPanel"
-                        Width="440"
-                        MaxHeight="505"
+                        Width="456"
+                        MaxHeight="580"
                         Visibility="Collapsed"
                         Opacity="0"
                         Background="#F20F0F0F"
@@ -1146,8 +1146,8 @@
                         <ListBox x:Name="QuickModpackList"
                                  Background="Transparent"
                                  BorderThickness="0"
-                                 MaxHeight="350"
-                                 ScrollViewer.VerticalScrollBarVisibility="Auto"
+                                 MaxHeight="430"
+                                 ScrollViewer.VerticalScrollBarVisibility="Visible"
                                  ScrollViewer.HorizontalScrollBarVisibility="Disabled"
                                  ScrollViewer.CanContentScroll="True"
                                  VirtualizingPanel.IsVirtualizing="True"
@@ -1156,6 +1156,14 @@
                                  SelectionMode="Single"
                                  SelectionChanged="QuickModpackList_SelectionChanged"
                                  ItemContainerStyle="{StaticResource QuickModpackItemStyle}">
+
+                            <ListBox.Resources>
+                                <Style TargetType="{x:Type ScrollBar}"
+                                       BasedOn="{StaticResource VectorScrollBarStyle}">
+                                    <Setter Property="Width" Value="12" />
+                                    <Setter Property="MinWidth" Value="12" />
+                                </Style>
+                            </ListBox.Resources>
                             <ListBox.ItemsPanel>
                                 <ItemsPanelTemplate>
                                     <VirtualizingStackPanel />
