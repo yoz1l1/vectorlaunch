@@ -40,6 +40,8 @@ public partial class MainWindow : Window
     private readonly ObservableCollection<LocalModpack> _localModpacks = [];
     private readonly ObservableCollection<LocalModpack> _visibleModpacks = [];
     private readonly ObservableCollection<PublicModpack> _communityModpacks = [];
+    private readonly ObservableCollection<AiChatMessage> _aiChatMessages = [];
+    private bool _isAiChatOpen;
     private PublicModpack? _selectedCommunityModpack;
     private double _communityCatalogScrollOffset;
     private LocalModpack? _editingBuild;
@@ -200,6 +202,7 @@ public partial class MainWindow : Window
     private bool _isDrawingHueDragging;
 
     private sealed record DrawingSnapshot(byte[] StrokesIsf, byte[] FillPng);
+    private sealed record AiChatMessage(string Author, string Content, bool IsUser);
 
     public MainWindow()
     {
@@ -243,6 +246,11 @@ public partial class MainWindow : Window
         ModpacksItems.ItemsSource = _visibleModpacks;
         QuickModpackList.ItemsSource = _localModpacks;
         CommunityModpacksItems.ItemsSource = _communityModpacks;
+        AiChatMessagesItems.ItemsSource = _aiChatMessages;
+        _aiChatMessages.Add(new AiChatMessage(
+            "VECTOR",
+            "Привет! Я Vector AI. Могу помочь с Minecraft, модами и самим лаунчером. Напиши вопрос ниже.",
+            false));
         SetModpackLibraryTab(showCatalog: true);
 
         Closed += (_, _) =>
@@ -947,6 +955,7 @@ public partial class MainWindow : Window
 
     private void OpenDrawer(string page, Button sourceButton)
     {
+        CloseAiChatPanel(immediate: true);
         SetDrawingMode(false, restoreCursorGlow: false);
         CloseDrawingDock();
         SetCursorGlowEnabled(false);
@@ -1175,6 +1184,7 @@ public partial class MainWindow : Window
 
     private void SwitchDrawerPage(string page)
     {
+        CloseAiChatPanel(immediate: true);
         if (string.Equals(_activeDrawerPage, page, StringComparison.Ordinal))
             return;
 
@@ -4930,44 +4940,213 @@ public partial class MainWindow : Window
             AnalyzeLogButton.IsEnabled = !isBusy;
         if (InstallQwenButton is not null)
             InstallQwenButton.IsEnabled = !isBusy;
+        if (AiChatSendButton is not null)
+            AiChatSendButton.IsEnabled = !isBusy;
+        if (AiChatAnalyzeLogButton is not null)
+            AiChatAnalyzeLogButton.IsEnabled = !isBusy;
+        if (AiChatInstallButton is not null)
+            AiChatInstallButton.IsEnabled = !isBusy;
+        if (AiChatOllamaButton is not null)
+            AiChatOllamaButton.IsEnabled = !isBusy;
+    }
+
+    private void SetAiChatStatus(string message, Color color)
+    {
+        AiChatStatusText.Text = message;
+        AiChatStatusIndicator.Fill = new SolidColorBrush(color);
+
+        // Keep the legacy AI drawer status synchronized for compatibility.
+        if (AiStatusText is not null)
+            AiStatusText.Text = message;
+        if (AiStatusIndicator is not null)
+            AiStatusIndicator.Fill = new SolidColorBrush(color);
+    }
+
+    private async Task RefreshAiChatStatusAsync()
+    {
+        try
+        {
+            var installed = await _qwenAgent.IsModelInstalledAsync();
+            SetAiChatStatus(
+                installed ? "Qwen готова · обработка локально" : "Qwen не установлена. Нужна Ollama.",
+                installed ? Color.FromRgb(92, 207, 159) : Color.FromRgb(214, 174, 105));
+        }
+        catch
+        {
+            SetAiChatStatus("Ollama не запущена или не установлена.", Color.FromRgb(214, 174, 105));
+        }
+    }
+
+    private void ToggleAiChat_Click(object sender, RoutedEventArgs e)
+    {
+        if (_isAiChatOpen)
+        {
+            CloseAiChatPanel();
+            return;
+        }
+
+        if (_isDrawerOpen)
+            CloseDrawer();
+        OpenAiChatPanel();
+    }
+
+    private void OpenAiChatPanel()
+    {
+        if (_isAiChatOpen)
+            return;
+
+        _isAiChatOpen = true;
+        AiChatLauncherButton.Visibility = Visibility.Collapsed;
+        AiChatPanel.BeginAnimation(UIElement.OpacityProperty, null);
+        AiChatPanelTransform.BeginAnimation(TranslateTransform.XProperty, null);
+        AiChatPanel.Visibility = Visibility.Visible;
+        AiChatPanel.IsHitTestVisible = true;
+        AiChatPanel.Opacity = 0d;
+        AiChatPanelTransform.X = -20d;
+
+        var fade = new DoubleAnimation(0d, 1d, TimeSpan.FromMilliseconds(220d))
+        {
+            EasingFunction = new QuadraticEase { EasingMode = EasingMode.EaseOut },
+            FillBehavior = FillBehavior.Stop
+        };
+        fade.Completed += (_, _) =>
+        {
+            if (_isAiChatOpen)
+                AiChatPanel.Opacity = 1d;
+        };
+        AiChatPanel.BeginAnimation(UIElement.OpacityProperty, fade, HandoffBehavior.SnapshotAndReplace);
+
+        var slide = new DoubleAnimation(-20d, 0d, TimeSpan.FromMilliseconds(270d))
+        {
+            EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut },
+            FillBehavior = FillBehavior.Stop
+        };
+        slide.Completed += (_, _) =>
+        {
+            if (_isAiChatOpen)
+                AiChatPanelTransform.X = 0d;
+        };
+        AiChatPanelTransform.BeginAnimation(TranslateTransform.XProperty, slide, HandoffBehavior.SnapshotAndReplace);
+
+        _ = RefreshAiChatStatusAsync();
+        Dispatcher.BeginInvoke(
+            System.Windows.Threading.DispatcherPriority.Input,
+            new Action(() => AiChatInputBox.Focus()));
+        ScrollAiChatToEnd();
+    }
+
+    private void CloseAiChat_Click(object sender, RoutedEventArgs e)
+        => CloseAiChatPanel();
+
+    private void CloseAiChatPanel(bool immediate = false)
+    {
+        if (!_isAiChatOpen && AiChatPanel.Visibility != Visibility.Visible)
+            return;
+
+        _isAiChatOpen = false;
+        AiChatPanel.IsHitTestVisible = false;
+
+        if (immediate)
+        {
+            AiChatPanel.BeginAnimation(UIElement.OpacityProperty, null);
+            AiChatPanelTransform.BeginAnimation(TranslateTransform.XProperty, null);
+            AiChatPanel.Opacity = 0d;
+            AiChatPanelTransform.X = -20d;
+            AiChatPanel.Visibility = Visibility.Collapsed;
+            AiChatLauncherButton.Visibility = Visibility.Visible;
+            return;
+        }
+
+        var fade = new DoubleAnimation(AiChatPanel.Opacity, 0d, TimeSpan.FromMilliseconds(160d))
+        {
+            EasingFunction = new QuadraticEase { EasingMode = EasingMode.EaseIn },
+            FillBehavior = FillBehavior.Stop
+        };
+        fade.Completed += (_, _) =>
+        {
+            if (_isAiChatOpen)
+                return;
+            AiChatPanel.Visibility = Visibility.Collapsed;
+            AiChatPanel.Opacity = 0d;
+            AiChatPanelTransform.X = -20d;
+            AiChatLauncherButton.Visibility = Visibility.Visible;
+        };
+        AiChatPanel.BeginAnimation(UIElement.OpacityProperty, fade, HandoffBehavior.SnapshotAndReplace);
+
+        var slide = new DoubleAnimation(AiChatPanelTransform.X, -16d, TimeSpan.FromMilliseconds(180d))
+        {
+            EasingFunction = new CubicEase { EasingMode = EasingMode.EaseIn },
+            FillBehavior = FillBehavior.Stop
+        };
+        AiChatPanelTransform.BeginAnimation(TranslateTransform.XProperty, slide, HandoffBehavior.SnapshotAndReplace);
+    }
+
+    private async void AiChatSend_Click(object sender, RoutedEventArgs e)
+        => await SendAiChatMessageAsync();
+
+    private async void AiChatInput_KeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Key != Key.Enter || Keyboard.Modifiers.HasFlag(ModifierKeys.Shift))
+            return;
+
+        e.Handled = true;
+        await SendAiChatMessageAsync();
+    }
+
+    private async Task SendAiChatMessageAsync()
+    {
+        var prompt = AiChatInputBox.Text.Trim();
+        if (string.IsNullOrWhiteSpace(prompt) || _isAiBusy)
+            return;
+
+        AiChatInputBox.Clear();
+        _aiChatMessages.Add(new AiChatMessage("Ты", prompt, true));
+        ScrollAiChatToEnd();
+
+        SetAiBusy(true);
+        SetAiChatStatus("Vector отвечает…", Color.FromRgb(232, 183, 105));
+
+        try
+        {
+            var answer = await _qwenAgent.AskAsync(prompt);
+            _aiChatMessages.Add(new AiChatMessage("VECTOR", answer, false));
+            SetAiChatStatus("Ответ готов · обработка локально", Color.FromRgb(92, 207, 159));
+        }
+        catch (Exception ex)
+        {
+            var fallback = _assistantService.Answer(prompt);
+            _aiChatMessages.Add(new AiChatMessage(
+                "VECTOR",
+                fallback + Environment.NewLine + Environment.NewLine +
+                "Qwen пока недоступна: " + ex.Message +
+                " Установи Ollama и нажми «Установить Qwen».",
+                false));
+            SetAiChatStatus("Работает базовый локальный помощник", Color.FromRgb(119, 125, 141));
+        }
+        finally
+        {
+            SetAiBusy(false);
+            ScrollAiChatToEnd();
+        }
+    }
+
+    private void ScrollAiChatToEnd()
+    {
+        Dispatcher.BeginInvoke(
+            System.Windows.Threading.DispatcherPriority.Background,
+            new Action(() =>
+            {
+                AiChatMessagesItems.UpdateLayout();
+                AiChatMessagesScrollViewer.ScrollToEnd();
+            }));
     }
 
     private async void AskAssistant_Click(object sender, RoutedEventArgs e)
     {
-        var prompt = AiQuestionBox.Text.Trim();
-        if (string.IsNullOrWhiteSpace(prompt))
+        if (!string.IsNullOrWhiteSpace(AiQuestionBox.Text))
         {
-            AiResultText.Text = "Напиши вопрос, и я помогу.";
-            return;
-        }
-
-        if (_isAiBusy)
-            return;
-
-        SetAiBusy(true);
-        AiWorkingText.Text = "Vector отвечает…";
-        AiStatusIndicator.Fill = new SolidColorBrush(Color.FromRgb(232, 183, 105));
-
-        try
-        {
-            AiResultText.Text = await _qwenAgent.AskAsync(prompt);
-            AiStatusText.Text = "Vector обработал запрос и выгрузил модель из памяти.";
-            AiStatusIndicator.Fill = new SolidColorBrush(Color.FromRgb(92, 207, 159));
-        }
-        catch (Exception ex)
-        {
-            AiResultText.Text = _assistantService.Answer(prompt) +
-                                Environment.NewLine + Environment.NewLine +
-                                "Qwen сейчас недоступна: " + ex.Message +
-                                Environment.NewLine +
-                                "Установи Ollama и нажми «Скачать модель Qwen», чтобы включить локальную модель.";
-            AiStatusText.Text = "Базовый локальный помощник активен. Qwen пока не подключена.";
-            AiStatusIndicator.Fill = new SolidColorBrush(Color.FromRgb(119, 125, 141));
-        }
-        finally
-        {
-            AiWorkingText.Text = string.Empty;
-            SetAiBusy(false);
+            AiChatInputBox.Text = AiQuestionBox.Text;
+            await SendAiChatMessageAsync();
         }
     }
 
