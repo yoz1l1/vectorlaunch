@@ -5190,7 +5190,7 @@ public partial class MainWindow : Window
         var fileDialog = new OpenFileDialog
         {
             Title = "Импортировать архив сборки",
-            Filter = "ZIP-архивы (*.zip)|*.zip",
+            Filter = "Архивы сборок (*.zip;*.mrpack)|*.zip;*.mrpack",
             CheckFileExists = true,
             Multiselect = false
         };
