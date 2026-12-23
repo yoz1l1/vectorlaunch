@@ -74,7 +74,9 @@ public sealed class ProfileService
         string loader,
         string? loaderVersion,
         int maximumRamMb,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        string? profileName = null,
+        string? localModpackId = null)
     {
         ArgumentNullException.ThrowIfNull(version);
 
@@ -103,8 +105,11 @@ public sealed class ProfileService
         var profile = new LauncherProfile
         {
             Id = Guid.NewGuid().ToString("N"),
-            Name = $"{version.Id} · {displayLoader}",
+            Name = string.IsNullOrWhiteSpace(profileName)
+                ? $"{version.Id} · {displayLoader}"
+                : profileName.Trim(),
             GameVersion = version.Id,
+            LocalModpackId = string.IsNullOrWhiteSpace(localModpackId) ? string.Empty : localModpackId.Trim(),
             Loader = displayLoader,
             LoaderVersion = loaderVersion ?? string.Empty,
             CreatedAtUtc = DateTimeOffset.UtcNow,
