@@ -5309,6 +5309,44 @@ public partial class MainWindow : Window
         }
     }
 
+    private async void ImportModpackFromDrive_Click(object sender, RoutedEventArgs e)
+    {
+        var shareUrl = ModpackDriveLinkBox.Text.Trim();
+        if (string.IsNullOrWhiteSpace(shareUrl))
+        {
+            SetStatus("Вставь ссылку Google Drive на ZIP, MRPACK или папку с модами.");
+            ModpackDriveLinkBox.Focus();
+            return;
+        }
+
+        ImportModpackDriveButton.IsEnabled = false;
+        try
+        {
+            SetStatus("Подключаюсь к Google Drive и загружаю файлы сборки…");
+            var pack = await _modpackService.ImportFromGoogleDriveAsync(
+                shareUrl,
+                name: null,
+                description: string.Empty,
+                creatorNicknameSnapshot: GetModpackCreatorNicknameSnapshot());
+
+            _localModpacks.Insert(0, pack);
+            RefreshVisibleModpacks();
+            QuickModpackEmptyText.Visibility = Visibility.Collapsed;
+            UpdateQuickModpackSelectionDisplay();
+            SetModpackLibraryTab(showCatalog: false);
+            ModpackDriveLinkBox.Clear();
+            SetStatus($"Сборка «{pack.Name}» импортирована из Google Drive.");
+        }
+        catch (Exception ex)
+        {
+            ShowError("Не удалось импортировать сборку из Google Drive", ex);
+        }
+        finally
+        {
+            ImportModpackDriveButton.IsEnabled = true;
+        }
+    }
+
     private void OpenModpackWorkspace_Click(object sender, RoutedEventArgs e)
     {
         if (sender is not Button button || button.Tag is not LocalModpack pack)
