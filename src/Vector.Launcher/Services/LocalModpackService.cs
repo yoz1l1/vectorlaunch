@@ -1760,8 +1760,8 @@ public sealed class LocalModpackService
         Uri requestUri,
         HttpRequestException exception)
     {
-        var host = exception.RequestMessage?.RequestUri?.Host ?? requestUri.Host;
-        var deepest = exception;
+        var host = requestUri.Host;
+        Exception deepest = exception;
         while (deepest.InnerException is not null)
             deepest = deepest.InnerException;
 
