@@ -176,10 +176,11 @@ jobs:
           if ($service -notmatch 'SslProtocols\.Tls12' -or
               $service -notmatch 'SslProtocols\.Tls13' -or
               $service -notmatch 'ServerCertificateCustomValidationCallback' -or
-              $service -notmatch 'return errors == SslPolicyErrors\.None' -or
+              $service -notmatch 'if \(errors == SslPolicyErrors\.None\)' -or
+              $service -notmatch 'GoogleDriveCertificateErrors\[host\]\s*=\s*string\.Join\(";s*", reasons\);\s*return false;' -or
               $service -notmatch 'BuildGoogleDriveNetworkDiagnostic' -or
               $service -notmatch 'SendGoogleDriveGetAsync') {
-            throw "Google Drive HTTPS must use modern TLS, preserve strict certificate validation, and report inner TLS failures."
+            throw "Google Drive HTTPS must use modern TLS, strictly reject invalid certificates, and report inner TLS failures."
           }
           if ($service -notmatch 'GetArchiveModJarCountAsync' -or
               $service -notmatch 'GetInstalledModJarCount' -or
