@@ -1,7 +1,10 @@
+using System.Collections.Concurrent;
 using System.IO;
 using System.IO.Compression;
 using System.Net.Http;
 using System.Net;
+using System.Net.Security;
+using System.Security.Authentication;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
@@ -32,16 +35,61 @@ public sealed class LocalModpackService
         Timeout = TimeSpan.FromMinutes(3)
     };
 
-    private static readonly HttpClient GoogleDriveHttpClient = new(new HttpClientHandler
+    private static readonly ConcurrentDictionary<string, string> GoogleDriveCertificateErrors =
+        new(StringComparer.OrdinalIgnoreCase);
+
+    private static readonly HttpClient GoogleDriveHttpClient = CreateGoogleDriveHttpClient();
+
+    private static HttpClient CreateGoogleDriveHttpClient()
     {
-        AllowAutoRedirect = true,
-        AutomaticDecompression = DecompressionMethods.All,
-        UseCookies = true,
-        CookieContainer = new CookieContainer()
-    })
-    {
-        Timeout = TimeSpan.FromMinutes(15)
-    };
+        var handler = new HttpClientHandler
+        {
+            AllowAutoRedirect = true,
+            AutomaticDecompression = DecompressionMethods.All,
+            UseCookies = true,
+            CookieContainer = new CookieContainer(),
+            SslProtocols = SslProtocols.Tls12 | SslProtocols.Tls13
+        };
+
+        // Keep normal certificate validation. This callback only records why a certificate
+        // was rejected; it never accepts an invalid, expired or untrusted certificate.
+        handler.ServerCertificateCustomValidationCallback = (request, certificate, chain, errors) =>
+        {
+            if (errors == SslPolicyErrors.None)
+                return true;
+
+            var reasons = new List<string>();
+            if ((errors & SslPolicyErrors.RemoteCertificateNotAvailable) != 0)
+                reasons.Add("сервер не предоставил сертификат");
+            if ((errors & SslPolicyErrors.RemoteCertificateNameMismatch) != 0)
+                reasons.Add("имя сертификата не совпадает с доменом");
+            if ((errors & SslPolicyErrors.RemoteCertificateChainErrors) != 0)
+                reasons.Add("цепочка сертификата не прошла проверку");
+
+            if (certificate is null)
+                reasons.Add("сертификат отсутствует");
+
+            if (chain is not null)
+            {
+                foreach (var status in chain.ChainStatus)
+                {
+                    var detail = status.StatusInformation.Trim();
+                    reasons.Add(string.IsNullOrWhiteSpace(detail)
+                        ? status.Status.ToString()
+                        : $"{status.Status}: {detail}");
+                }
+            }
+
+            var host = request?.RequestUri?.Host ?? "unknown";
+            GoogleDriveCertificateErrors[host] = string.Join("; ", reasons);
+            return false;
+        };
+
+        return new HttpClient(handler)
+        {
+            Timeout = TimeSpan.FromMinutes(15)
+        };
+    }
 
     static LocalModpackService()
     {
@@ -1201,6 +1249,8 @@ public sealed class LocalModpackService
                 "Вставь ссылку Google Drive на файл ZIP/MRPACK или на общедоступную папку.",
                 nameof(shareUrl));
 
+        GoogleDriveCertificateErrors.Clear();
+
         var temporaryRoot = Path.Combine(
             Path.GetTempPath(), "VectorLauncher", "GoogleDriveImport", Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(temporaryRoot);
@@ -1435,7 +1485,7 @@ public sealed class LocalModpackService
             query += $"&resourcekey={Uri.EscapeDataString(resourceKey)}";
 
         var requestUri = new Uri("https://drive.google.com/embeddedfolderview?" + query);
-        using var response = await GoogleDriveHttpClient.GetAsync(
+        using var response = await SendGoogleDriveGetAsync(
             requestUri, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
 
         if (!response.IsSuccessStatusCode)
@@ -1542,7 +1592,7 @@ public sealed class LocalModpackService
             query += $"&resourcekey={Uri.EscapeDataString(resourceKey)}";
 
         var downloadUri = new Uri("https://drive.google.com/uc?" + query);
-        using var response = await GoogleDriveHttpClient.GetAsync(
+        using var response = await SendGoogleDriveGetAsync(
             downloadUri, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
 
         if (!response.IsSuccessStatusCode)
@@ -1573,7 +1623,7 @@ public sealed class LocalModpackService
                     if (!attemptedUris.Add(candidateUri.AbsoluteUri))
                         continue;
 
-                    var attempt = await GoogleDriveHttpClient.GetAsync(
+                    var attempt = await SendGoogleDriveGetAsync(
                         candidateUri, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
                     if (!attempt.IsSuccessStatusCode)
                     {
@@ -1686,6 +1736,51 @@ public sealed class LocalModpackService
         {
             confirmedResponse?.Dispose();
         }
+    }
+
+    private static async Task<HttpResponseMessage> SendGoogleDriveGetAsync(
+        Uri requestUri,
+        HttpCompletionOption completionOption,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            return await GoogleDriveHttpClient.GetAsync(
+                requestUri, completionOption, cancellationToken);
+        }
+        catch (HttpRequestException exception)
+        {
+            throw new InvalidOperationException(
+                BuildGoogleDriveNetworkDiagnostic(requestUri, exception),
+                exception);
+        }
+    }
+
+    private static string BuildGoogleDriveNetworkDiagnostic(
+        Uri requestUri,
+        HttpRequestException exception)
+    {
+        var host = requestUri.Host;
+        Exception deepest = exception;
+        while (deepest.InnerException is not null)
+            deepest = deepest.InnerException;
+
+        var reason = deepest.Message;
+        if (GoogleDriveCertificateErrors.TryGetValue(host, out var certificateError))
+        {
+            reason = certificateError;
+        }
+        else if (GoogleDriveCertificateErrors.Count > 0)
+        {
+            var recordedError = GoogleDriveCertificateErrors.First();
+            reason += $" ({recordedError.Key}: {recordedError.Value})";
+        }
+
+        return
+            $"Не удалось установить HTTPS-соединение с Google Drive ({host}). Причина: {reason}. " +
+            "Проверь дату и время Windows, обновления Windows и корневые сертификаты. " +
+            "Соединение также может перехватываться HTTPS-фильтром антивируса, прокси или VPN; " +
+            "для проверки попробуй другую сеть. Vector не отключает проверку сертификатов.";
     }
 
     private static Uri BuildGoogleDriveDirectDownloadUri(string fileId, string resourceKey)

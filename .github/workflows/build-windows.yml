@@ -172,6 +172,16 @@ jobs:
               $service -notmatch 'BuildGoogleDriveHtmlDiagnostic') {
             throw "Google Drive confirmation downloads must support the usercontent host and return useful diagnostics."
           }
+
+          if ($service -notmatch 'SslProtocols\.Tls12' -or
+              $service -notmatch 'SslProtocols\.Tls13' -or
+              $service -notmatch 'ServerCertificateCustomValidationCallback' -or
+              $service -notmatch 'if \(errors == SslPolicyErrors\.None\)' -or
+              $service -notmatch 'GoogleDriveCertificateErrors\[host\][\s\S]{0,120}return false;' -or
+              $service -notmatch 'BuildGoogleDriveNetworkDiagnostic' -or
+              $service -notmatch 'SendGoogleDriveGetAsync') {
+            throw "Google Drive HTTPS must use modern TLS, strictly reject invalid certificates, and report inner TLS failures."
+          }
           if ($service -notmatch 'GetArchiveModJarCountAsync' -or
               $service -notmatch 'GetInstalledModJarCount' -or
               $window -notmatch 'GetArchiveModJarCountAsync\(pack\)' -or
@@ -224,12 +234,12 @@ jobs:
         run: dotnet build src/Vector.Launcher/Vector.Launcher.csproj --configuration Release --no-restore
 
       - name: Publish self-contained single-file app
-        run: dotnet publish src/Vector.Launcher/Vector.Launcher.csproj --configuration Release --runtime win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:DebugType=None -p:DebugSymbols=false --output publish/VectorLauncher-1.0.69-win-x64
+        run: dotnet publish src/Vector.Launcher/Vector.Launcher.csproj --configuration Release --runtime win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:DebugType=None -p:DebugSymbols=false --output publish/VectorLauncher-1.0.70-win-x64
 
       - name: Stage exactly one executable
         shell: pwsh
         run: |
-          $publishDir = "publish/VectorLauncher-1.0.69-win-x64"
+          $publishDir = "publish/VectorLauncher-1.0.70-win-x64"
           $exe = Join-Path $publishDir "Vector.Launcher.exe"
           if (!(Test-Path $exe)) {
             Write-Error "Single-file executable was not produced: $exe"
@@ -237,7 +247,7 @@ jobs:
             exit 1
           }
 
-          $stageDir = "artifacts/VectorLauncher-1.0.69-win-x64"
+          $stageDir = "artifacts/VectorLauncher-1.0.70-win-x64"
           New-Item -ItemType Directory -Force $stageDir | Out-Null
           Copy-Item $exe (Join-Path $stageDir "Vector.Launcher.exe") -Force
 
@@ -252,7 +262,7 @@ jobs:
       - name: Upload single EXE
         uses: actions/upload-artifact@v4
         with:
-          name: VectorLauncher-1.0.69-ONE-FILE-win-x64
-          path: artifacts/VectorLauncher-1.0.69-win-x64/Vector.Launcher.exe
+          name: VectorLauncher-1.0.70-ONE-FILE-win-x64
+          path: artifacts/VectorLauncher-1.0.70-win-x64/Vector.Launcher.exe
           if-no-files-found: error
           retention-days: 30
